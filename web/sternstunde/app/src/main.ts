@@ -21,6 +21,8 @@ import {
   withCompass,
 } from "@almucantar/web-shared/orientation";
 import { gpsPlace, loadPlace } from "@almucantar/web-shared/place";
+import { ALIGN_MAX_MAG, pickAlignTarget } from "./align";
+import type { AlignCandidate } from "./align";
 import type { StoredPlace } from "@almucantar/web-shared/place";
 import { setupPlacePanel } from "@almucantar/web-shared/placePanel";
 import {
@@ -1060,8 +1062,9 @@ window.addEventListener("pointerup", (e) => {
   const tap = pointer && !pointer.moved;
   pointer = null;
   if (!tap || e.target !== canvas) return;
-  if (aligning && lastView && lastSky) {
-    alignWith(lastView, lastSky, e.clientX, e.clientY);
+  if (aligning) {
+    if (lastView && lastSky) alignWith(lastView, lastSky, e.clientX, e.clientY);
+    else showMessage("The view is not ready yet. Tap again in a moment.");
     return;
   }
   const hit = hitAt(e.clientX, e.clientY, 32);
@@ -1079,16 +1082,50 @@ canvas.addEventListener(
   { passive: false },
 );
 
-/** An alignment: the tapped object must be bright, so the user finds it in the sky. */
+/** The bright objects of the sky: the stars to magnitude 2.5, the planets, the moon, the sun. */
+function alignCandidates(s: Sky): AlignCandidate<Target>[] {
+  const list: AlignCandidate<Target>[] = [];
+  for (let i = 0; i < stars.mag.length && stars.mag[i] <= ALIGN_MAX_MAG; i++)
+    list.push({ target: { kind: "star", index: i }, direction: starAt(s, i), mag: stars.mag[i] });
+  for (const p of s.planets)
+    list.push({ target: { kind: "planet", planet: p.planet }, direction: p.direction, mag: p.mag });
+  list.push({ target: { kind: "moon" }, direction: s.moon.direction, mag: -12 });
+  list.push({ target: { kind: "sun" }, direction: s.sun, mag: -26 });
+  return list;
+}
+
+/** The selected object for the alignment, if the user can tap it: not a constellation or a region. */
+function alignSelected(s: Sky): AlignCandidate<Target> | null {
+  if (!selected || selected.kind === "constellation" || selected.kind === "galactic-center")
+    return null;
+  return { target: selected, direction: targetDirection(selected, s), mag: 0 };
+}
+
+/**
+ * An alignment with the object that the user tapped in the camera image. The drawn objects are off
+ * by the error of the heading, so `pickAlignTarget` finds the object from the direction of the
+ * tap, not from the drawn objects near it. A selected object comes first.
+ */
 function alignWith(view: View, s: Sky, x: number, y: number) {
   aligning = false;
   $("align-button").textContent = "Align";
-  const hit = hitAt(x, y, 40, (h) => h.mag <= 2.5 && h.target.kind !== "constellation");
-  if (!hit) {
+  const pick = pickAlignTarget(
+    almucantar.unproject(view, { x, y }),
+    Math.sqrt(heading.varianceDeg2),
+    alignCandidates(s),
+    alignSelected(s),
+  );
+  if (pick.kind === "selected-elsewhere") {
+    showMessage(
+      `${targetName(pick.target)} is at ${pick.altitudeDeg.toFixed(0)}° altitude, not at the tap. Close its card to align with another object.`,
+    );
+    return;
+  }
+  if (pick.kind === "not-found") {
     showMessage("Tap a bright star, a planet, or the moon.");
     return;
   }
-  const truth = targetDirection(hit.target, s);
+  const truth = pick.direction;
   let measurement;
   try {
     measurement = almucantar.headingFromDirection(view, { x, y }, truth.azimuthDeg, 0.3);
@@ -1099,9 +1136,9 @@ function alignWith(view: View, s: Sky, x: number, y: number) {
     return;
   }
   heading = almucantar.headingUpdate(heading, measurement);
-  selected = hit.target;
+  selected = pick.target;
   showMessage(
-    `Heading aligned with ${targetName(hit.target)} (±${Math.sqrt(heading.varianceDeg2).toFixed(1)}°).`,
+    `Heading aligned with ${targetName(pick.target)} (±${Math.sqrt(heading.varianceDeg2).toFixed(1)}°).`,
   );
 }
 
@@ -1190,7 +1227,14 @@ $("align-button").addEventListener("click", () => {
     return showMessage("The alignment needs the orientation sensors: press Start sensors.");
   aligning = !aligning;
   $("align-button").textContent = aligning ? "Cancel" : "Align";
-  showMessage(aligning ? "Point at a bright star, a planet, or the moon, and tap it." : null);
+  const target = lastSky ? alignSelected(lastSky)?.target : null;
+  showMessage(
+    !aligning
+      ? null
+      : target
+        ? `Point at ${targetName(target)} and tap it in the image.`
+        : "Point at a bright star, a planet, or the moon, and tap it.",
+  );
 });
 $<HTMLInputElement>("date-offset").addEventListener("input", (e) => {
   dayOffset = Number((e.target as HTMLInputElement).value);

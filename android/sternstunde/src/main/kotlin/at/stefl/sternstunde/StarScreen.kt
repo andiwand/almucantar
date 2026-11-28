@@ -127,9 +127,6 @@ private const val FOV_LANDSCAPE_DEG = 100.0
 private const val MIN_FOV_DEG = 10.0
 private const val MAX_FOV_DEG = 120.0
 
-/** The alignment takes only objects to this magnitude, because the user must see them. */
-private const val ALIGN_MAX_MAG = 2.5
-
 /** The error of a tap on a star in the camera image, in degrees. */
 private const val STAR_TAP_SIGMA_DEG = 0.3
 
@@ -335,7 +332,11 @@ fun StarScreen(stars: StarData, locationGranted: Boolean, scene: ScreenshotScene
             aligning ->
                 if (v != null && viewCamera != null) {
                     aligning = false
-                    message = alignWith(tracker, v, sky, stars, hits, at, density)
+                    val result = alignWith(tracker, v, sky, stars, selected, at)
+                    result.target?.let { selected = it }
+                    message = result.message
+                } else {
+                    message = "The camera is not ready yet. Tap again in a moment."
                 }
             else -> selected = nearest(hits, at, 32 * density)?.target
         }
@@ -456,9 +457,12 @@ fun StarScreen(stars: StarData, locationGranted: Boolean, scene: ScreenshotScene
                 }
                 message?.let { Panel { Text(it, color = Color.White) } }
                 if (aligning) {
+                    val target = alignSelected(selected, sky)?.target
                     Panel {
                         Text(
-                            "Point at a bright star, a planet, or the moon, and tap it.",
+                            if (target != null)
+                                "Point at ${target.name(stars)} and tap it in the image."
+                            else "Point at a bright star, a planet, or the moon, and tap it.",
                             color = Color.White,
                         )
                     }
@@ -540,35 +544,57 @@ private fun nearest(
         .filter { accept(it) && (it.at - at).getDistance() <= radius }
         .minByOrNull { (it.at - at).getDistance() + 3 * it.mag.toFloat() }
 
-/** Aligns the heading with a tapped bright object. Returns the message for the user. */
+/** The result of an alignment: the object (null if none) and the message for the user. */
+private class AlignResult(val target: Target?, val message: String)
+
+/**
+ * Aligns the heading with the object that the user tapped in the camera image. The drawn objects
+ * are off by the error of the heading, so [pickAlignTarget] finds the object from the direction of
+ * the tap, not from the drawn objects near it. A selected object comes first.
+ */
 private fun alignWith(
     tracker: HeadingTracker,
     view: View,
     sky: SkyAt,
     stars: StarData,
-    hits: List<Hit>,
+    selected: Target?,
     at: Offset,
-    density: Float,
-): String {
-    val hit =
-        nearest(hits, at, 40 * density) {
-            it.mag <= ALIGN_MAX_MAG && it.target !is Target.ConstellationTarget
-        } ?: return "Tap a bright star, a planet, or the moon."
-    val truth = hit.target.direction(sky)
+): AlignResult {
+    val point = ScreenPoint(at.x.toDouble(), at.y.toDouble())
+    val pick =
+        pickAlignTarget(
+            unproject(view, point),
+            headingSigma(tracker.estimate.varianceDeg2),
+            alignCandidates(sky, stars),
+            alignSelected(selected, sky),
+        )
+    val (target, truth) =
+        when (pick) {
+            is AlignPick.Found -> pick.target to pick.direction
+            is AlignPick.SelectedElsewhere ->
+                return AlignResult(
+                    null,
+                    "%s is at %.0f° altitude, not at the tap. Close its card to align with another object."
+                        .format(pick.target.name(stars), pick.altitudeDeg),
+                )
+            AlignPick.NotFound ->
+                return AlignResult(null, "Tap a bright star, a planet, or the moon.")
+        }
     val measurement =
         try {
-            headingFromDirection(
-                view,
-                ScreenPoint(at.x.toDouble(), at.y.toDouble()),
-                truth.azimuthDeg,
-                STAR_TAP_SIGMA_DEG,
-            )
+            headingFromDirection(view, point, truth.azimuthDeg, STAR_TAP_SIGMA_DEG)
         } catch (e: IllegalArgumentException) {
-            return "No alignment: ${e.message ?: "the direction gives no heading"}."
+            return AlignResult(
+                null,
+                "No alignment: ${e.message ?: "the direction gives no heading"}.",
+            )
         }
     tracker.apply(measurement)
-    return "Heading aligned with %s (now ±%.1f°)."
-        .format(hit.target.name(stars), sqrt(tracker.estimate.varianceDeg2))
+    return AlignResult(
+        target,
+        "Heading aligned with %s (now ±%.1f°)."
+            .format(target.name(stars), sqrt(tracker.estimate.varianceDeg2)),
+    )
 }
 
 @Composable

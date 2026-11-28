@@ -5,6 +5,11 @@ The changes in the PWA of sternstunde that a user notices. Each release has the 
 
 ## Unreleased
 
+- Align now finds the object that you tap in the camera image, also when the heading is far off.
+  Before, it took the object that the app drew near the tap, so a wrong heading often gave
+  "Tap a bright star" or an alignment with the wrong star. Select an object first (for example
+  Find → Moon), and Align uses it. A tap before the view is ready now shows a message.
+
 ## 0.3.0 - 2026-11-09
 
 - The path of the sun, the moon, or a planet: tap the body, then "Show path (24 h)" on its card.

@@ -12,6 +12,7 @@ workspace `web/` (see [`../../AGENTS.md`](../../AGENTS.md)). GitHub Pages serves
 |---|---|
 | `src/main.ts` | The app: the star data, the sky at the selected time (`computeSky`, again once per second), the frame (projection and drawing), the tap and the info card (with the rise and set over the terrain, and the button of the path), Find, the alignment with a bright object, sensors, location, camera, and the settings. |
 | `src/path.ts` | The path of the selected sun, moon, or planet in the 24 hours around the selected time: the samples every 10 minutes, the split at the visible horizon (`splitAtHorizon`), and the full hours in the time zone of the place. The functions are pure, so `test/path.test.ts` tests them without the core. |
+| `src/align.ts` | The alignment: `pickAlignTarget` finds the tapped object from the direction of the tap (a good altitude, an azimuth with the error of the heading), not from the drawn objects; a selected object comes first. Pure, tested in `test/align.test.ts`. |
 | `src/style.css` | The layout, the Find panel, the info card, and the red light (`#night`). |
 | `public/` | The manifest, the icon (`assets/sternstunde-logo.svg`), and the service worker (cache prefix `sternstunde:`). |
 | `index.html` | The page, with the markup of the shared place panel. |

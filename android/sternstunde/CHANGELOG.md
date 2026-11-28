@@ -5,6 +5,11 @@ The changes in the Android app Sternstunde that a user notices. Each release has
 
 ## Unreleased
 
+- Align now finds the object that you tap in the camera image, also when the heading is far off.
+  Before, it took the object that the app drew near the tap, so a wrong heading often gave
+  "Tap a bright star" or an alignment with the wrong star. Select an object first (for example
+  Find → Moon), and Align uses it. A tap before the camera is ready now shows a message.
+
 ## 0.4.1 - 2026-11-15
 
 No changes that a user notices.
