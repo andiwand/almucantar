@@ -5,6 +5,8 @@ The changes in the Android app Sternstunde that a user notices. Each release has
 
 ## Unreleased
 
+## 0.5.0 - 2026-11-28
+
 - Lens check: after an alignment, tap more bright objects in the camera image, best near the
   edges and the corners. The app fits the focal length and the roll of the camera image, and
   shows how far off the objects are with the heading alone and with the fit. Done keeps the
