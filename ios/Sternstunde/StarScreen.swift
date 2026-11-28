@@ -73,8 +73,6 @@ struct StarScreen: SwiftUI.View {
     /// The field of view of a pinch in the sky view.
     private static let minFovDeg = 10.0
     private static let maxFovDeg = 120.0
-    /// The alignment takes only objects to this magnitude, because the user must see them.
-    private static let alignMaxMag = 2.5
     /// The error of a tap on a star in the camera image, in degrees.
     private static let starTapSigmaDeg = 0.3
 
@@ -116,7 +114,7 @@ struct StarScreen: SwiftUI.View {
                 VStack(alignment: .leading, spacing: 8) {
                     if let sky { statusPanel(sky) }
                     if let message { Text(message).skyPanel() }
-                    if aligning { Text("Point at a bright star, a planet, or the moon, and tap it.").skyPanel() }
+                    if aligning { Text(alignPrompt(sky)).skyPanel() }
                     Spacer()
                     VStack(spacing: 8) {
                         if showTime {
@@ -287,6 +285,11 @@ struct StarScreen: SwiftUI.View {
         }
         lastTap = (time, point)
         if aligning {
+            // The view must have the camera model of the lens, not the one of the sky view.
+            if cameraOn && camera == nil {
+                message = "The camera is not ready yet. Tap again in a moment."
+                return
+            }
             aligning = false
             message = align(view: view, at: point)
         } else {
@@ -294,25 +297,47 @@ struct StarScreen: SwiftUI.View {
         }
     }
 
-    /// Aligns the heading with a tapped bright object. Returns the message for the user.
+    /// The prompt of the alignment: the selected object, or any bright object.
+    private func alignPrompt(_ sky: SkyAt?) -> String {
+        if let sky, let target = Align.selected(selected, sky)?.target {
+            return "Point at \(target.name(stars)) and tap it in the image."
+        }
+        return "Point at a bright star, a planet, or the moon, and tap it."
+    }
+
+    /// Aligns the heading with the object that the user tapped in the camera image. The drawn
+    /// objects are off by the error of the heading, so `Align.pick` finds the object from the
+    /// direction of the tap, not from the drawn objects near it. A selected object comes first.
+    /// Returns the message for the user.
     private func align(view: Almucantar.View, at point: CGPoint) -> String {
+        let screenPoint = ScreenPoint(x: point.x, y: point.y)
+        // The sky now: the alignment sets the time to now, but the sky of the frame can be up to one
+        // second old.
         guard
-            let hit = hits.nearest(
-                point, radius: 40,
-                accept: {
-                    if case .constellation = $0.target { return false }
-                    return $0.mag <= Self.alignMaxMag
-                })
-        else { return "Tap a bright star, a planet, or the moon." }
-        // The direction now: the alignment sets the time to now, but the sky of the frame can be up
-        // to one second old.
-        guard let truth = try? hit.target.direction(stars, unixUtc: Date().timeIntervalSince1970, observer: location.observer),
-            let measurement = try? headingFromDirection(
-                view, point: ScreenPoint(x: point.x, y: point.y), trueAzimuthDeg: truth.azimuthDeg, sigmaDeg: Self.starTapSigmaDeg)
+            let sky = SkyAt.compute(
+                data: stars, milkyWay: Self.milkyWay, unixUtc: Date().timeIntervalSince1970, observer: location.observer),
+            let tap = try? unproject(view, screenPoint)
         else { return "No alignment: the direction gives no heading." }
-        motion.apply(measurement)
-        return String(
-            format: "Heading aligned with %@ (now ±%.1f°).", hit.target.name(stars), sqrt(motion.estimate.varianceDeg2))
+        let pick = Align.pick(
+            tap: tap, headingSigmaDeg: sqrt(motion.estimate.varianceDeg2), candidates: Align.candidates(sky, stars),
+            selected: Align.selected(selected, sky))
+        switch pick {
+        case .notFound:
+            return "Tap a bright star, a planet, or the moon."
+        case .selectedElsewhere(let target, let altitudeDeg):
+            return String(
+                format: "%@ is at %.0f° altitude, not at the tap. Close its card to align with another object.",
+                target.name(stars), altitudeDeg)
+        case .found(let target, let truth):
+            guard
+                let measurement = try? headingFromDirection(
+                    view, point: screenPoint, trueAzimuthDeg: truth.azimuthDeg, sigmaDeg: Self.starTapSigmaDeg)
+            else { return "No alignment: the direction gives no heading." }
+            motion.apply(measurement)
+            selected = target
+            return String(
+                format: "Heading aligned with %@ (now ±%.1f°).", target.name(stars), sqrt(motion.estimate.varianceDeg2))
+        }
     }
 
     // MARK: - Drawing

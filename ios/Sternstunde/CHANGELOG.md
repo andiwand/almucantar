@@ -5,6 +5,10 @@ the tag `sternstunde-ios-vX.Y.Z`. The rules are the same as in `core/CHANGELOG.m
 
 ## Unreleased
 
+- Align now finds the object that you tap in the camera image, also when the heading is far off.
+  Before, it took the object that the app drew near the tap, so a wrong heading often gave
+  "Tap a bright star" or an alignment with the wrong star. Select an object first (for example
+  Find → Moon), and Align uses it. A tap before the camera is ready now shows a message.
 - Tap the sun, the moon, or a planet, and choose "Show path (24 h)" to see its path from 12 hours
   before to 12 hours after the selected time, with the full hours. The parts behind the terrain or
   below the horizon are dashed. The settings have the same switch.
