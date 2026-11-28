@@ -5,6 +5,8 @@ The changes in the PWA of sternstunde that a user notices. Each release has the 
 
 ## Unreleased
 
+## 0.3.1 - 2026-11-28
+
 - Align now finds the object that you tap in the camera image, also when the heading is far off.
   Before, it took the object that the app drew near the tap, so a wrong heading often gave
   "Tap a bright star" or an alignment with the wrong star. Select an object first (for example
