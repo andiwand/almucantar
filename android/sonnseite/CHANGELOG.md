@@ -6,6 +6,10 @@ Each release has the tag `sonnseite-android-vX.Y.Z`. The rules are the same as i
 
 ## Unreleased
 
+- The camera overlay now uses the lens values of each camera frame: the focal length for the
+  current focus, and the real mode of the distortion correction, because some phones correct the
+  distortion although the app asks them not to.
+
 ## 0.5.2 - 2026-11-15
 
 No changes that a user notices.

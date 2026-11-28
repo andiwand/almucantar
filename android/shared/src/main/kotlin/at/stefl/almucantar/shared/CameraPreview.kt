@@ -2,9 +2,12 @@ package at.stefl.almucantar.shared
 
 import android.graphics.Matrix
 import android.graphics.Rect
+import android.hardware.camera2.CameraCaptureSession
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraMetadata
 import android.hardware.camera2.CaptureRequest
+import android.hardware.camera2.CaptureResult
+import android.hardware.camera2.TotalCaptureResult
 import android.util.Log
 import android.util.Size
 import android.util.SizeF
@@ -41,7 +44,9 @@ private const val TAG = "AlmucantarCamera"
  *
  * The preview asks for `DISTORTION_CORRECTION_MODE_OFF`, so the image has the distortion that
  * `LENS_DISTORTION` describes. If the device cannot switch the correction off, the model has no
- * distortion.
+ * distortion. The model follows the lens values of the frames (`CaptureResult`): the focal length
+ * changes with the focus, and a device can correct the distortion although the request asks it not
+ * to.
  *
  * With [tintable], the preview draws into the view (a TextureView), so a draw modifier of a parent
  * can tint it, for example a red light. Else the preview uses a SurfaceView, which is faster but
@@ -129,13 +134,36 @@ fun CameraPreview(
                     modes?.contains(CameraMetadata.DISTORTION_CORRECTION_MODE_OFF) == true
 
                 val builder = Preview.Builder()
+                val extender = Camera2Interop.Extender(builder)
                 if (canSwitchOff) {
-                    Camera2Interop.Extender(builder)
-                        .setCaptureRequestOption(
-                            CaptureRequest.DISTORTION_CORRECTION_MODE,
-                            CameraMetadata.DISTORTION_CORRECTION_MODE_OFF,
-                        )
+                    extender.setCaptureRequestOption(
+                        CaptureRequest.DISTORTION_CORRECTION_MODE,
+                        CameraMetadata.DISTORTION_CORRECTION_MODE_OFF,
+                    )
                 }
+                val main = ContextCompat.getMainExecutor(context)
+                extender.setSessionCaptureCallback(
+                    object : CameraCaptureSession.CaptureCallback() {
+                        override fun onCaptureCompleted(
+                            session: CameraCaptureSession,
+                            request: CaptureRequest,
+                            result: TotalCaptureResult,
+                        ) {
+                            val frame = frameLens(result)
+                            main.execute {
+                                val next = calibration?.withFrame(frame) ?: return@execute
+                                if (disposed) return@execute
+                                Log.i(
+                                    TAG,
+                                    "frame: intrinsics=${next.intrinsics?.toList()} " +
+                                        "distortion=${next.distortion?.toList()} distorted=${next.distorted}",
+                                )
+                                calibration = next
+                                update()
+                            }
+                        }
+                    }
+                )
                 val preview =
                     builder.setTargetRotation(displayRotation).build().also {
                         it.surfaceProvider = previewView.surfaceProvider
@@ -227,6 +255,22 @@ private fun sunAnalysis(
     }
     return analysis
 }
+
+/** The lens values of a frame. */
+private fun frameLens(result: CaptureResult): FrameLens =
+    FrameLens(
+        intrinsics =
+            result
+                .get(CaptureResult.LENS_INTRINSIC_CALIBRATION)
+                ?.map { it.toDouble() }
+                ?.toDoubleArray(),
+        distortion =
+            result.get(CaptureResult.LENS_DISTORTION)?.map { it.toDouble() }?.toDoubleArray(),
+        distorted =
+            result.get(CaptureResult.DISTORTION_CORRECTION_MODE)?.let {
+                it == CameraMetadata.DISTORTION_CORRECTION_MODE_OFF
+            },
+    )
 
 @OptIn(ExperimentalCamera2Interop::class)
 private fun readCalibration(info: Camera2CameraInfo, distorted: Boolean): SensorCalibration {

@@ -5,6 +5,10 @@ The changes in the Android app Alidade that a user notices. Each release has the
 
 ## Unreleased
 
+- The camera overlay now uses the lens values of each camera frame: the focal length for the
+  current focus, and the real mode of the distortion correction, because some phones correct the
+  distortion although the app asks them not to.
+
 ## 0.3.2 - 2026-11-15
 
 No changes that a user notices.

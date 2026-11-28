@@ -137,3 +137,46 @@ fun viewCamera(
         source,
     )
 }
+
+/**
+ * The lens values of one frame from the `CaptureResult`. The device can change them with the focus
+ * and the stabilization, and it can ignore the request to switch the distortion correction off.
+ * Each value is null if the result does not have it.
+ */
+class FrameLens(
+    /** `LENS_INTRINSIC_CALIBRATION` of the frame [fx, fy, cx, cy, s]. */
+    val intrinsics: DoubleArray?,
+    /** `LENS_DISTORTION` of the frame. */
+    val distortion: DoubleArray?,
+    /** True if `DISTORTION_CORRECTION_MODE` of the frame is OFF. */
+    val distorted: Boolean?,
+)
+
+/** A change of the focal length or the principal point below this, in pixels, is no change. */
+private const val FRAME_PIXEL_TOLERANCE = 0.5
+
+/** A change of a distortion coefficient below this is no change. */
+private const val FRAME_DISTORTION_TOLERANCE = 1e-4
+
+/**
+ * The calibration with the values of a frame, or null if the frame changes nothing that matters.
+ * The frame values win over the static values: they are for the focus of the frame, and its mode of
+ * the distortion correction is the mode that the device really uses.
+ */
+fun SensorCalibration.withFrame(frame: FrameLens): SensorCalibration? {
+    val newIntrinsics = frame.intrinsics?.takeIf { it.size >= 4 && it[0] > 0 && it[1] > 0 }
+    val newDistortion = frame.distortion?.takeIf { it.size >= 5 }
+    val newDistorted = frame.distorted ?: distorted
+    fun differs(a: DoubleArray?, b: DoubleArray?, n: Int, tolerance: Double): Boolean =
+        b != null && (a == null || (0 until n).any { abs(a[it] - b[it]) > tolerance })
+    val changed =
+        newDistorted != distorted ||
+            differs(intrinsics, newIntrinsics, 4, FRAME_PIXEL_TOLERANCE) ||
+            differs(distortion, newDistortion, 5, FRAME_DISTORTION_TOLERANCE)
+    if (!changed) return null
+    return copy(
+        intrinsics = newIntrinsics ?: intrinsics,
+        distortion = newDistortion ?: distortion,
+        distorted = newDistorted,
+    )
+}
