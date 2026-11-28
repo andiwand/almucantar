@@ -78,7 +78,7 @@ fun demoSettings(scene: ScreenshotScene): Settings {
 
 /** The settings and the credits of the data. */
 @Composable
-fun SettingsDialog(settings: Settings, stars: String, onDismiss: () -> Unit) {
+fun SettingsDialog(settings: Settings, lens: LensStore, stars: String, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
@@ -89,6 +89,17 @@ fun SettingsDialog(settings: Settings, stars: String, onDismiss: () -> Unit) {
                 Toggle("Terrain horizon", settings.terrain)
                 Toggle("Red light", settings.red)
                 Toggle("Path of the sun, the moon, or a planet", settings.paths)
+                val c = lens.correction
+                if (!c.isIdentity) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            "Lens correction: focal length %+.1f %%, roll %+.2f°"
+                                .format((c.scale - 1) * 100, c.rollDeg),
+                            Modifier.weight(1f),
+                        )
+                        TextButton(onClick = { lens.set(LensCorrection()) }) { Text("Reset") }
+                    }
+                }
                 Text(
                     "$stars ${TERRAIN_SOURCE.attribution} Maps: Natural Earth (public domain), " +
                         "© OpenStreetMap contributors.",

@@ -340,6 +340,13 @@ struct CameraModel {
   (crop, scale, and rotation). The intrinsics are in the pre-correction array, so the app
   subtracts the offset to the active array. The preview switches the distortion correction
   off (`DISTORTION_CORRECTION_MODE_OFF`), so the image has the distortion of the model.
+- The app follows the lens values of each frame (`CaptureResult`): `LENS_INTRINSIC_CALIBRATION`
+  changes with the focus, and `DISTORTION_CORRECTION_MODE` shows if the device corrects the
+  distortion anyway. Then the model has no distortion.
+- Sternstunde has a lens check: after an alignment, the user taps more bright objects. A least
+  squares fit finds the heading, a scale of the focal length, and a roll of the image
+  (`LensCheck.kt`). It measures the errors that grow toward the edges, from the camera model and
+  from the tilt of the orientation sensor.
 - The PWA has no intrinsics. So it uses a FOV slider, or a table of devices.
 - If the platform shows no camera image, the core uses a virtual camera with a FOV that
   the user selects.

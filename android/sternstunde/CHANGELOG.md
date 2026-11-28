@@ -5,6 +5,13 @@ The changes in the Android app Sternstunde that a user notices. Each release has
 
 ## Unreleased
 
+- Lens check: after an alignment, tap more bright objects in the camera image, best near the
+  edges and the corners. The app fits the focal length and the roll of the camera image, and
+  shows how far off the objects are with the heading alone and with the fit. Done keeps the
+  correction if the taps agree. The settings show the correction and can reset it.
+- The camera overlay now uses the lens values of each camera frame: the focal length for the
+  current focus, and the real mode of the distortion correction, because some phones correct the
+  distortion although the app asks them not to.
 - Align now finds the object that you tap in the camera image, also when the heading is far off.
   Before, it took the object that the app drew near the tap, so a wrong heading often gave
   "Tap a bright star" or an alignment with the wrong star. Select an object first (for example

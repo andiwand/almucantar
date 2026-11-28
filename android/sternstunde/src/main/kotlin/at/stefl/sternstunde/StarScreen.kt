@@ -68,6 +68,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import at.stefl.almucantar.core.HeadingMeasurement
 import at.stefl.almucantar.core.Horizontal
 import at.stefl.almucantar.core.ScreenPoint
 import at.stefl.almucantar.core.ScreenRotation
@@ -75,6 +76,7 @@ import at.stefl.almucantar.core.View
 import at.stefl.almucantar.core.cameraFromFov
 import at.stefl.almucantar.core.headingFromDirection
 import at.stefl.almucantar.core.horizonLine
+import at.stefl.almucantar.core.project
 import at.stefl.almucantar.core.projectLine
 import at.stefl.almucantar.core.projectPoints
 import at.stefl.almucantar.core.unproject
@@ -113,6 +115,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.sqrt
 import kotlinx.coroutines.Dispatchers
@@ -207,6 +210,10 @@ fun StarScreen(stars: StarData, locationGranted: Boolean, scene: ScreenshotScene
     var showFind by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
     var aligning by remember { mutableStateOf(false) }
+    // The taps of the lens check after an alignment, and the fit of the last tap.
+    var lensTaps by remember { mutableStateOf(listOf<LensTap>()) }
+    var lensFit by remember { mutableStateOf<LensFit?>(null) }
+    val lens = rememberLensStore(demo = scene != null)
     var selected by remember { mutableStateOf(scene?.target(stars)) }
     // The path of the selected body takes some milliseconds: calculate it in the background, again
     // for a new target, a new place, a new terrain, or after 10 minutes of the selected time.
@@ -243,11 +250,15 @@ fun StarScreen(stars: StarData, locationGranted: Boolean, scene: ScreenshotScene
     // The alignment compares with the sky now, so it sets the time back to now.
     val toggleAlign = {
         message = null
+        if (!aligning) lensFit = null
         if (!aligning) {
             dayOffset = 0
             minuteOfDay = null
         }
-        if (aligning || cameraOn) {
+        if (aligning && lensTaps.isNotEmpty()) {
+            message = lensFit?.let { finishLensCheck(it, lensTaps.size, lens, tracker) }
+            aligning = false
+        } else if (aligning || cameraOn) {
             aligning = !aligning
         } else if (
             ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
@@ -258,6 +269,12 @@ fun StarScreen(stars: StarData, locationGranted: Boolean, scene: ScreenshotScene
         } else {
             pendingAlign = true
             cameraPermission.launch(Manifest.permission.CAMERA)
+        }
+    }
+    LaunchedEffect(aligning) {
+        if (!aligning) {
+            lensTaps = emptyList()
+            lensFit = null
         }
     }
     val toggleCamera = {
@@ -293,7 +310,8 @@ fun StarScreen(stars: StarData, locationGranted: Boolean, scene: ScreenshotScene
 
     var size by remember { mutableStateOf(IntSize.Zero) }
     val q = tracker.deviceToFrame
-    val view =
+    // The view without the lens correction, for the lens check, and the view of the screen.
+    val baseView =
         if (q == null || size.width == 0) {
             null
         } else {
@@ -312,6 +330,10 @@ fun StarScreen(stars: StarData, locationGranted: Boolean, scene: ScreenshotScene
                         ?: cameraFromFov(size.width.toDouble(), size.height.toDouble(), fov),
             )
         }
+    // The lens correction belongs to the lens, so the sky view without the camera has none.
+    val view = baseView?.let {
+        if (cameraOn && viewCamera != null) it.corrected(lens.correction) else it
+    }
 
     // True if the last gesture had more than one finger, so its end is not a tap.
     var pinched by remember { mutableStateOf(false) }
@@ -329,12 +351,35 @@ fun StarScreen(stars: StarData, locationGranted: Boolean, scene: ScreenshotScene
                 message = "The alignment needs the time now."
             }
             // The view must have the camera model of the lens, not the one of the sky view.
+            // The first tap aligns the heading. Each further tap is a part of the lens check.
             aligning ->
-                if (v != null && viewCamera != null) {
-                    aligning = false
-                    val result = alignWith(tracker, v, sky, stars, selected, at)
-                    result.target?.let { selected = it }
-                    message = result.message
+                if (v != null && baseView != null && viewCamera != null) {
+                    val first = lensTaps.isEmpty()
+                    val result =
+                        alignWith(tracker, v, sky, stars, if (first) selected else null, at, first)
+                    val target = result.target
+                    val truth = result.truth
+                    if (target == null || truth == null) {
+                        if (first) aligning = false
+                        message = result.message
+                    } else {
+                        if (first) selected = target
+                        lensTaps =
+                            lensTaps +
+                                LensTap(
+                                    target,
+                                    ScreenPoint(at.x.toDouble(), at.y.toDouble()),
+                                    truth,
+                                    baseView,
+                                )
+                        lensFit =
+                            fitLens(lensTaps, lens.correction) { view, d ->
+                                project(view, d).takeIf { it.valid }?.point
+                            }
+                        message =
+                            if (first) result.message
+                            else lensCheckMessage(lensTaps.last(), lensFit, lensTaps.size, stars)
+                    }
                 } else {
                     message = "The camera is not ready yet. Tap again in a moment."
                 }
@@ -344,7 +389,7 @@ fun StarScreen(stars: StarData, locationGranted: Boolean, scene: ScreenshotScene
     val currentOnTap by rememberUpdatedState(onTap)
 
     MaterialTheme(colorScheme = darkColorScheme()) {
-        if (showSettings) SettingsDialog(settings, stars.attribution) { showSettings = false }
+        if (showSettings) SettingsDialog(settings, lens, stars.attribution) { showSettings = false }
         // The red light: everything turns red, so the eyes stay adapted to the dark. It also
         // covers the place panel and Find.
         val red = settings.red.value
@@ -460,9 +505,14 @@ fun StarScreen(stars: StarData, locationGranted: Boolean, scene: ScreenshotScene
                     val target = alignSelected(selected, sky)?.target
                     Panel {
                         Text(
-                            if (target != null)
-                                "Point at ${target.name(stars)} and tap it in the image."
-                            else "Point at a bright star, a planet, or the moon, and tap it.",
+                            when {
+                                lensTaps.isNotEmpty() ->
+                                    "Lens check: tap more bright objects, also near the edges " +
+                                        "and the corners. Done keeps the result."
+                                target != null ->
+                                    "Point at ${target.name(stars)} and tap it in the image."
+                                else -> "Point at a bright star, a planet, or the moon, and tap it."
+                            },
                             color = Color.White,
                         )
                     }
@@ -518,7 +568,13 @@ fun StarScreen(stars: StarData, locationGranted: Boolean, scene: ScreenshotScene
                         Text("Place")
                     }
                     Button(onClick = toggleAlign, contentPadding = BUTTON_PADDING) {
-                        Text(if (aligning) "Cancel" else "Align")
+                        Text(
+                            when {
+                                !aligning -> "Align"
+                                lensTaps.isEmpty() -> "Cancel"
+                                else -> "Done"
+                            }
+                        )
                     }
                     FilledTonalButton(
                         onClick = { showSettings = true },
@@ -544,13 +600,21 @@ private fun nearest(
         .filter { accept(it) && (it.at - at).getDistance() <= radius }
         .minByOrNull { (it.at - at).getDistance() + 3 * it.mag.toFloat() }
 
-/** The result of an alignment: the object (null if none) and the message for the user. */
-private class AlignResult(val target: Target?, val message: String)
+/**
+ * The result of an alignment: the object and its true direction (null if none), and the message for
+ * the user.
+ */
+private class AlignResult(
+    val target: Target?,
+    val message: String,
+    val truth: Horizontal? = null,
+)
 
 /**
  * Aligns the heading with the object that the user tapped in the camera image. The drawn objects
  * are off by the error of the heading, so [pickAlignTarget] finds the object from the direction of
- * the tap, not from the drawn objects near it. A selected object comes first.
+ * the tap, not from the drawn objects near it. A selected object comes first. Without [apply], it
+ * only finds the object (a tap of the lens check).
  */
 private fun alignWith(
     tracker: HeadingTracker,
@@ -559,6 +623,7 @@ private fun alignWith(
     stars: StarData,
     selected: Target?,
     at: Offset,
+    apply: Boolean,
 ): AlignResult {
     val point = ScreenPoint(at.x.toDouble(), at.y.toDouble())
     val pick =
@@ -580,6 +645,7 @@ private fun alignWith(
             AlignPick.NotFound ->
                 return AlignResult(null, "Tap a bright star, a planet, or the moon.")
         }
+    if (!apply) return AlignResult(target, "", truth)
     val measurement =
         try {
             headingFromDirection(view, point, truth.azimuthDeg, STAR_TAP_SIGMA_DEG)
@@ -592,9 +658,62 @@ private fun alignWith(
     tracker.apply(measurement)
     return AlignResult(
         target,
-        "Heading aligned with %s (now ±%.1f°)."
+        ("Heading aligned with %s (now ±%.1f°). To check the lens, tap more bright objects, " +
+                "or press Done.")
             .format(target.name(stars), sqrt(tracker.estimate.varianceDeg2)),
+        truth,
     )
+}
+
+/** The message after a tap of the lens check. */
+private fun lensCheckMessage(last: LensTap, fit: LensFit?, count: Int, stars: StarData): String {
+    val name = last.target.name(stars)
+    if (fit == null) return "%s: the fit failed. Tap again, or press Done.".format(name)
+    return ("%s added. %d objects: %.2f° off with the heading alone, %.2f° with the lens fit " +
+            "(focal length %+.1f %%, roll %+.2f°).")
+        .format(
+            name,
+            count,
+            rms(fit.headingOnlyDeg),
+            rms(fit.fittedDeg),
+            (fit.correction.scale - 1) * 100,
+            fit.correction.rollDeg,
+        )
+}
+
+/** The largest correction that the lens check keeps: more is a tap on a wrong object. */
+private const val MAX_LENS_SCALE_CHANGE = 0.1
+private const val MAX_LENS_ROLL_DEG = 5.0
+
+/** The largest error after the fit that the lens check keeps: the taps must agree. */
+private const val MAX_LENS_FIT_ERROR_DEG = 1.0
+
+/** Keeps the lens fit and its heading. Returns the message for the user. */
+private fun finishLensCheck(
+    fit: LensFit,
+    count: Int,
+    lens: LensStore,
+    tracker: HeadingTracker,
+): String {
+    val c = fit.correction
+    if (abs(c.scale - 1) > MAX_LENS_SCALE_CHANGE || abs(c.rollDeg) > MAX_LENS_ROLL_DEG)
+        return "The lens check gives no sensible values; maybe a tap was on a wrong object. " +
+            "Nothing changed."
+    if (rms(fit.fittedDeg) > MAX_LENS_FIT_ERROR_DEG)
+        return ("The taps do not agree (%.1f° off after the fit); maybe a tap was on a wrong " +
+                "object. Nothing changed.")
+            .format(rms(fit.fittedDeg))
+    if (rms(fit.fittedDeg) >= rms(fit.headingOnlyDeg))
+        return "The lens fit is not better than the heading alone. Nothing changed."
+    lens.set(c)
+    tracker.apply(
+        HeadingMeasurement(
+            tracker.estimate.offsetDeg + fit.headingDeltaDeg,
+            STAR_TAP_SIGMA_DEG * STAR_TAP_SIGMA_DEG / count,
+        )
+    )
+    return "Lens correction kept: focal length %+.1f %%, roll %+.2f° (%.2f° off, before %.2f°)."
+        .format((c.scale - 1) * 100, c.rollDeg, rms(fit.fittedDeg), rms(fit.headingOnlyDeg))
 }
 
 @Composable
