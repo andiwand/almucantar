@@ -16,7 +16,10 @@ THE MILKY WAY
 The Milky Way needs a dark sky: no sun, no moon, and its bright center high above the horizon. Sternstunde shows all three.
 
 ALIGN WITH A STAR
-The compass of a phone is often wrong by 10° or more. Tap one bright star or a planet, and Sternstunde puts the whole sky where it really is. It also shows how far it can trust the heading.
+The compass of a phone is often wrong by 10° or more. Tap one bright star, a planet, or the moon in the camera image, and Sternstunde puts the whole sky where it really is, also when the compass is far off. It also shows how far it can trust the heading.
+
+LENS CHECK
+After the alignment, tap a few more bright stars, also near the edges. Sternstunde fits the camera model to the sky, so the stars stay in place up to the corners of the image.
 
 RED LIGHT
 The red light keeps your eyes adapted to the dark.
