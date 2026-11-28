@@ -2,7 +2,6 @@ package at.stefl.sternstunde
 
 import at.stefl.almucantar.core.Horizontal
 import kotlin.math.abs
-import kotlin.math.sqrt
 
 /** The alignment takes only objects to this magnitude, because the user must see them. */
 const val ALIGN_MAX_MAG = 2.5
@@ -112,6 +111,3 @@ fun alignSelected(selected: Target?, sky: SkyAt): AlignCandidate? =
         Target.GalacticCenter -> null
         else -> AlignCandidate(selected, selected.direction(sky), 0.0)
     }
-
-/** The error of the heading of a variance, in degrees. */
-fun headingSigma(varianceDeg2: Double): Double = sqrt(varianceDeg2.coerceAtLeast(0.0))

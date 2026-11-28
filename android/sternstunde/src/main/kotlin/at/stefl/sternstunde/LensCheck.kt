@@ -208,7 +208,7 @@ fun rememberLensStore(demo: Boolean): LensStore {
         if (demo) {
             LensStore(LensCorrection()) {}
         } else {
-            val preferences = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+            val preferences = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
             LensStore(
                 LensCorrection(
                     preferences.getFloat("lens-scale", 1f).toDouble(),

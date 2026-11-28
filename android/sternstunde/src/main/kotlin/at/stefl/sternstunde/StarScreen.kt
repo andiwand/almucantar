@@ -256,7 +256,7 @@ fun StarScreen(stars: StarData, locationGranted: Boolean, scene: ScreenshotScene
             minuteOfDay = null
         }
         if (aligning && lensTaps.isNotEmpty()) {
-            message = lensFit?.let { finishLensCheck(it, lensTaps.size, lens, tracker) }
+            message = lensFit?.let { finishLensCheck(it, lensTaps, lens, tracker) }
             aligning = false
         } else if (aligning || cameraOn) {
             aligning = !aligning
@@ -629,7 +629,7 @@ private fun alignWith(
     val pick =
         pickAlignTarget(
             unproject(view, point),
-            headingSigma(tracker.estimate.varianceDeg2),
+            sqrt(tracker.estimate.varianceDeg2),
             alignCandidates(sky, stars),
             alignSelected(selected, sky),
         )
@@ -688,10 +688,13 @@ private const val MAX_LENS_ROLL_DEG = 5.0
 /** The largest error after the fit that the lens check keeps: the taps must agree. */
 private const val MAX_LENS_FIT_ERROR_DEG = 1.0
 
-/** Keeps the lens fit and its heading. Returns the message for the user. */
+/**
+ * Keeps the lens fit and its heading. The heading of the fit is relative to the heading of the
+ * taps, so it starts at the heading of the last tap. Returns the message for the user.
+ */
 private fun finishLensCheck(
     fit: LensFit,
-    count: Int,
+    taps: List<LensTap>,
     lens: LensStore,
     tracker: HeadingTracker,
 ): String {
@@ -708,8 +711,8 @@ private fun finishLensCheck(
     lens.set(c)
     tracker.apply(
         HeadingMeasurement(
-            tracker.estimate.offsetDeg + fit.headingDeltaDeg,
-            STAR_TAP_SIGMA_DEG * STAR_TAP_SIGMA_DEG / count,
+            taps.last().view.headingOffsetDeg + fit.headingDeltaDeg,
+            STAR_TAP_SIGMA_DEG * STAR_TAP_SIGMA_DEG / taps.size,
         )
     )
     return "Lens correction kept: focal length %+.1f %%, roll %+.2f° (%.2f° off, before %.2f°)."

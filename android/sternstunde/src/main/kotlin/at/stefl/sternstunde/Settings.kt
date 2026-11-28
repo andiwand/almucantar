@@ -22,7 +22,8 @@ import androidx.core.content.edit
 import at.stefl.almucantar.shared.PrivacyLink
 import at.stefl.almucantar.shared.TERRAIN_SOURCE
 
-private const val PREFERENCES = "settings"
+/** The shared preferences of the settings and of the lens correction. */
+const val PREFERENCES = "settings"
 
 /** A switch of the settings. A change is stored at once. */
 class BooleanSetting(
