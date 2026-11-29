@@ -6,6 +6,11 @@ Each release has the tag `sonnseite-android-vX.Y.Z`. The rules are the same as i
 
 ## Unreleased
 
+- Lens check: after an alignment with the sun or the moon, turn the phone so the sun or the moon
+  is near an edge or a corner of the image, and tap it again, at a few places. The app fits the
+  focal length and the roll of the camera image, so the path stays in place up to the edges.
+  Done keeps the result if the taps are far enough apart and agree. The settings show the
+  correction, with "Reset". A tap on the box of the detected sun also starts the lens check.
 - The camera overlay now uses the lens values of each camera frame: the focal length for the
   current focus, and the real mode of the distortion correction, because some phones correct the
   distortion although the app asks them not to.

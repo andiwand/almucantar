@@ -22,10 +22,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.edit
+import at.stefl.almucantar.shared.LensCorrectionRow
+import at.stefl.almucantar.shared.LensStore
 import at.stefl.almucantar.shared.PrivacyLink
 import at.stefl.almucantar.shared.TERRAIN_SOURCE
 
-private const val PREFERENCES = "settings"
+/** The shared preferences of the settings and of the lens correction. */
+const val PREFERENCES = "settings"
 private const val KEY_TERRAIN = "terrain_horizon"
 
 /** A switch of the settings. A change is stored at once. */
@@ -55,7 +58,7 @@ fun rememberTerrainSetting(): BooleanSetting {
 
 /** The settings and the credits of the data. */
 @Composable
-fun SettingsDialog(terrain: BooleanSetting, onDismiss: () -> Unit) {
+fun SettingsDialog(terrain: BooleanSetting, lens: LensStore, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
@@ -76,6 +79,7 @@ fun SettingsDialog(terrain: BooleanSetting, onDismiss: () -> Unit) {
                     }
                     Switch(checked = terrain.value, onCheckedChange = { terrain.value = it })
                 }
+                LensCorrectionRow(lens)
                 Text("About", fontWeight = FontWeight.SemiBold)
                 Text("Landmark map: © OpenStreetMap contributors", fontSize = 12.sp)
                 Text("Place map: Natural Earth (public domain)", fontSize = 12.sp)

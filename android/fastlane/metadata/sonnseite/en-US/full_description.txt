@@ -16,7 +16,7 @@ THE NIGHT
 At night, Sonnseite shows the moon with its phase and its path.
 
 A COMPASS YOU CAN TRUST INDOORS
-Steel in buildings disturbs the compass of a phone. Sonnseite knows how far it can trust the heading, and it shows that. Tap the sun, the moon, or a landmark once, and the path is in the correct place.
+Steel in buildings disturbs the compass of a phone. Sonnseite knows how far it can trust the heading, and it shows that. Tap the sun, the moon, or a landmark once, and the path is in the correct place. Then tap the sun again near the edges of the image, and Sonnseite fits the camera model, so the path stays in place up to the corners.
 
 PRECISE WHERE IT MATTERS
 The position of the sun agrees with NASA's JPL Horizons to better than 0.02°. Sonnseite uses the lens calibration of the camera, the World Magnetic Model, and a filter that combines the gyroscope, the magnetometer, and your alignments.

@@ -70,6 +70,7 @@ import at.stefl.almucantar.core.headingFromDirection
 import at.stefl.almucantar.core.horizonLine
 import at.stefl.almucantar.core.moonIlluminatedFraction
 import at.stefl.almucantar.core.moonPosition
+import at.stefl.almucantar.core.project
 import at.stefl.almucantar.core.projectLine
 import at.stefl.almucantar.core.sunPosition
 import at.stefl.almucantar.core.unproject
@@ -80,6 +81,8 @@ import at.stefl.almucantar.shared.Geo
 import at.stefl.almucantar.shared.Glyph
 import at.stefl.almucantar.shared.GlyphKind
 import at.stefl.almucantar.shared.HeadingTracker
+import at.stefl.almucantar.shared.LensFit
+import at.stefl.almucantar.shared.LensTap
 import at.stefl.almucantar.shared.MapPicker
 import at.stefl.almucantar.shared.MoonAt
 import at.stefl.almucantar.shared.MoonPhase
@@ -93,6 +96,7 @@ import at.stefl.almucantar.shared.TimePanel
 import at.stefl.almucantar.shared.ViewBlob
 import at.stefl.almucantar.shared.ViewCamera
 import at.stefl.almucantar.shared.angleBetweenDeg
+import at.stefl.almucantar.shared.corrected
 import at.stefl.almucantar.shared.dashed
 import at.stefl.almucantar.shared.dayBounds
 import at.stefl.almucantar.shared.drawArrow
@@ -101,9 +105,12 @@ import at.stefl.almucantar.shared.drawUprightText
 import at.stefl.almucantar.shared.edgeIndicator
 import at.stefl.almucantar.shared.errorScale
 import at.stefl.almucantar.shared.fillRings
+import at.stefl.almucantar.shared.finishLensCheck
+import at.stefl.almucantar.shared.fitLens
 import at.stefl.almucantar.shared.labelPaint
 import at.stefl.almucantar.shared.rememberDisplayRotation
 import at.stefl.almucantar.shared.rememberHeadingTracker
+import at.stefl.almucantar.shared.rememberLensStore
 import at.stefl.almucantar.shared.rememberPlace
 import at.stefl.almucantar.shared.rememberTerrain
 import at.stefl.almucantar.shared.rememberTimeZone
@@ -246,6 +253,16 @@ fun SkyScreen(locationGranted: Boolean, scene: ScreenshotScene? = null) {
     var pickingLandmark by remember { mutableStateOf(false) }
     var landmark by remember { mutableStateOf<Observer?>(null) }
     var pendingAlign by remember { mutableStateOf<AlignTarget?>(null) }
+    // The taps of the lens check after an alignment with the sun or the moon, and their fit.
+    var lensTaps by remember { mutableStateOf(listOf<LensTap>()) }
+    var lensFit by remember { mutableStateOf<LensFit?>(null) }
+    val lens = rememberLensStore(PREFERENCES, demo = scene != null)
+    LaunchedEffect(aligning) {
+        if (aligning == null) {
+            lensTaps = emptyList()
+            lensFit = null
+        }
+    }
     val cameraPermission =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
             cameraOn = it
@@ -315,7 +332,8 @@ fun SkyScreen(locationGranted: Boolean, scene: ScreenshotScene? = null) {
     var blobs by remember { mutableStateOf<List<ViewBlob>>(emptyList()) }
     var size by remember { mutableStateOf(IntSize.Zero) }
     val q = tracker.deviceToFrame
-    val view =
+    // The view without the lens correction, for the lens check, and the view of the screen.
+    val baseView =
         if (q == null || size.width == 0) {
             null
         } else {
@@ -335,6 +353,10 @@ fun SkyScreen(locationGranted: Boolean, scene: ScreenshotScene? = null) {
                         ?: cameraFromFov(size.width.toDouble(), size.height.toDouble(), fov),
             )
         }
+    // The lens correction belongs to the lens, so the sky view without the camera has none.
+    val view = baseView?.let {
+        if (cameraOn && viewCamera != null) it.corrected(lens.correction) else it
+    }
     // The sun and the moon now (for the alignment) and at the selected time (for the overlay).
     // They change once per second at most, so they are not calculated for each sensor event.
     val sunNow = remember(now, day.observer) { sunPosition(now, day.observer) }
@@ -416,22 +438,51 @@ fun SkyScreen(locationGranted: Boolean, scene: ScreenshotScene? = null) {
             }
 
     val screenDensity = LocalDensity.current.density
+    // A tap on the sun or the moon: the first aligns the heading, each further tap is a part of
+    // the lens check. A tap on the box of the detected sun also works without the menu, and it
+    // uses the center of the box.
     val onTap = { at: Offset ->
         val target = aligning
-        val sunBox = detected?.takeIf {
-            (at - it.blob.center).getDistance() < it.blob.radius + 48 * screenDensity
-        }
-        if (view != null && sunBox != null) {
-            message = alignWithBody(tracker, view, sunBox.blob.center, sunNow, "sun")
-            aligning = null
-        } else if (view != null && (target == AlignTarget.SUN || target == AlignTarget.MOON)) {
-            message =
-                if (target == AlignTarget.SUN) {
-                    alignWithBody(tracker, view, at, sunNow, "sun")
-                } else {
-                    alignWithBody(tracker, view, at, moonNow, "moon")
+        val sunBox =
+            detected
+                ?.takeIf { target == null || target == AlignTarget.SUN }
+                ?.takeIf {
+                    (at - it.blob.center).getDistance() < it.blob.radius + 48 * screenDensity
                 }
-            aligning = null
+        val body = if (sunBox != null) AlignTarget.SUN else target
+        if (body == AlignTarget.SUN || body == AlignTarget.MOON) {
+            val (truth, name) = if (body == AlignTarget.SUN) sunNow to "sun" else moonNow to "moon"
+            val tap = sunBox?.blob?.center ?: at
+            val point = ScreenPoint(tap.x.toDouble(), tap.y.toDouble())
+            val first = lensTaps.isEmpty()
+            val error = view?.let { bodyTapError(it, point, truth, name) }
+            when {
+                view == null || baseView == null || viewCamera == null ->
+                    message = "The camera is not ready yet. Tap again in a moment."
+                error != null -> message = error
+                first -> {
+                    val result =
+                        applyMeasurement(tracker, name) {
+                            headingFromDirection(view, point, truth.azimuthDeg, BODY_TAP_SIGMA_DEG)
+                        }
+                    message = result.message
+                    if (result.ok) {
+                        aligning = body
+                        lensTaps = listOf(LensTap(point, truth, baseView))
+                    } else {
+                        aligning = null
+                    }
+                }
+                else -> {
+                    lensTaps = lensTaps + LensTap(point, truth, baseView)
+                    lensFit =
+                        fitLens(lensTaps, lens.correction) { v, d ->
+                            project(v, d).takeIf { it.valid }?.point
+                        }
+                    message =
+                        lensFit?.summary() ?: "The fit failed. Tap the $name again, or press Done."
+                }
+            }
         }
     }
 
@@ -441,7 +492,9 @@ fun SkyScreen(locationGranted: Boolean, scene: ScreenshotScene? = null) {
     // The place panel and the landmark map of the shared code keep their dark look. The settings
     // dialog has the look of sonnseite.
     MaterialTheme(colorScheme = darkColorScheme()) {
-        if (showSettings) SonnseiteTheme { SettingsDialog(terrainSetting) { showSettings = false } }
+        if (showSettings) {
+            SonnseiteTheme { SettingsDialog(terrainSetting, lens) { showSettings = false } }
+        }
         if (pickingLandmark) {
             MapPicker(place.observer) {
                 pickingLandmark = false
@@ -527,7 +580,9 @@ fun SkyScreen(locationGranted: Boolean, scene: ScreenshotScene? = null) {
                         showPlace = true
                     }
                     message?.let { Panel { Text(it, color = Look.text) } }
-                    aligning?.let { Panel { Text(alignHint(it), color = Look.text) } }
+                    aligning?.let {
+                        Panel { Text(alignHint(it, lensTaps.isNotEmpty()), color = Look.text) }
+                    }
                 }
 
                 Column(
@@ -572,6 +627,19 @@ fun SkyScreen(locationGranted: Boolean, scene: ScreenshotScene? = null) {
                                 primary = true,
                             ) {
                                 Text("Aligned")
+                            }
+                        } else if (aligning != null && lensTaps.isNotEmpty()) {
+                            PillButton(
+                                onClick = {
+                                    message =
+                                        lensFit?.let {
+                                            finishLensCheck(it, lens, tracker, BODY_TAP_SIGMA_DEG)
+                                        } ?: message
+                                    aligning = null
+                                },
+                                primary = true,
+                            ) {
+                                Text("Done")
                             }
                         } else if (aligning != null) {
                             PillButton(onClick = { aligning = null }) { Text("Cancel") }
@@ -683,31 +751,29 @@ private fun AlignItem(title: String, detail: String, enabled: Boolean, onClick: 
     )
 }
 
-private fun alignHint(target: AlignTarget) =
+private fun alignHint(target: AlignTarget, lensCheck: Boolean) =
     when (target) {
-        AlignTarget.SUN -> "Tap the sun in the camera image."
-        AlignTarget.MOON -> "Tap the moon in the camera image."
+        AlignTarget.SUN,
+        AlignTarget.MOON -> {
+            val name = if (target == AlignTarget.SUN) "sun" else "moon"
+            if (lensCheck)
+                "Lens check: turn the phone so the $name is near an edge or a corner of the " +
+                    "image, and tap it again. Do this at a few places. Done keeps the result."
+            else "Tap the $name in the camera image."
+        }
         AlignTarget.LANDMARK -> "Point the crosshair at the landmark, then press \"Aligned\"."
     }
 
-/** Calibrates the heading with a tap on the sun or the moon. Returns the message for the user. */
-private fun alignWithBody(
-    tracker: HeadingTracker,
-    view: View,
-    at: Offset,
-    body: Horizontal,
-    name: String,
-): String {
-    val point = ScreenPoint(at.x.toDouble(), at.y.toDouble())
-    val tapped = unproject(view, point)
-    val altitudeError = abs(tapped.altitudeDeg - body.altitudeDeg)
-    if (altitudeError > BODY_TAP_MAX_ALTITUDE_ERROR_DEG) {
-        return "That point is %.0f° from the height of the %s. Tap the %s itself."
+/** The result of an alignment: true if the heading changed, and the message for the user. */
+private class Aligned(val ok: Boolean, val message: String)
+
+/** The message if a tap is too far from the height of the sun or the moon, else null. */
+private fun bodyTapError(view: View, point: ScreenPoint, body: Horizontal, name: String): String? {
+    val altitudeError = abs(unproject(view, point).altitudeDeg - body.altitudeDeg)
+    return if (altitudeError > BODY_TAP_MAX_ALTITUDE_ERROR_DEG)
+        "That point is %.0f° from the height of the %s. Tap the %s itself."
             .format(altitudeError, name, name)
-    }
-    return applyMeasurement(tracker, name) {
-        headingFromDirection(view, point, body.azimuthDeg, BODY_TAP_SIGMA_DEG)
-    }
+    else null
 }
 
 /** The assumed error of a place that the user dropped on the map, in meters. */
@@ -731,8 +797,9 @@ private fun alignWithLandmark(
     val sigma = Math.toDegrees(atan(positionError / distance)) + 0.3
     val center = ScreenPoint(view.camera.width / 2, view.camera.height / 2)
     return applyMeasurement(tracker, "landmark") {
-        headingFromDirection(view, center, Geo.bearingDeg(place.observer, landmark), sigma)
-    }
+            headingFromDirection(view, center, Geo.bearingDeg(place.observer, landmark), sigma)
+        }
+        .message
 }
 
 /**
@@ -743,21 +810,20 @@ private fun applyMeasurement(
     tracker: HeadingTracker,
     name: String,
     measure: () -> at.stefl.almucantar.core.HeadingMeasurement,
-): String {
+): Aligned {
     val measurement =
         try {
             measure()
         } catch (e: IllegalArgumentException) {
-            return "No alignment: ${e.message ?: "the direction gives no heading"}."
+            return Aligned(false, "No alignment: ${e.message ?: "the direction gives no heading"}.")
         }
     val change = ((measurement.offsetDeg - tracker.estimate.offsetDeg + 540) % 360) - 180
     tracker.apply(measurement)
-    return "Heading aligned with the %s (corrected by %.1f°, now ±%.1f°)."
-        .format(
-            name,
-            change,
-            sqrt(tracker.estimate.varianceDeg2),
-        )
+    return Aligned(
+        true,
+        "Heading aligned with the %s (corrected by %.1f°, now ±%.1f°)."
+            .format(name, change, sqrt(tracker.estimate.varianceDeg2)),
+    )
 }
 
 @Composable
