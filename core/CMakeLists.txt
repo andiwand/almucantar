@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.24)
 
 project(almucantar
-  VERSION 0.2.0
+  VERSION 0.3.0
   DESCRIPTION "Sun position, sun path and projection for a camera overlay"
   LANGUAGES C CXX)
 

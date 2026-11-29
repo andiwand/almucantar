@@ -7,7 +7,7 @@ from conan.tools.files import copy
 
 class AlmucantarConan(ConanFile):
     name = "almucantar"
-    version = "0.2.0"
+    version = "0.3.0"
     url = "https://github.com/andiwand/almucantar"
     description = "Sun position, sun path and projection for a camera overlay"
     license = "MPL-2.0"

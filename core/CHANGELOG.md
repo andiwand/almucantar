@@ -14,6 +14,8 @@ starts a new empty `Unreleased`. The release refuses an empty `Unreleased`.
 
 ## Unreleased
 
+## 0.3.0 - 2026-11-29
+
 - `eclipse_central_line()` adds the aberration to the sun, as the eclipse search of Astronomy
   Engine does. So the line goes through `SolarEclipse.peak_place`; before, it was about 40 km
   away.
