@@ -14,8 +14,8 @@ let binary: Target =
     ? .binaryTarget(name: "AlmucantarC", path: localXcframework)
     : .binaryTarget(
         name: "AlmucantarC",
-        url: "https://github.com/andiwand/almucantar/releases/download/UNRELEASED/AlmucantarC.xcframework.zip",
-        checksum: "0000000000000000000000000000000000000000000000000000000000000000"
+        url: "https://github.com/andiwand/almucantar/releases/download/core-v0.3.0/AlmucantarC.xcframework.zip",
+        checksum: "fa3a9ad0f1d507c2642c9b2cfac244783a6bb880ac898d686bddb98946d66a8c"
     )
 
 let package = Package(
