@@ -68,7 +68,6 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
-import at.stefl.almucantar.core.HeadingMeasurement
 import at.stefl.almucantar.core.Horizontal
 import at.stefl.almucantar.core.ScreenPoint
 import at.stefl.almucantar.core.ScreenRotation
@@ -85,6 +84,8 @@ import at.stefl.almucantar.shared.FixedHeading
 import at.stefl.almucantar.shared.Glyph
 import at.stefl.almucantar.shared.GlyphKind
 import at.stefl.almucantar.shared.HeadingTracker
+import at.stefl.almucantar.shared.LensFit
+import at.stefl.almucantar.shared.LensTap
 import at.stefl.almucantar.shared.MilkyWay
 import at.stefl.almucantar.shared.MoonAt
 import at.stefl.almucantar.shared.MoonPhase
@@ -95,15 +96,19 @@ import at.stefl.almucantar.shared.PlaceSource
 import at.stefl.almucantar.shared.TerrainLines
 import at.stefl.almucantar.shared.TimePanel
 import at.stefl.almucantar.shared.ViewCamera
+import at.stefl.almucantar.shared.corrected
 import at.stefl.almucantar.shared.dashed
 import at.stefl.almucantar.shared.drawArrow
 import at.stefl.almucantar.shared.drawPolylines
 import at.stefl.almucantar.shared.drawUprightText
 import at.stefl.almucantar.shared.edgeIndicator
 import at.stefl.almucantar.shared.fillRings
+import at.stefl.almucantar.shared.finishLensCheck
+import at.stefl.almucantar.shared.fitLens
 import at.stefl.almucantar.shared.labelPaint
 import at.stefl.almucantar.shared.rememberDisplayRotation
 import at.stefl.almucantar.shared.rememberHeadingTracker
+import at.stefl.almucantar.shared.rememberLensStore
 import at.stefl.almucantar.shared.rememberPlace
 import at.stefl.almucantar.shared.rememberTerrain
 import at.stefl.almucantar.shared.rememberTimeZone
@@ -115,7 +120,6 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.sqrt
 import kotlinx.coroutines.Dispatchers
@@ -213,7 +217,7 @@ fun StarScreen(stars: StarData, locationGranted: Boolean, scene: ScreenshotScene
     // The taps of the lens check after an alignment, and the fit of the last tap.
     var lensTaps by remember { mutableStateOf(listOf<LensTap>()) }
     var lensFit by remember { mutableStateOf<LensFit?>(null) }
-    val lens = rememberLensStore(demo = scene != null)
+    val lens = rememberLensStore(PREFERENCES, demo = scene != null)
     var selected by remember { mutableStateOf(scene?.target(stars)) }
     // The path of the selected body takes some milliseconds: calculate it in the background, again
     // for a new target, a new place, a new terrain, or after 10 minutes of the selected time.
@@ -250,13 +254,12 @@ fun StarScreen(stars: StarData, locationGranted: Boolean, scene: ScreenshotScene
     // The alignment compares with the sky now, so it sets the time back to now.
     val toggleAlign = {
         message = null
-        if (!aligning) lensFit = null
         if (!aligning) {
             dayOffset = 0
             minuteOfDay = null
         }
         if (aligning && lensTaps.isNotEmpty()) {
-            message = lensFit?.let { finishLensCheck(it, lensTaps, lens, tracker) }
+            message = lensFit?.let { finishLensCheck(it, lens, tracker, STAR_TAP_SIGMA_DEG) }
             aligning = false
         } else if (aligning || cameraOn) {
             aligning = !aligning
@@ -367,7 +370,6 @@ fun StarScreen(stars: StarData, locationGranted: Boolean, scene: ScreenshotScene
                         lensTaps =
                             lensTaps +
                                 LensTap(
-                                    target,
                                     ScreenPoint(at.x.toDouble(), at.y.toDouble()),
                                     truth,
                                     baseView,
@@ -378,7 +380,9 @@ fun StarScreen(stars: StarData, locationGranted: Boolean, scene: ScreenshotScene
                             }
                         message =
                             if (first) result.message
-                            else lensCheckMessage(lensTaps.last(), lensFit, lensTaps.size, stars)
+                            else
+                                lensFit?.let { "${target.name(stars)} added. ${it.summary()}" }
+                                    ?: "${target.name(stars)}: the fit failed. Tap again, or press Done."
                     }
                 } else {
                     message = "The camera is not ready yet. Tap again in a moment."
@@ -663,60 +667,6 @@ private fun alignWith(
             .format(target.name(stars), sqrt(tracker.estimate.varianceDeg2)),
         truth,
     )
-}
-
-/** The message after a tap of the lens check. */
-private fun lensCheckMessage(last: LensTap, fit: LensFit?, count: Int, stars: StarData): String {
-    val name = last.target.name(stars)
-    if (fit == null) return "%s: the fit failed. Tap again, or press Done.".format(name)
-    return ("%s added. %d objects: %.2f° off with the heading alone, %.2f° with the lens fit " +
-            "(focal length %+.1f %%, roll %+.2f°).")
-        .format(
-            name,
-            count,
-            rms(fit.headingOnlyDeg),
-            rms(fit.fittedDeg),
-            (fit.correction.scale - 1) * 100,
-            fit.correction.rollDeg,
-        )
-}
-
-/** The largest correction that the lens check keeps: more is a tap on a wrong object. */
-private const val MAX_LENS_SCALE_CHANGE = 0.1
-private const val MAX_LENS_ROLL_DEG = 5.0
-
-/** The largest error after the fit that the lens check keeps: the taps must agree. */
-private const val MAX_LENS_FIT_ERROR_DEG = 1.0
-
-/**
- * Keeps the lens fit and its heading. The heading of the fit is relative to the heading of the
- * taps, so it starts at the heading of the last tap. Returns the message for the user.
- */
-private fun finishLensCheck(
-    fit: LensFit,
-    taps: List<LensTap>,
-    lens: LensStore,
-    tracker: HeadingTracker,
-): String {
-    val c = fit.correction
-    if (abs(c.scale - 1) > MAX_LENS_SCALE_CHANGE || abs(c.rollDeg) > MAX_LENS_ROLL_DEG)
-        return "The lens check gives no sensible values; maybe a tap was on a wrong object. " +
-            "Nothing changed."
-    if (rms(fit.fittedDeg) > MAX_LENS_FIT_ERROR_DEG)
-        return ("The taps do not agree (%.1f° off after the fit); maybe a tap was on a wrong " +
-                "object. Nothing changed.")
-            .format(rms(fit.fittedDeg))
-    if (rms(fit.fittedDeg) >= rms(fit.headingOnlyDeg))
-        return "The lens fit is not better than the heading alone. Nothing changed."
-    lens.set(c)
-    tracker.apply(
-        HeadingMeasurement(
-            taps.last().view.headingOffsetDeg + fit.headingDeltaDeg,
-            STAR_TAP_SIGMA_DEG * STAR_TAP_SIGMA_DEG / taps.size,
-        )
-    )
-    return "Lens correction kept: focal length %+.1f %%, roll %+.2f° (%.2f° off, before %.2f°)."
-        .format((c.scale - 1) * 100, c.rollDeg, rms(fit.fittedDeg), rms(fit.headingOnlyDeg))
 }
 
 @Composable

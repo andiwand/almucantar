@@ -19,6 +19,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.edit
+import at.stefl.almucantar.shared.LensCorrectionRow
+import at.stefl.almucantar.shared.LensStore
 import at.stefl.almucantar.shared.PrivacyLink
 import at.stefl.almucantar.shared.TERRAIN_SOURCE
 
@@ -90,17 +92,7 @@ fun SettingsDialog(settings: Settings, lens: LensStore, stars: String, onDismiss
                 Toggle("Terrain horizon", settings.terrain)
                 Toggle("Red light", settings.red)
                 Toggle("Path of the sun, the moon, or a planet", settings.paths)
-                val c = lens.correction
-                if (!c.isIdentity) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            "Lens correction: focal length %+.1f %%, roll %+.2f°"
-                                .format((c.scale - 1) * 100, c.rollDeg),
-                            Modifier.weight(1f),
-                        )
-                        TextButton(onClick = { lens.set(LensCorrection()) }) { Text("Reset") }
-                    }
-                }
+                LensCorrectionRow(lens)
                 Text(
                     "$stars ${TERRAIN_SOURCE.attribution} Maps: Natural Earth (public domain), " +
                         "© OpenStreetMap contributors.",

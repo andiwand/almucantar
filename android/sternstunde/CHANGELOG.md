@@ -5,6 +5,11 @@ The changes in the Android app Sternstunde that a user notices. Each release has
 
 ## Unreleased
 
+- The lens check works after a large correction of the heading. Before, the first tap still had
+  the heading from before the alignment, so the taps did not agree and Done kept nothing.
+- The lens check keeps nothing if all taps are near one place in the image, because such taps
+  cannot measure the lens.
+
 ## 0.5.0 - 2026-11-28
 
 - Lens check: after an alignment, tap more bright objects in the camera image, best near the

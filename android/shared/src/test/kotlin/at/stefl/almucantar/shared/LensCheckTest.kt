@@ -1,4 +1,4 @@
-package at.stefl.sternstunde
+package at.stefl.almucantar.shared
 
 import at.stefl.almucantar.core.Camera
 import at.stefl.almucantar.core.Horizontal
@@ -38,7 +38,7 @@ class LensCheckTest {
         )
 
     private fun taps(truth: View, directions: List<Horizontal>) = directions.map {
-        LensTap(Target.Moon, project(truth, it)!!, it, base)
+        LensTap(project(truth, it)!!, it, base)
     }
 
     private val spread =
@@ -53,7 +53,7 @@ class LensCheckTest {
     fun theFitFindsTheHeadingTheScaleAndTheRoll() {
         val truth = base.copy(headingOffsetDeg = 11.5).corrected(LensCorrection(1.03, 0.8))
         val fit = fitLens(taps(truth, spread), LensCorrection(), ::project)!!
-        assertEquals(1.5, fit.headingDeltaDeg, 0.05)
+        assertEquals(11.5, fit.headingOffsetDeg, 0.05)
         assertEquals(1.03, fit.correction.scale, 0.002)
         assertEquals(0.8, fit.correction.rollDeg, 0.05)
         assertTrue(rms(fit.headingOnlyDeg) > 0.3)
@@ -61,12 +61,34 @@ class LensCheckTest {
     }
 
     @Test
+    fun theSpreadIsThePartOfTheDiagonal() {
+        val fit = fitLens(taps(base, spread), LensCorrection(), ::project)!!
+        val near = taps(base, spread).map { LensTap(ScreenPoint(500.0, 1000.0), it.truth, base) }
+        assertTrue(fit.spread > 0.4)
+        assertEquals(0.0, fitLens(near, LensCorrection(), ::project)!!.spread, 1e-12)
+    }
+
+    @Test
     fun aGoodLensGivesNoCorrection() {
         val truth = base.copy(headingOffsetDeg = 8.0)
         val fit = fitLens(taps(truth, spread), LensCorrection(), ::project)!!
-        assertEquals(-2.0, fit.headingDeltaDeg, 1e-6)
+        assertEquals(8.0, fit.headingOffsetDeg, 1e-6)
         assertEquals(1.0, fit.correction.scale, 1e-6)
         assertEquals(0.0, fit.correction.rollDeg, 1e-6)
+    }
+
+    @Test
+    fun theHeadingOfTheViewBeforeTheAlignmentDoesNotMatter() {
+        // The first tap aligns the heading, so its view has the old heading offset.
+        val truth = base.copy(headingOffsetDeg = 30.0)
+        val taps =
+            taps(truth, spread).mapIndexed { i, tap ->
+                val offset = if (i == 0) 10.0 else 29.5
+                LensTap(tap.point, tap.truth, base.copy(headingOffsetDeg = offset))
+            }
+        val fit = fitLens(taps, LensCorrection(), ::project)!!
+        assertEquals(30.0, fit.headingOffsetDeg, 1e-6)
+        assertTrue(rms(fit.fittedDeg) < 1e-6)
     }
 
     @Test
