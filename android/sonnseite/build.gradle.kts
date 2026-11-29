@@ -51,6 +51,10 @@ android {
         targetSdk = 37
         versionCode = appVersionCode
         versionName = appVersion
+        // The native core exists only for these ABIs (core/android/build_native.py). Without the
+        // filter, the libraries of AndroidX bring armeabi-v7a and x86: Google Play then offers the
+        // app to 32-bit devices, where the core is missing, and it has no symbols for these ABIs.
+        ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
         // The store screenshots (ScreenshotTests in src/androidTest/).
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

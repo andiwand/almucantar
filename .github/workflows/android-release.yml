@@ -127,10 +127,18 @@ jobs:
             cp "${APP}/build/outputs/apk/release/${APP}-release.apk" "out/${APP}-${VERSION}.apk"
             cp "${APP}/build/outputs/bundle/release/${APP}-release.aab" "out/${APP}-${VERSION}.aab"
             cp "${APP}/build/outputs/mapping/release/mapping.txt" "out/${APP}-${VERSION}-mapping.txt"
-            if ! unzip -l "out/${APP}-${VERSION}.aab" | grep -q 'debugsymbols/.*\.so\.dbg$'; then
-              echo "::error::The app bundle has no debug symbols of the native libraries"
-              exit 1
-            fi
+            # Each ABI of the bundle needs the core and its symbols: an ABI without them is a
+            # device that Google Play offers the app to, but that cannot load the core.
+            files="$(unzip -Z1 "out/${APP}-${VERSION}.aab")"
+            for abi in $(echo "${files}" | sed -n 's|^base/lib/\([^/]*\)/.*|\1|p' | sort -u); do
+              for need in "base/lib/${abi}/libalmucantar_jni.so" \
+                "BUNDLE-METADATA/com.android.tools.build.debugsymbols/${abi}/libalmucantar_jni.so.dbg"; do
+                if ! echo "${files}" | grep -qx "${need}"; then
+                  echo "::error::The app bundle has no ${need}"
+                  exit 1
+                fi
+              done
+            done
           else
             echo "::notice::No signing secrets; the release gets a debug build"
             ./gradlew ":${APP}:assembleDebug"
