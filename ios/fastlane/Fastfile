@@ -61,6 +61,7 @@ PROJECT = File.join(IOS_DIR, "Almucantar.xcodeproj").freeze
 APPS = {
   "sonnseite" => { scheme: "SonnseiteApp", screenshots: "Sonnseite Screenshots", bundle_id: "at.stefl.sonnseite" },
   "sternstunde" => { scheme: "SternstundeApp", screenshots: "Sternstunde Screenshots", bundle_id: "at.stefl.sternstunde" },
+  "alidade" => { scheme: "AlidadeApp", screenshots: "Alidade Screenshots", bundle_id: "at.stefl.alidade" },
 }.freeze
 IPA_DIR = File.join(IOS_DIR, "build", "ipa").freeze
 

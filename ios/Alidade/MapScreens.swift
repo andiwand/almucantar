@@ -1,0 +1,470 @@
+import Almucantar
+import MapKit
+import SwiftUI
+
+// The screens of alidade on the map: the landmark, the spot or the place, the line of the spots, the
+// map of a shot, and the path of an eclipse on the Earth.
+
+extension Observer {
+    var coordinate: CLLocationCoordinate2D { CLLocationCoordinate2D(latitude: latitudeDeg, longitude: longitudeDeg) }
+}
+
+extension MapCameraPosition {
+    /// The map around a place, `widthM` wide.
+    static func at(_ place: Observer, widthM: Double) -> MapCameraPosition {
+        .region(MKCoordinateRegion(center: place.coordinate, latitudinalMeters: widthM, longitudinalMeters: widthM))
+    }
+}
+
+/// The map with the search of places at the top and a card at the bottom. `onTap` gets the place and the
+/// meters for each point of the screen.
+struct MapPage<Marks: MapContent, Card: SwiftUI.View>: SwiftUI.View {
+    @Environment(Model.self) private var model
+    @Binding var position: MapCameraPosition
+    var globe = false
+    var onTap: (Observer, Double) -> Void = { _, _ in }
+    @MapContentBuilder let marks: Marks
+    @ViewBuilder let card: Card
+    @State private var search = ""
+
+    var body: some SwiftUI.View {
+        MapReader { proxy in
+            Map(position: $position) { marks }
+                .mapStyle(.standard(elevation: globe ? .realistic : .flat))
+                .mapControls {
+                    MapCompass()
+                    MapScaleView()
+                }
+                .onTapGesture { p in
+                    guard let a = proxy.convert(p, from: .local),
+                        let b = proxy.convert(CGPoint(x: p.x, y: p.y + 10), from: .local)
+                    else { return }
+                    let at = Observer(latitudeDeg: a.latitude, longitudeDeg: a.longitude)
+                    onTap(at, Geo.distanceM(from: at, to: Observer(latitudeDeg: b.latitude, longitudeDeg: b.longitude)) / 10)
+                }
+        }
+        .safeAreaInset(edge: .bottom) {
+            VStack(alignment: .leading, spacing: 10) { card }
+                .printed(padding: 16)
+                .frame(maxWidth: 560)
+                .padding(.horizontal, 12)
+                .padding(.bottom, 8)
+        }
+        .navigationBarTitleDisplayMode(.inline)
+        .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search a place")
+        .searchSuggestions {
+            ForEach(model.baseMap?.search(search, limit: 6) ?? [], id: \.observer.latitudeDeg) { p in
+                Button("\(p.name)  \(p.country)") {
+                    position = .at(p.observer, widthM: 20_000)
+                    search = ""
+                    UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+                }
+            }
+        }
+    }
+}
+
+/// The pin of the landmark.
+struct LandmarkMark: MapContent {
+    let at: Observer
+    var body: some MapContent {
+        Marker("Landmark", systemImage: "mountain.2.fill", coordinate: at.coordinate).tint(Shade.rose)
+    }
+}
+
+/// The dot of the spot.
+struct SpotMark: MapContent {
+    let at: Observer
+    var body: some MapContent {
+        Annotation("Your spot", coordinate: at.coordinate) {
+            Circle().fill(Shade.ink).stroke(.white, lineWidth: 3).frame(width: 16, height: 16)
+        }
+    }
+}
+
+private func ground(_ p: Point) -> [DataRow] {
+    [DataRow("Ground", p.groundM.map { String(format: "%.0f m", $0) } ?? "…"), DataRow("Place", place(p.observer))]
+}
+
+struct LandmarkScreen: SwiftUI.View {
+    @Environment(Model.self) private var model
+    @State private var position = MapCameraPosition.automatic
+
+    var body: some SwiftUI.View {
+        @Bindable var model = model
+        let l = model.landmark
+        // At a large zoom the radius is small, so the user can tap a tower in a valley.
+        MapPage(position: $position, onTap: { at, m in Task { await model.setLandmark(at, radiusM: min(300, 14 * m)) } }) {
+            if let l { LandmarkMark(at: l.observer) }
+        } card: {
+            Step("02", "The landmark")
+            Title(l.map { $0.name.isEmpty ? "Your landmark" : "Near \($0.name)" } ?? "Tap the landmark", .title2)
+            if let l {
+                Exif(rows: ground(l))
+                Stepper("A building on it: \(model.extraM) m", value: $model.extraM, in: 0...900, step: 10)
+                    .font(.subheadline).foregroundStyle(Shade.ink)
+            } else {
+                Muted("A summit, a tower, a church. A tap snaps to the highest point nearby.")
+            }
+            Button("Next: from where?") { model.path.append(.from) }
+                .buttonStyle(.widePrimary)
+                .disabled(l?.groundM == nil)
+        }
+        .onAppear {
+            if let at = l?.observer ?? model.spot?.observer {
+                position = .at(at, widthM: 20_000)
+            } else {
+                position = .at(model.probablePlace, widthM: 150_000)
+            }
+        }
+    }
+}
+
+struct SpotScreen: SwiftUI.View {
+    @Environment(Model.self) private var model
+    let purpose: Screen.Purpose
+    @State private var position = MapCameraPosition.automatic
+    @State private var hint = "Tap the map, or use your location."
+    @State private var device = DeviceLocation()
+
+    private var title: String {
+        if let s = model.spot { return s.name.isEmpty ? "Your spot" : "Near \(s.name)" }
+        return purpose == .dates ? "Where do you stand?" : "Where are you, or where will you be?"
+    }
+
+    var body: some SwiftUI.View {
+        let s = model.spot
+        MapPage(position: $position, onTap: { at, _ in model.setSpot(at) }) {
+            if purpose == .dates, let l = model.landmark { LandmarkMark(at: l.observer) }
+            if let s { SpotMark(at: s.observer) }
+        } card: {
+            Step(purpose == .dates ? "03" : "01", purpose == .dates ? "Your spot" : "The place")
+            HStack {
+                Title(title, .title2)
+                Spacer()
+                if let s { FavoriteButton(active: model.isFavorite(s), what: "place") { model.toggleFavorite(s) } }
+            }
+            if !model.favoritePlaces.isEmpty {
+                ChipRow {
+                    ForEach(model.favoritePlaces, id: \.key) { p in
+                        Chip(text: p.name.isEmpty ? "A place" : p.name, active: p.key == s?.key) {
+                            model.setSpot(p.observer, name: p.name)
+                            position = .at(p.observer, widthM: 10_000)
+                        }
+                    }
+                }
+            }
+            if let s { Exif(rows: ground(s)) } else { Muted(hint) }
+            HStack {
+                Button("My location", systemImage: "location") {
+                    Task {
+                        if let at = await device.find() {
+                            position = .at(at, widthM: 10_000)
+                            model.setSpot(at)
+                        } else {
+                            hint = "No location. Tap the map."
+                        }
+                    }
+                }
+                .buttonStyle(.wide)
+                Button(purpose == .dates ? "Find the dates" : purpose == .eclipse ? "Use this place" : "Next: the days") {
+                    switch purpose {
+                    case .eclipse: model.path.removeLast()
+                    case .dates: model.path.append(.dates)
+                    case .place: model.path.append(.when)
+                    }
+                }
+                .buttonStyle(.widePrimary)
+                .disabled(s == nil || (s?.groundM == nil && purpose != .eclipse))
+            }
+        }
+        .onAppear {
+            if let at = s?.observer ?? (purpose == .dates ? model.landmark?.observer : nil) {
+                position = .at(at, widthM: 10_000)
+            } else {
+                position = .at(model.probablePlace, widthM: 150_000)
+            }
+        }
+    }
+}
+
+/// The line of the spots at a moment: where the subject is behind the landmark.
+struct SpotsScreen: SwiftUI.View {
+    private struct Spots: Sendable {
+        var line: AlignmentLine?
+        /// For each spot of the line: true if the terrain leaves the view free.
+        var clear: [Bool] = []
+    }
+
+    private nonisolated static let lineDistanceM = 30_000.0
+
+    @Environment(Model.self) private var model
+    let moment: Double
+    @State private var position = MapCameraPosition.automatic
+    @State private var shiftMin = 0.0
+    @State private var grids: [ElevationGrid]?
+    @State private var spots: Spots?
+    @State private var selected: Int?
+
+    private struct Key: Equatable {
+        let shift: Double
+        let loaded: Bool
+    }
+
+    var body: some SwiftUI.View {
+        if let landmark = model.landmark, let target = landmark.site(aboveM: Double(model.extraM)) {
+            let at = landmark.observer
+            let t = moment + shiftMin * 60
+            MapPage(position: $position, onTap: { p, m in select(p, within: 28 * m) }) {
+                if let line = spots?.line {
+                    MapPolyline(coordinates: line.points.map(\.place.coordinate))
+                        .stroke(Shade.rose.opacity(0.8), style: StrokeStyle(lineWidth: 3, dash: [8, 6]))
+                    if let toward = line.points.first?.body.azimuthDeg {
+                        MapPolyline(coordinates: [at.coordinate, destination(at, azimuthDeg: toward, distanceM: 4000).coordinate])
+                            .stroke(Shade.apricot, lineWidth: 3)
+                    }
+                    ForEach(Array(line.spots.enumerated()), id: \.offset) { i, p in
+                        Annotation("", coordinate: p.place.coordinate) {
+                            Circle()
+                                .fill(spots?.clear[i] == true ? Shade.rose : Shade.print)
+                                .stroke(i == selected ? Shade.ink : Shade.rose, lineWidth: i == selected ? 3 : 2)
+                                .frame(width: i == selected ? 18 : 12)
+                                .allowsHitTesting(false)
+                        }
+                    }
+                }
+                LandmarkMark(at: at)
+            } card: {
+                card(at: at, target: target, t: t)
+            }
+            .onAppear { position = .at(at, widthM: 25_000) }
+            .task {
+                if grids == nil { grids = await Grids.shared.around(at, radiusM: Self.lineDistanceM, fine: true).grids }
+            }
+            .task(id: Key(shift: shiftMin, loaded: grids != nil)) {
+                // The slider gives many values; only the last one starts a search.
+                guard let grids, (try? await Task.sleep(for: .milliseconds(150))) != nil else { return }
+                let body = Subject.of(model.subject).body
+                let found = await inBackground { try Self.find(body, target: target, t: t, grids: grids) }
+                guard !Task.isCancelled else { return }
+                selected = nil
+                spots = found ?? Spots()
+            }
+        }
+    }
+
+    private nonisolated static func find(_ body: Almucantar.Body, target: Site, t: Double, grids: [ElevationGrid]) throws -> Spots {
+        let line = try alignmentLine(
+            body, target: target, unixUtc: t, tiles: grids,
+            options: AlignmentLineOptions(maxDistanceM: lineDistanceM, stepM: 50, eyeHeightM: eyeHeightM))
+        let clear = try line.spots.map { p in
+            try !grids.isEmpty
+                && lineOfSight(
+                    from: eye(p), to: target, tiles: grids, options: SightOptions(targetMarginM: targetMarginM(p.distanceM))
+                ).visible
+        }
+        return Spots(line: line, clear: clear)
+    }
+
+    private nonisolated static func eye(_ p: LinePoint) -> Site {
+        Site(
+            latitudeDeg: p.place.latitudeDeg, longitudeDeg: p.place.longitudeDeg, elevationM: p.groundElevationM + eyeHeightM)
+    }
+
+    private func select(_ at: Observer, within radiusM: Double) {
+        let near = (spots?.line?.spots ?? []).enumerated().map { ($0.offset, Geo.distanceM(from: at, to: $0.element.place)) }
+        selected = near.filter { $0.1 < radiusM }.min { $0.1 < $1.1 }?.0
+    }
+
+    @ViewBuilder
+    private func card(at: Observer, target: Site, t: Double) -> some SwiftUI.View {
+        let s = Subject.of(model.subject)
+        let zone = model.timeZone(at: at)
+        let body = (try? bodyPosition(s.body, unixUtc: t, observer: at)) ?? Horizontal(azimuthDeg: 0, altitudeDeg: 0)
+        let clear = spots?.clear.count { $0 } ?? 0
+        Step("04", "The spots")
+        Title(PlaceFormat.dateTime(t, zone), .title3)
+        Slider(value: $shiftMin, in: -120...120, step: 2) { Text("The time") }
+        Exif(rows: [
+            DataRow(s.name, "\(deg(body.azimuthDeg, 0)) · \(deg(body.altitudeDeg)) up"),
+            DataRow(
+                "Spots",
+                body.altitudeDeg < -0.5
+                    ? "below the horizon"
+                    : spots == nil ? "…" : spots?.line == nil ? "none" : "\(clear) clear · \(spots!.clear.count - clear) blocked"),
+        ])
+        if let selected, let p = spots?.line?.spots[selected] {
+            Muted(
+                "\(km(p.distanceM)) from the landmark · " + String(format: "%.0f m · ", p.groundElevationM)
+                    + (spots?.clear[selected] == true ? "clear view" : "the terrain blocks the view"))
+            Button("See the shot") {
+                let name = model.landmark.map { $0.name.isEmpty ? "Landmark" : "Landmark near \($0.name)" } ?? "Landmark"
+                guard let view = try? Search.target(from: Self.eye(p), to: target, name: name) else { return }
+                model.path.append(
+                    .shot(
+                        Shot(
+                            subject: s.id, unixUtc: t, spot: p.place, target: view, body: p.body,
+                            pathStartUtc: t - Search.aroundS, pathEndUtc: t + Search.aroundS)))
+            }
+            .buttonStyle(.widePrimary)
+        } else {
+            Muted("The full dots have a clear view of the landmark. Tap one.")
+        }
+    }
+}
+
+struct ShotMapScreen: SwiftUI.View {
+    @Environment(Model.self) private var model
+    let shot: Shot
+    /// The map shows the spot, the landmark, and the line.
+    @State private var position = MapCameraPosition.automatic
+
+    var body: some SwiftUI.View {
+        let name = Subject.of(shot.subject).name
+        let azimuth = shot.body.azimuthDeg
+        let end = destination(shot.spot, azimuthDeg: azimuth, distanceM: (shot.target?.distanceM ?? 5000) + 3000)
+        MapPage(position: $position) {
+            MapPolyline(coordinates: [shot.spot.coordinate, end.coordinate]).stroke(Shade.apricot, lineWidth: 3)
+            if let target = shot.target { LandmarkMark(at: target.place) }
+            SpotMark(at: shot.spot)
+        } card: {
+            Step("◉", "On the map")
+            Title("\(name) at \(PlaceTime.time(shot.unixUtc, model.timeZone(at: shot.spot)))", .title2)
+            Muted(
+                "The line goes from your spot\(shot.target != nil ? " over the landmark" : "") to the "
+                    + "\(shot.subject == .milkyWay ? name : name.lowercased()), at the azimuth \(deg(azimuth)).")
+        }
+    }
+}
+
+/// An eclipse on the globe: the path of the shadow, or where the moon is up. A tap sets the place.
+struct EclipseScreen: SwiftUI.View {
+    private struct Marks: Sendable {
+        /// The center of the shadow and its two edges.
+        var center: [Observer] = []
+        var edges: [[Observer]] = []
+        /// The moon is up inside of this ring.
+        var ring: [Observer] = []
+        var point: Observer?
+    }
+
+    @Environment(Model.self) private var model
+    let event: Eclipse
+    @State private var position = MapCameraPosition.automatic
+    @State private var marks = Marks()
+    @State private var local: LocalEclipse?
+    @State private var horizon: Horizon?
+
+    var body: some SwiftUI.View {
+        let at = model.spot?.observer
+        MapPage(position: $position, globe: true, onTap: { p, _ in model.setSpot(p) }) {
+            MapPolyline(coordinates: marks.center.map(\.coordinate), contourStyle: .geodesic).stroke(Shade.ink, lineWidth: 3)
+            ForEach(Array(marks.edges.enumerated()), id: \.offset) { _, edge in
+                MapPolyline(coordinates: edge.map(\.coordinate), contourStyle: .geodesic).stroke(Shade.rose, lineWidth: 1.5)
+            }
+            MapPolyline(coordinates: marks.ring.map(\.coordinate), contourStyle: .geodesic)
+                .stroke(Shade.rose, style: StrokeStyle(lineWidth: 2, dash: [8, 6]))
+            if let point = marks.point {
+                Annotation("The peak", coordinate: point.coordinate) {
+                    Circle().fill(Shade.rose).stroke(.white, lineWidth: 2).frame(width: 12)
+                }
+            }
+            if let at { SpotMark(at: at) }
+        } card: {
+            card(at: at)
+        }
+        .task {
+            guard marks.point == nil else { return }
+            let event = event
+            marks = await inBackground { try Self.marks(event) } ?? Marks()
+            let center = marks.point ?? at ?? model.probablePlace
+            position = .camera(MapCamera(centerCoordinate: center.coordinate, distance: 25_000_000))
+        }
+        .task(id: model.spot?.key) {
+            (local, horizon) = (nil, nil)
+            guard let at else { return }
+            let event = event
+            let found = await inBackground { try Search.localEclipse(event, at: at) } ?? nil
+            guard !Task.isCancelled else { return }
+            local = found
+            guard found?.visible == true else { return }
+            let h = await model.horizon(at: at)
+            if !Task.isCancelled { horizon = h }
+        }
+    }
+
+    private nonisolated static func marks(_ e: Eclipse) throws -> Marks {
+        if let peak = e.peakPlace {
+            let path = try eclipseCentralLine(peakUtc: e.peakUtc, stepS: 60)
+            var edges: [[Observer]] = [[], []]
+            for (i, p) in path.enumerated() where path.count > 1 {
+                let a = path[max(0, i - 1)].place
+                let b = path[min(path.count - 1, i + 1)].place
+                let along = Geo.bearingDeg(from: a, to: b)
+                for (side, turn) in [90.0, -90].enumerated() {
+                    edges[side].append(
+                        destination(p.place, azimuthDeg: along + turn, distanceM: abs(p.umbraRadiusKm) * 1000))
+                }
+            }
+            return Marks(center: path.map(\.place), edges: edges, point: peak)
+        }
+        guard !e.solar else { return Marks() }
+        // The point under the moon: go toward the moon by its distance from the zenith. The parallax
+        // makes the first step a little wrong, so go again.
+        var under = Observer(latitudeDeg: 0, longitudeDeg: 0)
+        for _ in 0..<4 {
+            let moon = try moonPosition(e.peakUtc, observer: under, options: MoonOptions(refraction: false))
+            under = destination(
+                under, azimuthDeg: moon.azimuthDeg, distanceM: (90 - moon.altitudeDeg) * .pi / 180 * 6_371_008.8)
+        }
+        let center = under
+        return Marks(
+            ring: (0...72).map { destination(center, azimuthDeg: Double($0) * 5, distanceM: .pi / 2 * 6_371_008.8) },
+            point: center)
+    }
+
+    @ViewBuilder
+    private func card(at: Observer?) -> some SwiftUI.View {
+        let zone = model.timeZone(at: at)
+        let subject: SubjectId = event.solar ? .sun : .moon
+        Step("02", PlaceFormat.date(event.peakUtc, zone))
+        Title(event.name(), .title2)
+        Muted(
+            !event.solar
+                ? "The moon is up inside the dashed line at the peak."
+                : event.peakPlace == nil
+                    ? "No place sees the sun fully covered."
+                    : "The eclipse is \(event.kind.name.lowercased()) between the thin lines; the dark line is the center of the "
+                        + "shadow.", .footnote)
+        if let at, let local {
+            Exif(rows: [
+                DataRow("Here", local.kind.name + (event.solar ? " · \(percent(local.coverage))" : "")),
+                DataRow("Peak", "\(PlaceTime.time(local.peak.unixUtc, zone)) · \(deg(local.peak.altitudeDeg)) up"),
+                DataRow("Terrain", terrain(local, subject)),
+            ])
+            Button("See the shot") {
+                guard let best = local.peak.altitudeDeg > 0 ? local.peak : local.phases.first(where: { $0.altitudeDeg > 0 }),
+                    let body = try? bodyPosition(Subject.of(subject).body, unixUtc: best.unixUtc, observer: at)
+                else { return }
+                model.path.append(
+                    .shot(
+                        Shot(
+                            subject: subject, unixUtc: best.unixUtc, spot: at, body: body,
+                            pathStartUtc: local.phases.first!.unixUtc, pathEndUtc: local.phases.last!.unixUtc,
+                            eclipse: EclipseHere(event: event, local: local))))
+            }
+            .buttonStyle(.widePrimary)
+            .disabled(!local.visible)
+        } else {
+            Muted(at == nil ? "Tap the map to choose your place." : "Your place sees no part of this eclipse.")
+        }
+    }
+
+    private func terrain(_ local: LocalEclipse, _ subject: SubjectId) -> String {
+        if !local.visible { return "below the horizon" }
+        guard let horizon else { return "checking…" }
+        let free = local.phases.count { horizon.shows(subject, at: $0.unixUtc) }
+        return free == 0
+            ? "behind the terrain" : free == local.phases.count ? "all phases over it" : "\(free) of \(local.phases.count) phases over it"
+    }
+}

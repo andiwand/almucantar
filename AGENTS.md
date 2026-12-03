@@ -20,7 +20,7 @@ a shared part and one part for each app.
 |---|---|---|
 | `core/` | The C++ library almucantar with all its bindings (Python, Android, WASM, and Apple). There is one core for all apps. | yes |
 | `android/` | The Android apps: one Gradle project with the module `shared/` and one module per app (`sonnseite/`, `sternstunde/`, `alidade/`). It uses `core/android` as a composite build, and contains no C++. | yes |
-| `ios/` | The iOS apps: one XcodeGen project with `Shared/` and one folder per app (`Sonnseite/`, `Sternstunde/`). It uses the Swift package of `core/apple`. | yes |
+| `ios/` | The iOS apps: one XcodeGen project with `Shared/` and one folder per app (`Sonnseite/`, `Sternstunde/`, `Alidade/`). It uses the Swift package of `core/apple`. | yes |
 | `web/` | One npm workspace: `shared/` (`@almucantar/web-shared`), the page of the family (`home/`), and for each app its PWA and its website (`sonnseite/app/`, `sonnseite/site/`, `sternstunde/app/`, `sternstunde/site/`, `alidade/app/`, `alidade/site/`). It uses `core/wasm`. The workflow `web.yml` deploys them to GitHub Pages: `/`, `/sonnseite/`, `/sonnseite/app/`, `/sternstunde/`, `/sternstunde/app/`, `/alidade/`, and `/alidade/app/`. | yes |
 | `assets/` | The logos (`sonnseite-logo.svg`, `sternstunde-logo.svg`, `alidade-logo.svg`), the offline base map (`assets/basemap/`), the star data (`assets/stars/`), and the main cities of the time zones (`assets/tzdata/`). | no |
 | `Package.swift` | The Swift package of the core. It must be at the root, because SwiftPM needs that for a package from a Git URL. | no |

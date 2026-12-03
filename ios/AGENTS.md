@@ -13,6 +13,9 @@ for the features and the behavior.
 - `Sternstunde/` is the app sternstunde (target `SternstundeApp`, bundle `at.stefl.sternstunde`, PLAN.md
   14.2): the stars, the constellations, the planets, the moon, and the Milky Way over the terrain.
   `SternstundeTests` tests its data code with `@testable import SternstundeApp`.
+- `Alidade/` is the app alidade (target `AlidadeApp`, bundle `at.stefl.alidade`, PLAN.md 14.1): the photo
+  planner. `AlidadeTests` tests the searches and the favorites. The screens are in a `NavigationStack`
+  (`Model.path`), which keeps the state of each screen on "back".
 - A new app is a new application target with `sources: [Shared, <App>]`. Code goes to `Shared/`
   when a second app needs it, not before. `Shared/` never uses a type of an app: data that only an
   app knows goes in as a parameter, as `LocationProvider(loadsStoredPlace:)` does.
@@ -49,13 +52,20 @@ for the features and the behavior.
 | `Sternstunde/StarScreen.swift` | The sky view of sternstunde: the Milky Way, the constellation lines, the stars (size from the magnitude, color from B−V, down to the limit of the twilight), the names, the planets, the moon, the sun, the horizon, the terrain, and the selection or the arrow to it, and the path of the selected sun, moon, or planet (in the background). The tap with the info card (rise and set over the terrain, in the background), Find (`FindPanel`), Align (a tap on an object to magnitude 2.5, or on the selected object, see `Align.swift`), the pinch zoom, the time panel, the place panel, and the red light. |
 | `Sternstunde/Align.swift` | The alignment: `Align.pick` finds the tapped object from the direction of the tap (a good altitude, an azimuth with the error of the heading), not from the drawn objects; a selected object comes first. The same rules as Android and the PWA. Tested in `SternstundeTests/AlignTests.swift`. |
 | `Sternstunde/Sky.swift` | `SkyAt`: the sky at one time (`starPositions` for the stars, the names of the constellations, and the Milky Way, once per second in `SkyCache`), and the targets (`Target`) with their name, direction, and rise and set (samples every 10 minutes). `BodyPath` is the path of the sun, the moon, or a planet (`hasPath`) in the 24 hours around a time, with the full hours of the place (`PathHour`). `splitAtHorizon` splits it into the visible and the hidden parts. `horizonAt` is the terrain altitude for a frame. |
-| `Sternstunde/StarData.swift` | The decoder of `stars.json`, the planets with their colors (`planetStyles`), and `StarLook` (size, color, limiting magnitude, twilight), the same rules as Android and `web/shared/src/stars.ts`. |
-| `Sternstunde/MilkyWay.swift` | The points of the Milky Way in the galactic system, with `JavaRandom`, so the points are the same as on Android. |
+| `Shared/StarData.swift` | The decoder of `stars.json`, the planets with their colors (`planetStyles`), and `StarLook` (size, color, limiting magnitude, twilight), the same rules as Android and `web/shared/src/stars.ts`. |
+| `Shared/MilkyWay.swift` | The points of the Milky Way in the galactic system, with `JavaRandom`, so the points are the same as on Android. |
 | `Sternstunde/SettingsView.swift` | The settings (constellation lines, terrain, red light, the path of a body) and the keys of the settings of sternstunde (`StarSettings`), and the credits of the data. |
 | `SternstundeTests/` | The tests of the star data, the look of the stars, the Milky Way, the random numbers, the rise and set with its text, `horizonAt`, the path of a body and `splitAtHorizon` (`SkyTests.swift`), the tap, the alignment (`AlignTests.swift`), the sky color, and the search. |
 | `SharedTests/` | The unit tests of the detector, of `Geo`, of `MoonPhase`, of `OffsetGlide`, of the DEM cache (with a fake HTTP layer), of the two steps of the terrain and "Keep offline" (`TerrainLoadTests.swift`), and of the base map, the search, and the time zones (`PlaceTests.swift`). `TestServer.swift` has a fake server with Range requests and a writer of small GeoTIFF tiles. |
 | `Sternstunde/ScreenshotMode.swift` | The demo mode of the store screenshots of sternstunde (debug builds only) and its scenes. |
-| `SonnseiteUITests/`, `SternstundeUITests/` | The UI test of each app that takes the store screenshots. |
+| `Alidade/Model.swift` | The screens (`Screen`), the choices of the user, the favorites, the horizons (calculated once for each place), and `DeviceLocation` (one location, when the user asks for it). |
+| `Alidade/Search.swift` | The subjects and the searches: the dates, the moments, the shots from a place, and the eclipses. The same rules as Android (`Search.kt`) and the PWA. |
+| `Alidade/Horizon.swift` | The terrain in four bands of distance, the peaks of the skyline, and `Grids`, the elevation grids in memory. |
+| `Alidade/Photo.swift`, `Alidade/Frames.swift` | The photo of a shot: the painter, and the frame at a time with a lens. The same colors as `web/shared/src/photo.ts`. |
+| `Alidade/Favorites.swift` | The places and the shots as they are stored. |
+| `Alidade/Screens.swift`, `Alidade/MapScreens.swift`, `Alidade/ShotScreen.swift`, `Alidade/LiveScreen.swift` | The pages, the screens on the map (MapKit), the shot with its share card, and the live view. |
+| `Alidade/ScreenshotMode.swift` | The demo mode of the store screenshots of alidade (debug builds only) and its scenes. |
+| `SonnseiteUITests/`, `SternstundeUITests/`, `AlidadeUITests/` | The UI test of each app that takes the store screenshots. |
 | `SharedUITests/` | `Snapshots.swift`, the handoff with fastlane snapshot. |
 | `fastlane/` | The lanes `screenshots` and `upload_listing`, the lanes `build` and `upload_build` of `ios-release.yml` (TestFlight), and the lane `listing`, which uploads the texts of `metadata/<app>/`. |
 | `Shared/MotionTracker.swift` | CoreMotion (`xArbitraryCorrectedZVertical`) and the heading filter of the core, with the magnetometer at 1 Hz. `OffsetGlide` gives `shownOffsetDeg`, the heading offset that the views draw with: it glides to the offset of the filter, so the sky does not jump once per second. |
@@ -84,7 +94,7 @@ move with a drag. Set the location with `xcrun simctl location booted set <lat>,
 
 ## Rules
 
-- The module names of the apps are `SonnseiteApp` and `SternstundeApp`. `View` is in both SwiftUI and the package
+- The module names of the apps are `SonnseiteApp`, `SternstundeApp`, and `AlidadeApp`. `View` is in both SwiftUI and the package
   `Almucantar`, so write `SwiftUI.View` and `Almucantar.View`.
 - The interface orientation gives the `ScreenRotation`: `landscapeRight` is `rotation90` (the
   top of the device is on the left), and `landscapeLeft` is `rotation270`. This is the same

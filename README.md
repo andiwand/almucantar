@@ -17,7 +17,7 @@ the milestones, and the plan of the apps (section 14).
 |---|---|---|
 | **Sonnseite** | The path of the sun on the camera image: when is the sun at this place in the sky? | pre-release: Android, web, and iOS (from source) |
 | **Sternstunde** | The stars, the constellations, the planets, and the Milky Way in the direction of the phone, over the real horizon. | pre-release of the web app; the Android and iOS apps build from `android/` and `ios/` |
-| **Alidade** | The photo planner: from where and when is the moon, the Milky Way, or the sun behind a landmark? | prototype of the web app; the Android app builds from `android/` |
+| **Alidade** | The photo planner: from where and when is the moon, the Milky Way, or the sun behind a landmark? | prototype of the web app; the Android and iOS apps build from `android/` and `ios/` |
 
 The apps had the names sunradar, starradar, and shotradar before November 2026
 ([PLAN.md](PLAN.md) section 14.4).
@@ -77,7 +77,7 @@ All apps are pre-releases. They are not ready for all users yet.
 |---|---|---|---|
 | Sonnseite | the APK of [sonnseite-android-v0.2.0](https://github.com/andiwand/almucantar/releases/tag/sonnseite-android-v0.2.0), still with the old name sunradar (a debug build: allow the installation from this source) | <https://andiwand.github.io/almucantar/sonnseite/app/> | build it from `ios/` |
 | Sternstunde | build it from `android/` | <https://andiwand.github.io/almucantar/sternstunde/app/> | build it from `ios/` |
-| Alidade | build it from `android/` | <https://andiwand.github.io/almucantar/alidade/app/> | – |
+| Alidade | build it from `android/` | <https://andiwand.github.io/almucantar/alidade/app/> | build it from `ios/` |
 
 The web apps also work offline after the first visit. The iOS apps are not in the App Store: see
 [`ios/AGENTS.md`](ios/AGENTS.md).
@@ -105,7 +105,7 @@ are grouped by platform: each platform is one build with a shared part and one p
 |---|---|
 | `core/` | the C++20 core and its bindings: `core/python/` (PyPI `almucantar`), `core/android/` (AAR), `core/wasm/` (npm `@almucantar/core`), `core/apple/` (Swift package `Almucantar`, `Package.swift` at the root) |
 | `android/` | the Android apps (Kotlin, Jetpack Compose): `shared/`, `sonnseite/`, `sternstunde/`, and `alidade/` |
-| `ios/` | the iOS apps (SwiftUI): `Shared/`, `Sonnseite/`, and `Sternstunde/` |
+| `ios/` | the iOS apps (SwiftUI): `Shared/`, `Sonnseite/`, `Sternstunde/`, and `Alidade/` |
 | `web/` | one npm workspace: `shared/`, `home/` (the page of the family), and for each app `app/` and `site/` (on GitHub Pages under `/sonnseite/`, `/sternstunde/`, and `/alidade/`) |
 | `assets/` | the logos, the offline base map, and the star data |
 

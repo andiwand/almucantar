@@ -50,6 +50,8 @@ jobs:
             -destination "id=${device}" -derivedDataPath build/dd CODE_SIGNING_ALLOWED=NO test
           xcodebuild -project Almucantar.xcodeproj -scheme SonnseiteApp \
             -destination "id=${device}" -derivedDataPath build/dd CODE_SIGNING_ALLOWED=NO build
-          # The scheme of sternstunde builds the app and runs its tests in it.
+          # The schemes of sternstunde and alidade build the app and run its tests in it.
           xcodebuild -project Almucantar.xcodeproj -scheme SternstundeApp \
+            -destination "id=${device}" -derivedDataPath build/dd CODE_SIGNING_ALLOWED=NO test
+          xcodebuild -project Almucantar.xcodeproj -scheme AlidadeApp \
             -destination "id=${device}" -derivedDataPath build/dd CODE_SIGNING_ALLOWED=NO test

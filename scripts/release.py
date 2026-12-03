@@ -160,6 +160,28 @@ PROJECTS = {
         "changelog": "android/alidade/CHANGELOG.md",
         "stamps": [],
     },
+    "alidade-ios": {
+        "paths": [
+            "ios/Alidade/**",
+            "ios/AlidadeTests/**",
+            "ios/AlidadeUITests/**",
+            "ios/SharedUITests/**",
+            "ios/Shared/**",
+            "ios/SharedTests/**",
+            "ios/project.yml",
+            "assets/basemap/**",
+            "assets/tzdata/**",
+            "assets/stars/**",
+        ],
+        "changelog": "ios/Alidade/CHANGELOG.md",
+        "stamps": [
+            (
+                "ios/project.yml",
+                r'(PRODUCT_BUNDLE_IDENTIFIER: at\.stefl\.alidade\n(?:.*\n)*?\s*MARKETING_VERSION: ")[^"]*(")',
+                r"\g<1>{version}\g<2>",
+            )
+        ],
+    },
     "alidade-pwa": {
         "paths": [
             "web/alidade/app/**",

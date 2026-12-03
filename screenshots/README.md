@@ -2,7 +2,7 @@
 
 The pipeline makes the screenshots for Google Play and the App Store. It is the same pipeline as
 in OpenDocument.droid and OpenDocument.ios. It has the screenshots of Sonnseite (Android and iOS),
-Sternstunde (Android), and Alidade (Android). The scripts and the lanes take the app as an option
+Sternstunde, and Alidade, all for Android and iOS. The scripts and the lanes take the app as an option
 (`--app` and `app:`), and Sonnseite is the default.
 
 1. A UI test starts the real app in a demo mode for each screen and saves a raw PNG.
@@ -106,7 +106,7 @@ has its own size. The App Store wants the size of the device, so the iOS store i
 | `scripts/requirements-dev.txt` | storeframe, which draws the store images, and its version. |
 | `Gemfile` | fastlane. |
 | `android/fastlane/`, `ios/fastlane/` | The lanes `screenshots` and `upload_listing` (with `app:`). |
-| `.github/workflows/screenshots.yml` | Captures on CI for the input `app`, and uploads if the store credentials exist. Alidade has no iOS app. |
+| `.github/workflows/screenshots.yml` | Captures on CI for the input `app`, and uploads if the store credentials exist. |
 
 ## Sternstunde
 
@@ -125,7 +125,8 @@ and no network. The settings are fixed: the constellation lines on, the terrain 
 ## Alidade
 
 The demo mode of Alidade is the intent extra `alidade.screenshot` (`ScreenshotMode` in
-`android/alidade/src/debug/`). It is the example of the website: the full moon behind the
+`android/alidade/src/debug/`), and on iOS the launch argument `-AlidadeScreenshot <screen>`
+(`ios/Alidade/ScreenshotMode.swift`). It is the example of the website: the full moon behind the
 Großglockner, seen from a ridge above Kals (`web/alidade/site/src/shot.json`). The time of the app
 is 2026-11-06 12:00 (Europe/Vienna). The scene sets the choices and the stack of screens, and the
 model does not read or write the stored choices. The terrain comes from the network, so each screen
