@@ -5,6 +5,8 @@ the tag `sternstunde-ios-vX.Y.Z`. The rules are the same as in `core/CHANGELOG.m
 
 ## Unreleased
 
+## 0.1.0 - 2026-12-03
+
 - The settings have a link to the privacy policy.
 - On the iPad, the app also turns when the iPad is upside down.
 - Align now finds the object that you tap in the camera image, also when the heading is far off.
