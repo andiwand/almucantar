@@ -54,7 +54,9 @@ for the features and the behavior.
 | `Sternstunde/SettingsView.swift` | The settings (constellation lines, terrain, red light, the path of a body) and the keys of the settings of sternstunde (`StarSettings`), and the credits of the data. |
 | `SternstundeTests/` | The tests of the star data, the look of the stars, the Milky Way, the random numbers, the rise and set with its text, `horizonAt`, the path of a body and `splitAtHorizon` (`SkyTests.swift`), the tap, the alignment (`AlignTests.swift`), the sky color, and the search. |
 | `SharedTests/` | The unit tests of the detector, of `Geo`, of `MoonPhase`, of `OffsetGlide`, of the DEM cache (with a fake HTTP layer), of the two steps of the terrain and "Keep offline" (`TerrainLoadTests.swift`), and of the base map, the search, and the time zones (`PlaceTests.swift`). `TestServer.swift` has a fake server with Range requests and a writer of small GeoTIFF tiles. |
-| `SonnseiteUITests/` | The UI test that takes the store screenshots, and `Snapshots.swift`, the handoff with fastlane snapshot. |
+| `Sternstunde/ScreenshotMode.swift` | The demo mode of the store screenshots of sternstunde (debug builds only) and its scenes. |
+| `SonnseiteUITests/`, `SternstundeUITests/` | The UI test of each app that takes the store screenshots. |
+| `SharedUITests/` | `Snapshots.swift`, the handoff with fastlane snapshot. |
 | `fastlane/` | The lanes `screenshots` and `upload_listing`, the lanes `build` and `upload_build` of `ios-release.yml` (TestFlight), and the lane `listing`, which uploads the texts of `metadata/<app>/`. |
 | `Shared/MotionTracker.swift` | CoreMotion (`xArbitraryCorrectedZVertical`) and the heading filter of the core, with the magnetometer at 1 Hz. `OffsetGlide` gives `shownOffsetDeg`, the heading offset that the views draw with: it glides to the offset of the filter, so the sky does not jump once per second. |
 | `Shared/LocationProvider.swift` | The place: CoreLocation (an accuracy of a kilometer), a manual place, and the last place (`StoredPlace` in UserDefaults). |
@@ -154,13 +156,13 @@ The store screenshots follow [`../screenshots/README.md`](../screenshots/README.
 version:
 
 1. Build the xcframework, and install the gems (`bundle install` at the root) and the `.venv`.
-2. Run `bundle exec fastlane screenshots` in `ios/`. Set `SONNSEITE_SCREENSHOT_DEVICE=iphone` or
+2. Run `bundle exec fastlane screenshots` in `ios/` (`app:sternstunde` for sternstunde). Set `SONNSEITE_SCREENSHOT_DEVICE=iphone` or
    `ipad` for one device.
-3. The lane runs `xcodegen generate`, builds the scheme `Sonnseite Screenshots` one time, and runs
+3. The lane runs `xcodegen generate`, builds the scheme `<App> Screenshots` one time, and runs
    snapshot for each device on the newest runtime that has the device. Then it frames the images
    with storeframe (see `../screenshots/README.md`).
 
-The UI test starts the app with `-SonnseiteScreenshot <screen>` and `TZ=Europe/Vienna`. The demo
+The UI test of sonnseite starts the app with `-SonnseiteScreenshot <screen>` and `TZ=Europe/Vienna`. The demo
 mode fixes the place, the time, the view, and the heading, and draws the sky in place of the camera.
 It sets the accessibility identifier `sonnseite-screenshot-ready` when the dates of the crosshair
 are ready. A SwiftUI menu does not open from code, so the test taps "Align" for `03-align`.

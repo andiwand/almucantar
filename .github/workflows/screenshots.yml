@@ -1,8 +1,8 @@
 # The store screenshots (screenshots/README.md): one capture job for each device, a job that checks
 # the complete set of each platform, and an upload to the store if `upload` is set.
 #
-# The input `app` chooses the app (sonnseite, sternstunde, or alidade). iOS has screenshots of
-# Sonnseite only, so the iOS jobs run only for it.
+# The input `app` chooses the app (sonnseite, sternstunde, or alidade). Alidade has no iOS
+# app, so the iOS jobs do not run for it.
 #
 # The upload needs credentials. Without them, the upload job writes a notice and stops:
 # - Google Play: the secret SUPPLY_JSON_KEY_DATA or GOOGLE_PLAY_JSON_KEY, the JSON key of a service
@@ -162,7 +162,7 @@ jobs:
 
   ios:
     name: ios (${{ matrix.device }})
-    if: inputs.platform != 'android' && inputs.app == 'sonnseite'
+    if: inputs.platform != 'android' && inputs.app != 'alidade'
     runs-on: macos-15
     timeout-minutes: 120
     strategy:
@@ -196,19 +196,19 @@ jobs:
 
       - name: Capture and frame
         working-directory: ios
-        run: bundle exec fastlane screenshots
+        run: bundle exec fastlane screenshots "app:${APP}"
 
       - uses: actions/upload-artifact@v4
         with:
           name: framed-ios-${{ matrix.device }}
-          path: ios/fastlane/framed
+          path: ios/fastlane/framed${{ env.APP_DIR }}
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: screenshots-ios-${{ matrix.device }}
           path: |
-            ios/fastlane/screenshots
+            ios/fastlane/screenshots${{ env.APP_DIR }}
             ~/Library/Logs/snapshot
           if-no-files-found: ignore
 
@@ -224,21 +224,21 @@ jobs:
         platform: [android, ios]
     steps:
       - uses: actions/checkout@v4
-        if: (inputs.platform == 'all' || inputs.platform == matrix.platform) && (matrix.platform == 'android' || inputs.app == 'sonnseite')
+        if: (inputs.platform == 'all' || inputs.platform == matrix.platform) && (matrix.platform == 'android' || inputs.app != 'alidade')
 
       - uses: actions/download-artifact@v4
-        if: (inputs.platform == 'all' || inputs.platform == matrix.platform) && (matrix.platform == 'android' || inputs.app == 'sonnseite')
+        if: (inputs.platform == 'all' || inputs.platform == matrix.platform) && (matrix.platform == 'android' || inputs.app != 'alidade')
         with:
           pattern: framed-${{ matrix.platform }}-*
           merge-multiple: true
           path: ${{ matrix.platform }}/fastlane/framed${{ env.APP_DIR }}
 
       - name: Check the set
-        if: (inputs.platform == 'all' || inputs.platform == matrix.platform) && (matrix.platform == 'android' || inputs.app == 'sonnseite')
+        if: (inputs.platform == 'all' || inputs.platform == matrix.platform) && (matrix.platform == 'android' || inputs.app != 'alidade')
         run: python3 scripts/screenshots/store.py --platform ${{ matrix.platform }} --app "${APP}" --screenshots ${{ matrix.platform }}/fastlane/framed${{ env.APP_DIR }}
 
       - uses: actions/upload-artifact@v4
-        if: (inputs.platform == 'all' || inputs.platform == matrix.platform) && (matrix.platform == 'android' || inputs.app == 'sonnseite')
+        if: (inputs.platform == 'all' || inputs.platform == matrix.platform) && (matrix.platform == 'android' || inputs.app != 'alidade')
         with:
           name: framed-${{ matrix.platform }}
           path: ${{ matrix.platform }}/fastlane/framed${{ env.APP_DIR }}
@@ -286,7 +286,7 @@ jobs:
   upload-ios:
     name: upload (App Store)
     needs: set
-    if: ${{ !cancelled() && needs.set.result == 'success' && inputs.upload && inputs.platform != 'android' && inputs.app == 'sonnseite' }}
+    if: ${{ !cancelled() && needs.set.result == 'success' && inputs.upload && inputs.platform != 'android' && inputs.app != 'alidade' }}
     runs-on: macos-15
     env:
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
@@ -310,7 +310,7 @@ jobs:
         if: steps.credentials.outputs.present == 'true'
         with:
           name: framed-ios
-          path: ios/fastlane/framed
+          path: ios/fastlane/framed${{ env.APP_DIR }}
 
       - uses: ruby/setup-ruby@v1
         if: steps.credentials.outputs.present == 'true'

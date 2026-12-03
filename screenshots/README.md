@@ -105,13 +105,14 @@ has its own size. The App Store wants the size of the device, so the iOS store i
 | `scripts/screenshots/store.py` | The locales, the screens, the sizes; checks and stages a set. |
 | `scripts/requirements-dev.txt` | storeframe, which draws the store images, and its version. |
 | `Gemfile` | fastlane. |
-| `android/fastlane/`, `ios/fastlane/` | The lanes `screenshots` and `upload_listing` (Android: with `app:`). |
-| `.github/workflows/screenshots.yml` | Captures on CI for the input `app`, and uploads if the store credentials exist. iOS: Sonnseite only. |
+| `android/fastlane/`, `ios/fastlane/` | The lanes `screenshots` and `upload_listing` (with `app:`). |
+| `.github/workflows/screenshots.yml` | Captures on CI for the input `app`, and uploads if the store credentials exist. Alidade has no iOS app. |
 
 ## Sternstunde
 
 The demo mode of Sternstunde is the intent extra `sternstunde.screenshot` (`ScreenshotMode` in
-`android/sternstunde/src/debug/`). It uses the place Vienna, no sensors, no camera, no terrain,
+`android/sternstunde/src/debug/`), and on iOS the launch argument `-SternstundeScreenshot <screen>`
+(`ios/Sternstunde/ScreenshotMode.swift`). It uses the place Vienna, no sensors, no camera, no terrain,
 and no network. The settings are fixed: the constellation lines on, the terrain off.
 
 | Screen | Local time (Europe/Vienna) | View azimuth, pitch | State |

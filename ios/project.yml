@@ -176,11 +176,11 @@ targets:
         TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Sternstunde.app/Sternstunde"
         BUNDLE_LOADER: "$(TEST_HOST)"
 
-  # The store screenshots: a UI test that starts the app in its demo mode (screenshots/README.md).
+  # The store screenshots: UI tests that start each app in its demo mode (screenshots/README.md).
   SonnseiteUITests:
     type: bundle.ui-testing
     platform: iOS
-    sources: [SonnseiteUITests]
+    sources: [SonnseiteUITests, SharedUITests]
     dependencies:
       - target: SonnseiteApp
     settings:
@@ -188,8 +188,19 @@ targets:
         GENERATE_INFOPLIST_FILE: true
         TEST_TARGET_NAME: SonnseiteApp
         SWIFT_VERSION: "5.0"
+  SternstundeUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [SternstundeUITests, SharedUITests]
+    dependencies:
+      - target: SternstundeApp
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: true
+        TEST_TARGET_NAME: SternstundeApp
+        SWIFT_VERSION: "5.0"
 schemes:
-  # fastlane snapshot runs this scheme. The tests run in Debug, because only a debug build has the
+  # fastlane snapshot runs these schemes. The tests run in Debug, because only a debug build has the
   # demo mode.
   Sonnseite Screenshots:
     build:
@@ -199,3 +210,11 @@ schemes:
     test:
       config: Debug
       targets: [SonnseiteUITests]
+  Sternstunde Screenshots:
+    build:
+      targets:
+        SternstundeApp: all
+        SternstundeUITests: [test]
+    test:
+      config: Debug
+      targets: [SternstundeUITests]

@@ -30,15 +30,17 @@ struct StarScreen: SwiftUI.View {
     let stars: StarData
 
     @StateObject private var motion = MotionTracker()
-    @StateObject private var location = LocationProvider()
-    // The terrain and the kept places use the same cache, because both write its index.
-    @StateObject private var terrain = TerrainHorizon(cache: DemCache.shared)
-    @StateObject private var kept = KeptPlaces(cache: DemCache.shared)
+    @StateObject private var location = LocationProvider(loadsStoredPlace: ScreenshotMode.scene == nil)
+    // The demo mode has no terrain cache, so it never downloads a tile. The terrain and the kept
+    // places use the same cache, because both write its index.
+    @StateObject private var terrain = TerrainHorizon(cache: ScreenshotMode.scene == nil ? DemCache.shared : nil)
+    @StateObject private var kept = KeptPlaces(cache: ScreenshotMode.scene == nil ? DemCache.shared : nil)
     @AppStorage(Settings.terrainHorizon) private var terrainOn = true
     @AppStorage(StarSettings.lines) private var linesOn = true
     @AppStorage(StarSettings.red) private var red = false
     @AppStorage(StarSettings.paths) private var pathsOn = false
-    @State private var now = Date()
+    // The demo mode of the store screenshots sets the time, the selected object, and the red light.
+    @State private var now = ScreenshotMode.scene?.date ?? Date()
     @State private var dayOffset = 0.0
     @State private var minuteOfDay: Double?
     @State private var showTime = false
@@ -127,22 +129,40 @@ struct StarScreen: SwiftUI.View {
                     .frame(maxWidth: .infinity)
                 }
                 .padding(12)
+
+                // The demo mode is ready when the card of the selected object has its times.
+                if let scene = ScreenshotMode.scene, sky != nil, scene.selected == nil || riseSet != nil {
+                    Rectangle()
+                        .fill(Color.white.opacity(0.01))
+                        .frame(width: 1, height: 1)
+                        .accessibilityElement()
+                        .accessibilityLabel("Ready")
+                        .accessibilityIdentifier(ScreenshotMode.readyIdentifier)
+                }
             }
             // The red light: everything turns red, so the eyes stay adapted to the dark.
             .overlay {
-                if red {
+                if ScreenshotMode.scene?.red ?? red {
                     Color(red: 1, green: 0.125, blue: 0.063).blendMode(.multiply).ignoresSafeArea().allowsHitTesting(false)
                 }
             }
             .onAppear {
-                motion.start()
-                location.start()
+                if let scene = ScreenshotMode.scene {
+                    motion.startDemo(
+                        deviceToFrame: SkyOrientation.upright(azimuthDeg: scene.azimuthDeg, pitchDeg: scene.pitchDeg),
+                        headingSigmaDeg: 0.5)
+                    location.startDemo(timeZone: ScreenshotScene.timeZone)
+                    selected = scene.target(stars)
+                } else {
+                    motion.start()
+                    location.start()
+                }
                 // The provider can load the last place in its init, and onChange does not see
                 // that first value. The heading filter needs the place for the declination.
                 motion.observer = location.observer
                 updateTerrain()
             }
-            .onReceive(timer) { now = $0 }
+            .onReceive(timer) { if ScreenshotMode.scene == nil { now = $0 } }
             .onChange(of: location.observer) {
                 motion.observer = location.observer
                 updateTerrain()
@@ -179,11 +199,11 @@ struct StarScreen: SwiftUI.View {
         }
     }
 
-    /// The most probable place (no location) gets no terrain, so the app waits for a place before it downloads
-    /// tiles: the device location, a manual place, or the last place.
+    /// The demo mode shows no terrain. The most probable place (no location) gets no terrain, so the app waits
+    /// for a place before it downloads tiles: the device location, a manual place, or the last place.
     private func updateTerrain() {
-        if terrainOn && !location.hasPlace { return }
-        terrain.update(observer: location.observer, enabled: terrainOn)
+        if terrainOn && ScreenshotMode.scene == nil && !location.hasPlace { return }
+        terrain.update(observer: location.observer, enabled: terrainOn && ScreenshotMode.scene == nil)
     }
 
     private struct RiseSetKey: Hashable {
@@ -237,7 +257,9 @@ struct StarScreen: SwiftUI.View {
             (try? cameraFromFov(width: size.width, height: size.height, horizontalFovDeg: fov)) ?? Almucantar.Camera()
         if motion.available, let q = motion.deviceToFrame {
             return Almucantar.View(
-                deviceToEnu: q, screenRotation: SkyOrientation.screenRotation(), headingOffsetDeg: motion.shownOffsetDeg,
+                // The scenes of the demo mode are for a device in portrait.
+                deviceToEnu: q, screenRotation: ScreenshotMode.scene != nil ? .rotation0 : SkyOrientation.screenRotation(),
+                headingOffsetDeg: motion.shownOffsetDeg,
                 camera: cameraOn ? (camera ?? virtualCamera) : virtualCamera)
         }
         return Almucantar.View(

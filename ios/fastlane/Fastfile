@@ -56,22 +56,24 @@ default_platform(:ios)
 IOS_DIR = File.expand_path("..").freeze
 REPO_DIR = File.expand_path("../..").freeze
 PROJECT = File.join(IOS_DIR, "Almucantar.xcodeproj").freeze
-SCHEME = "Sonnseite Screenshots"
 
-# The apps of the lanes build and upload_build: the scheme (also the target) and the bundle ID.
+# The apps: the scheme (also the target), the scheme of the screenshots, and the bundle ID.
 APPS = {
-  "sonnseite" => { scheme: "SonnseiteApp", bundle_id: "at.stefl.sonnseite" },
-  "sternstunde" => { scheme: "SternstundeApp", bundle_id: "at.stefl.sternstunde" },
+  "sonnseite" => { scheme: "SonnseiteApp", screenshots: "Sonnseite Screenshots", bundle_id: "at.stefl.sonnseite" },
+  "sternstunde" => { scheme: "SternstundeApp", screenshots: "Sternstunde Screenshots", bundle_id: "at.stefl.sternstunde" },
 }.freeze
 IPA_DIR = File.join(IOS_DIR, "build", "ipa").freeze
 
-# The design of the store images. storeframe draws the images.
-FRAMES_DESIGN = File.join(REPO_DIR, "screenshots", "frames", "sonnseite.json").freeze
+# The designs of the store images, one for each app. storeframe draws the images.
+FRAMES_DIR = File.join(REPO_DIR, "screenshots", "frames").freeze
 STORE_SCREENSHOTS = File.join(REPO_DIR, "scripts", "screenshots", "store.py").freeze
 
-# The raw captures and the framed set. Git ignores both.
-SCREENSHOT_DIR = File.join(IOS_DIR, "fastlane", "screenshots").freeze
-FRAMED_DIR = File.join(IOS_DIR, "fastlane", "framed").freeze
+# The raw captures ("screenshots") or the framed set ("framed") of an app. Git ignores both.
+# Sonnseite has the folder itself, each other app a folder below it (fastlane_dir in store.py).
+def shots_dir_of(app, kind)
+  folder = File.join(IOS_DIR, "fastlane", kind)
+  app == "sonnseite" ? folder : File.join(folder, app)
+end
 
 # One build for all devices.
 SCREENSHOT_BUILD_DIR = File.join(IOS_DIR, "build", "screenshots").freeze
@@ -257,8 +259,12 @@ platform :ios do
     end
   end
 
-  desc "Take the App Store screenshots of the iPhone and the iPad, and frame them"
-  lane :screenshots do
+  desc "Take the App Store screenshots of the iPhone and the iPad, and frame them (app:, default sonnseite)"
+  lane :screenshots do |options|
+    app = app_of({ app: "sonnseite" }.merge(options))
+    scheme = APPS.fetch(app).fetch(:screenshots)
+    screenshot_dir = shots_dir_of(app, "screenshots")
+    framed_dir = shots_dir_of(app, "framed")
     targets = screenshot_targets
     UI.message("screenshots of #{targets.map { |name, ios| "#{name} (iOS #{ios})" }.join(' and ')}")
 
@@ -269,7 +275,7 @@ platform :ios do
     # One build for all devices.
     scan(
       project: PROJECT,
-      scheme: SCHEME,
+      scheme: scheme,
       destination: "generic/platform=iOS Simulator",
       derived_data_path: SCREENSHOT_BUILD_DIR,
       build_for_testing: true,
@@ -281,7 +287,7 @@ platform :ios do
     # runtime, so each device gets its own run of snapshot, and snapshot does not clear the
     # directory.
     targets.each do |device, _|
-      FileUtils.rm_f(Dir.glob(File.join(SCREENSHOT_DIR, "*", "#{device}-*.png")))
+      FileUtils.rm_f(Dir.glob(File.join(screenshot_dir, "*", "#{device}-*.png")))
     end
 
     targets.each do |device, ios|
@@ -290,12 +296,12 @@ platform :ios do
       FileUtils.rm_rf(File.expand_path("~/Library/Caches/tools.fastlane/screenshots"))
       capture_ios_screenshots(
         project: PROJECT,
-        scheme: SCHEME,
+        scheme: scheme,
         devices: [device],
         # Pinned, because the same name can exist on an older runtime.
         ios_version: ios,
         languages: ["en-US"],
-        output_directory: SCREENSHOT_DIR,
+        output_directory: screenshot_dir,
         # The app hides the status bar. The override is for a later screen that shows it.
         override_status_bar: true,
         override_status_bar_arguments:
@@ -318,27 +324,29 @@ platform :ios do
     end
 
     # The framing is a separate step, so a change of the design needs no new captures.
-    sh(python, "-m", "storeframe", "frame", FRAMES_DESIGN, "--platform", "ios",
-       "--captured", SCREENSHOT_DIR, "--out", FRAMED_DIR, "--locale", "en-US")
+    sh(python, "-m", "storeframe", "frame", File.join(FRAMES_DIR, "#{app}.json"), "--platform", "ios",
+       "--captured", screenshot_dir, "--out", framed_dir, "--locale", "en-US")
 
     # Only a complete set can be checked. The workflow checks the set of all devices together.
     if NARROWING.any? { |name| !ENV[name].to_s.strip.empty? }
       UI.important("#{targets.map(&:first).join(', ')} is not a complete set, so the lane does not check it")
     else
-      sh(python, STORE_SCREENSHOTS, "--platform", "ios", "--screenshots", FRAMED_DIR)
+      sh(python, STORE_SCREENSHOTS, "--platform", "ios", "--app", app, "--screenshots", framed_dir)
     end
   end
 
-  desc "Upload the framed screenshots to App Store Connect (ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_CONTENT)"
-  lane :upload_listing do
-    if Dir.glob(File.join(FRAMED_DIR, "*", "*.png")).empty?
-      UI.user_error!("no screenshots in #{FRAMED_DIR}: run the lane screenshots first")
+  desc "Upload the framed screenshots to App Store Connect (app:, default sonnseite; ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_CONTENT)"
+  lane :upload_listing do |given|
+    app = app_of({ app: "sonnseite" }.merge(given))
+    framed_dir = shots_dir_of(app, "framed")
+    if Dir.glob(File.join(framed_dir, "*", "*.png")).empty?
+      UI.user_error!("no screenshots in #{framed_dir}: run the lane screenshots first")
     end
 
-    shots_dir = Dir.mktmpdir("sonnseite-screenshots")
+    shots_dir = Dir.mktmpdir("#{app}-screenshots")
     key_path = nil
     begin
-      sh(python, STORE_SCREENSHOTS, "--platform", "ios", "--screenshots", FRAMED_DIR, "--stage", shots_dir)
+      sh(python, STORE_SCREENSHOTS, "--platform", "ios", "--app", app, "--screenshots", framed_dir, "--stage", shots_dir)
       key_path = api_key_file
       version = ENV["SONNSEITE_VERSION"].to_s.strip
 
@@ -349,6 +357,7 @@ platform :ios do
           key_filepath: key_path,
           in_house: false
         ),
+        app_identifier: APPS.fetch(app).fetch(:bundle_id),
         screenshots_path: shots_dir,
         skip_binary_upload: true,
         skip_metadata: true,

@@ -56,6 +56,7 @@ PROJECTS = {
         "paths": [
             "ios/Sonnseite/**",
             "ios/SonnseiteUITests/**",
+            "ios/SharedUITests/**",
             "ios/Shared/**",
             "ios/SharedTests/**",
             "ios/project.yml",
@@ -108,6 +109,8 @@ PROJECTS = {
         "paths": [
             "ios/Sternstunde/**",
             "ios/SternstundeTests/**",
+            "ios/SternstundeUITests/**",
+            "ios/SharedUITests/**",
             "ios/Shared/**",
             "ios/SharedTests/**",
             "ios/project.yml",
