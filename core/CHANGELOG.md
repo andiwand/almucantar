@@ -14,6 +14,10 @@ starts a new empty `Unreleased`. The release refuses an empty `Unreleased`.
 
 ## Unreleased
 
+- The Swift package has the photo planner (`bodyPosition()`, `sight()`, `findAlignments()`,
+  `alignmentLine()`, `lineOfSight()`, `darkWindows()`) and the eclipses. `Body` has all bodies, so
+  `terrainEvents()` also works for a planet and for the galactic center.
+
 ## 0.3.0 - 2026-11-29
 
 - `eclipse_central_line()` adds the aberration to the sun, as the eclipse search of Astronomy

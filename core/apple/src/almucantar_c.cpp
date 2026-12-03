@@ -270,6 +270,52 @@ HorizonProfile to_cpp(const sr_horizon_profile* p) {
   return out;
 }
 
+std::vector<ElevationGrid> to_cpp(const sr_elevation_grid* tiles, const size_t count) {
+  if (tiles == nullptr && count > 0) {
+    throw std::invalid_argument("tiles is null");
+  }
+  std::vector<ElevationGrid> grids;
+  grids.reserve(count);
+  for (size_t i = 0; i < count; ++i) {
+    grids.push_back(to_cpp(tiles[i]));
+  }
+  return grids;
+}
+
+BodyOptions to_cpp(const sr_body_options& o) {
+  return {.model = to_enum<SolarModel>(o.model, "model"),
+          .refraction = o.refraction,
+          .atmosphere = to_cpp(o.atmosphere)};
+}
+Site to_cpp(const sr_site& s) {
+  return {.latitude_deg = s.latitude_deg,
+          .longitude_deg = s.longitude_deg,
+          .elevation_m = s.elevation_m};
+}
+SightOptions to_cpp(const sr_sight_options& o) {
+  return {.refraction_coefficient = o.refraction_coefficient, .target_margin_m = o.target_margin_m};
+}
+
+sr_observer to_c(const Observer& o) { return {o.latitude_deg, o.longitude_deg}; }
+sr_body_options to_c(const BodyOptions& o) {
+  return {static_cast<int>(o.model), o.refraction, to_c(o.atmosphere)};
+}
+sr_line_point to_c(const LinePoint& p) {
+  return {to_c(p.place), p.distance_m, p.eye_elevation_m, p.ground_elevation_m, to_c(p.body)};
+}
+
+/// Converts a list with `convert` into an array that the caller frees with sr_free().
+template <typename T, typename C, typename F>
+void fill(const std::vector<T>& values, C** out, size_t* count, F&& convert) {
+  std::vector<C> c;
+  c.reserve(values.size());
+  for (const T& v : values) {
+    c.push_back(convert(v));
+  }
+  *out = copy_out(c);
+  *count = c.size();
+}
+
 }  // namespace
 
 extern "C" {
@@ -328,6 +374,30 @@ sr_view sr_default_view(void) {
 sr_sky_options sr_default_sky_options(void) {
   const SkyOptions d;
   return {d.refraction, to_c(d.atmosphere)};
+}
+sr_body_options sr_default_body_options(void) { return to_c(BodyOptions{}); }
+sr_sight_options sr_default_sight_options(void) {
+  const SightOptions d;
+  return {d.refraction_coefficient, d.target_margin_m};
+}
+sr_alignment_options sr_default_alignment_options(void) {
+  const AlignmentOptions d;
+  return {to_c(d.body), d.max_separation_deg, d.tolerance_s};
+}
+sr_alignment_line_options sr_default_alignment_line_options(void) {
+  const AlignmentLineOptions d;
+  return {to_c(d.body), d.min_distance_m, d.max_distance_m,
+          d.step_m,     d.eye_height_m,   d.refraction_coefficient};
+}
+sr_dark_options sr_default_dark_options(void) {
+  const DarkOptions d;
+  return {d.max_sun_altitude_deg,
+          d.max_moon_altitude_deg,
+          d.max_moon_fraction,
+          d.galactic_center,
+          d.min_galactic_center_altitude_deg,
+          d.step_s,
+          d.tolerance_s};
 }
 double sr_sunrise_altitude_deg(void) { return kSunriseAltitudeDeg; }
 double sr_galactic_center_longitude_deg(void) { return kGalacticCenterLongitudeDeg; }
@@ -661,15 +731,7 @@ sr_status sr_calculate_horizon_profile(sr_observer o, const sr_elevation_grid* t
                                        sr_horizon_profile* out) {
   return guarded([&] {
     require_out(out);
-    if (tiles == nullptr && tile_count > 0) {
-      throw std::invalid_argument("tiles is null");
-    }
-    std::vector<ElevationGrid> grids;
-    grids.reserve(tile_count);
-    for (size_t i = 0; i < tile_count; ++i) {
-      grids.push_back(to_cpp(tiles[i]));
-    }
-    const HorizonProfile p = horizon_profile(to_cpp(o), grids, to_cpp(opt));
+    const HorizonProfile p = horizon_profile(to_cpp(o), to_cpp(tiles, tile_count), to_cpp(opt));
     // Both arrays or none: the caller does not free the result of a failed call.
     double* const altitude = copy_out(p.altitude_deg);
     try {
@@ -752,6 +814,152 @@ sr_status sr_star_positions(const sr_star_catalog* catalog, double t, sr_observe
     require_out(out);
     require_out(count);
     fill(star_positions(to_cpp(catalog), t, to_cpp(o), to_cpp(opt)), out, count);
+  });
+}
+
+sr_status sr_body_position(int body, double t, sr_observer o, sr_body_options opt,
+                           sr_horizontal* out) {
+  return guarded([&] {
+    require_out(out);
+    *out = to_c(body_position(to_enum<Body>(body, "body"), t, to_cpp(o), to_cpp(opt)));
+  });
+}
+
+sr_status sr_calculate_sight(sr_site from, sr_site to, sr_sight_options opt, sr_sight* out) {
+  return guarded([&] {
+    require_out(out);
+    const Sight s = sight(to_cpp(from), to_cpp(to), to_cpp(opt));
+    *out = {to_c(s.direction), s.distance_m};
+  });
+}
+
+sr_status sr_find_alignments(int body, sr_observer o, sr_horizontal d, double start, double end,
+                             sr_alignment_options opt, sr_alignment** out, size_t* count) {
+  return guarded([&] {
+    require_out(out);
+    require_out(count);
+    fill(find_alignments(to_enum<Body>(body, "body"), to_cpp(o), to_cpp(d), start, end,
+                         {.body = to_cpp(opt.body),
+                          .max_separation_deg = opt.max_separation_deg,
+                          .tolerance_s = opt.tolerance_s}),
+         out, count, [](const Alignment& a) {
+           return sr_alignment{a.unix_utc, a.separation_deg, to_c(a.body)};
+         });
+  });
+}
+
+sr_status sr_calculate_alignment_line(int body, sr_site target, double t,
+                                      const sr_elevation_grid* tiles, size_t tile_count,
+                                      sr_alignment_line_options opt, sr_alignment_line* out) {
+  return guarded([&] {
+    require_out(out);
+    const AlignmentLine line =
+        alignment_line(to_enum<Body>(body, "body"), to_cpp(target), t, to_cpp(tiles, tile_count),
+                       {.body = to_cpp(opt.body),
+                        .min_distance_m = opt.min_distance_m,
+                        .max_distance_m = opt.max_distance_m,
+                        .step_m = opt.step_m,
+                        .eye_height_m = opt.eye_height_m,
+                        .refraction_coefficient = opt.refraction_coefficient});
+    const auto convert = [](const LinePoint& p) { return to_c(p); };
+    sr_alignment_line result = {};
+    fill(line.points, &result.points, &result.point_count, convert);
+    // Both arrays or none: the caller does not free the result of a failed call.
+    try {
+      fill(line.spots, &result.spots, &result.spot_count, convert);
+    } catch (...) {
+      std::free(result.points);
+      throw;
+    }
+    *out = result;
+  });
+}
+
+void sr_free_alignment_line(sr_alignment_line* line) {
+  if (line == nullptr) {
+    return;
+  }
+  std::free(line->points);
+  std::free(line->spots);
+  *line = {};
+}
+
+sr_status sr_check_line_of_sight(sr_site from, sr_site to, const sr_elevation_grid* tiles,
+                                 size_t tile_count, sr_sight_options opt, sr_line_of_sight* out) {
+  return guarded([&] {
+    require_out(out);
+    const LineOfSight l =
+        line_of_sight(to_cpp(from), to_cpp(to), to_cpp(tiles, tile_count), to_cpp(opt));
+    *out = {l.visible, l.clearance_deg, l.blocking_distance_m, to_c(l.blocking)};
+  });
+}
+
+sr_status sr_dark_windows(sr_observer o, double start, double end, sr_dark_options opt,
+                          const sr_horizon_profile* profile, sr_time_window** out, size_t* count) {
+  return guarded([&] {
+    require_out(out);
+    require_out(count);
+    fill(dark_windows(to_cpp(o), start, end,
+                      {.max_sun_altitude_deg = opt.max_sun_altitude_deg,
+                       .max_moon_altitude_deg = opt.max_moon_altitude_deg,
+                       .max_moon_fraction = opt.max_moon_fraction,
+                       .galactic_center = opt.galactic_center,
+                       .min_galactic_center_altitude_deg = opt.min_galactic_center_altitude_deg,
+                       .step_s = opt.step_s,
+                       .tolerance_s = opt.tolerance_s},
+                      profile == nullptr ? HorizonProfile{} : to_cpp(profile)),
+         out, count, [](const TimeWindow& w) { return sr_time_window{w.start_utc, w.end_utc}; });
+  });
+}
+
+sr_status sr_lunar_eclipses(double start, double end, sr_lunar_eclipse** out, size_t* count) {
+  return guarded([&] {
+    require_out(out);
+    require_out(count);
+    fill(lunar_eclipses(start, end), out, count, [](const LunarEclipse& e) {
+      return sr_lunar_eclipse{static_cast<int>(e.kind), e.peak_utc,          e.obscuration,
+                              e.penumbral_begin_utc,    e.partial_begin_utc, e.total_begin_utc,
+                              e.total_end_utc,          e.partial_end_utc,   e.penumbral_end_utc};
+    });
+  });
+}
+
+sr_status sr_solar_eclipses(double start, double end, sr_solar_eclipse** out, size_t* count) {
+  return guarded([&] {
+    require_out(out);
+    require_out(count);
+    fill(solar_eclipses(start, end), out, count, [](const SolarEclipse& e) {
+      return sr_solar_eclipse{static_cast<int>(e.kind), e.peak_utc, to_c(e.peak_place),
+                              e.obscuration};
+    });
+  });
+}
+
+sr_status sr_local_solar_eclipses(sr_observer o, double start, double end,
+                                  sr_local_solar_eclipse** out, size_t* count) {
+  return guarded([&] {
+    require_out(out);
+    require_out(count);
+    fill(local_solar_eclipses(to_cpp(o), start, end), out, count, [](const LocalSolarEclipse& e) {
+      return sr_local_solar_eclipse{static_cast<int>(e.kind),
+                                    e.obscuration,
+                                    e.partial_begin_utc,
+                                    e.total_begin_utc,
+                                    e.peak_utc,
+                                    e.total_end_utc,
+                                    e.partial_end_utc,
+                                    e.peak_sun_altitude_deg};
+    });
+  });
+}
+
+sr_status sr_eclipse_central_line(double peak, double step, sr_shadow_point** out, size_t* count) {
+  return guarded([&] {
+    require_out(out);
+    require_out(count);
+    fill(eclipse_central_line(peak, step), out, count, [](const ShadowPoint& p) {
+      return sr_shadow_point{p.unix_utc, to_c(p.place), p.umbra_radius_km};
+    });
   });
 }
 

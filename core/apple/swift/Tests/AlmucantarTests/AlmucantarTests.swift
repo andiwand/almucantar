@@ -287,6 +287,71 @@ final class AlmucantarTests: XCTestCase {
         XCTAssertThrowsError(try projectPoints(view, [Horizontal(azimuthDeg: .nan, altitudeDeg: 0)]))
     }
 
+    func testPhotoPlanner() throws {
+        let noon = dayStart + 43_200
+        let sun = try sunPosition(noon, observer: vienna)
+        XCTAssertEqual(try bodyPosition(.sun, unixUtc: noon, observer: vienna), sun)
+        XCTAssertEqual(
+            try bodyPosition(.venus, unixUtc: noon, observer: vienna),
+            try planetPosition(.venus, unixUtc: noon, observer: vienna))
+        let found = try findAlignments(
+            .sun, observer: vienna, direction: sun, startUtc: dayStart, endUtc: dayStart + 86_400)
+        XCTAssertEqual(found.count, 1)
+        XCTAssertEqual(found[0].unixUtc, noon, accuracy: 30)
+
+        // A summit 1000 m up, about 11 km north of the eye, over flat land.
+        let eye = Site(latitudeDeg: 47, longitudeDeg: 11)
+        let summit = Site(latitudeDeg: 47.1, longitudeDeg: 11, elevationM: 1000)
+        XCTAssertEqual(try sight(from: eye, to: summit).distanceM, 11_119, accuracy: 20)
+        let flat = ElevationGrid(
+            northLatitudeDeg: 48, westLongitudeDeg: 10, latitudeStepDeg: 2, longitudeStepDeg: 2, rows: 2, columns: 2,
+            heightsM: [Float](repeating: 0, count: 4))
+        XCTAssertTrue(try lineOfSight(from: eye, to: summit, tiles: [flat]).visible)
+        XCTAssertThrowsError(try lineOfSight(from: eye, to: summit, tiles: []))
+        XCTAssertThrowsError(try sight(from: eye, to: eye))
+
+        // From a spot of the line, the sun is in the direction of the summit.
+        let evening = dayStart + 19.5 * 3600
+        let line = try alignmentLine(.sun, target: summit, unixUtc: evening, tiles: [flat])
+        XCTAssertEqual(line.points.count, 300)
+        let spot = try XCTUnwrap(line.spots.first)
+        let from = Site(
+            latitudeDeg: spot.place.latitudeDeg, longitudeDeg: spot.place.longitudeDeg, elevationM: spot.eyeElevationM)
+        XCTAssertEqual(angleDeg(try sight(from: from, to: summit).direction, spot.body), 0, accuracy: 0.02)
+        XCTAssertTrue(try alignmentLine(.sun, target: summit, unixUtc: evening).spots.isEmpty)
+
+        // A wall of 80° hides the galactic center, so the night has no window with it.
+        let night = DarkOptions(maxSunAltitudeDeg: -6, maxMoonFraction: 1, galacticCenter: true)
+        let end = dayStart + 2 * 86_400
+        XCTAssertFalse(try darkWindows(observer: vienna, startUtc: dayStart, endUtc: end, options: night).isEmpty)
+        let wall = HorizonProfile(
+            azimuthStepDeg: 1, altitudeDeg: [Double](repeating: 80, count: 360),
+            distanceM: [Double](repeating: 1000, count: 360))
+        XCTAssertTrue(
+            try darkWindows(observer: vienna, startUtc: dayStart, endUtc: end, options: night, profile: wall).isEmpty)
+        XCTAssertEqual(AlignmentLineOptions().maxDistanceM, 30_000)
+        XCTAssertEqual(DarkOptions().maxSunAltitudeDeg, -18)
+        XCTAssertEqual(Body.allCases.count, 10)
+    }
+
+    func testEclipses() throws {
+        let start = 1_767_225_600.0  // 2026-01-01
+        let end = 1_798_761_600.0
+        let solar = try solarEclipses(startUtc: start, endUtc: end)
+        XCTAssertEqual(solar.map(\.kind), [.annular, .total])
+        let lunar = try lunarEclipses(startUtc: start, endUtc: end)
+        XCTAssertEqual(lunar.map(\.kind), [.total, .partial])
+        XCTAssertTrue(lunar[1].totalBeginUtc.isNaN)
+        let burgos = Observer(latitudeDeg: 42.34, longitudeDeg: -3.7)
+        let local = try XCTUnwrap(localSolarEclipses(observer: burgos, startUtc: start, endUtc: end).last)
+        XCTAssertEqual(local.kind, .total)
+        XCTAssertEqual(local.obscuration, 1, accuracy: 1e-6)
+        let line = try eclipseCentralLine(peakUtc: solar[1].peakUtc)
+        XCTAssertGreaterThan(line.count, 60)
+        XCTAssertGreaterThan(line[line.count / 2].umbraRadiusKm, 0)
+        XCTAssertThrowsError(try solarEclipses(startUtc: end, endUtc: start))
+    }
+
     func testTerrainDefaultsComeFromCpp() {
         XCTAssertEqual(HorizonOptions().c.azimuth_step_deg, sr_default_horizon_options().azimuth_step_deg)
         XCTAssertEqual(HorizonOptions().c.max_distance_m, sr_default_horizon_options().max_distance_m)

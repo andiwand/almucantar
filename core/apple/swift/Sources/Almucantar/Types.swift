@@ -479,14 +479,23 @@ public struct HorizonProfile: Sendable {
     }
 }
 
-/// A body that can rise and set behind the terrain.
-public enum Body: Int32, Sendable {
+/// A body of the sky, in the order of the C++ enum.
+public enum Body: Int32, CaseIterable, Sendable {
     case sun = 0
     case moon = 1
+    /// The center of the Milky Way (Sagittarius A*).
+    case galacticCenter = 2
+    case mercury = 3
+    case venus = 4
+    case mars = 5
+    case jupiter = 6
+    case saturn = 7
+    case uranus = 8
+    case neptune = 9
 }
 
 public struct TerrainEventOptions: Sendable {
-    /// The sun or the moon.
+    /// Any body, for example the moon or the galactic center.
     public var body: Body
     /// Used only for the sun.
     public var model: SolarModel
@@ -567,6 +576,248 @@ public struct StarCatalog: Sendable {
     }
 }
 
+// MARK: - The photo planner
+
+public struct BodyOptions: Sendable {
+    /// Used only for the sun.
+    public var model: SolarModel
+    /// Add the refraction, to get the position that the observer sees.
+    public var refraction: Bool
+    public var atmosphere: Atmosphere
+    public init(
+        model: SolarModel = SolarModel(rawValue: BodyOptions.c.model)!, refraction: Bool = BodyOptions.c.refraction,
+        atmosphere: Atmosphere = Atmosphere(BodyOptions.c.atmosphere)
+    ) {
+        self.model = model
+        self.refraction = refraction
+        self.atmosphere = atmosphere
+    }
+    @usableFromInline static let c = sr_default_body_options()
+}
+
+/// A point with its height above sea level: a place on the ground, the eye of an observer, or the
+/// top of a landmark.
+public struct Site: Equatable, Sendable {
+    public var latitudeDeg: Double
+    public var longitudeDeg: Double
+    public var elevationM: Double
+    public init(latitudeDeg: Double, longitudeDeg: Double, elevationM: Double = 0) {
+        self.latitudeDeg = latitudeDeg
+        self.longitudeDeg = longitudeDeg
+        self.elevationM = elevationM
+    }
+}
+
+public struct SightOptions: Sendable {
+    /// The coefficient of the terrestrial refraction; 0 gives no refraction.
+    public var refractionCoefficient: Double
+    /// Used only by lineOfSight(): the terrain nearer than this to the target does not count,
+    /// because it is the target itself.
+    public var targetMarginM: Double
+    public init(
+        refractionCoefficient: Double = SightOptions.c.refraction_coefficient,
+        targetMarginM: Double = SightOptions.c.target_margin_m
+    ) {
+        self.refractionCoefficient = refractionCoefficient
+        self.targetMarginM = targetMarginM
+    }
+    @usableFromInline static let c = sr_default_sight_options()
+}
+
+/// The direction from one site to another, and the distance on the ground.
+public struct Sight: Equatable, Sendable {
+    public var direction: Horizontal
+    public var distanceM: Double
+}
+
+public struct AlignmentOptions: Sendable {
+    public var body: BodyOptions
+    /// Only the times when the body is nearer than this angle to the direction.
+    public var maxSeparationDeg: Double
+    public var toleranceS: Double
+    public init(
+        body: BodyOptions = BodyOptions(), maxSeparationDeg: Double = AlignmentOptions.c.max_separation_deg,
+        toleranceS: Double = AlignmentOptions.c.tolerance_s
+    ) {
+        self.body = body
+        self.maxSeparationDeg = maxSeparationDeg
+        self.toleranceS = toleranceS
+    }
+    @usableFromInline static let c = sr_default_alignment_options()
+}
+
+/// A time when a body is near a direction.
+public struct Alignment: Equatable, Sendable {
+    public var unixUtc: Double
+    public var separationDeg: Double
+    /// The position of the body at this time.
+    public var body: Horizontal
+}
+
+public struct AlignmentLineOptions: Sendable {
+    public var body: BodyOptions
+    /// The first and the last point of the line, from the landmark.
+    public var minDistanceM: Double
+    public var maxDistanceM: Double
+    public var stepM: Double
+    public var eyeHeightM: Double
+    public var refractionCoefficient: Double
+    public init(
+        body: BodyOptions = BodyOptions(), minDistanceM: Double = AlignmentLineOptions.c.min_distance_m,
+        maxDistanceM: Double = AlignmentLineOptions.c.max_distance_m, stepM: Double = AlignmentLineOptions.c.step_m,
+        eyeHeightM: Double = AlignmentLineOptions.c.eye_height_m,
+        refractionCoefficient: Double = AlignmentLineOptions.c.refraction_coefficient
+    ) {
+        self.body = body
+        self.minDistanceM = minDistanceM
+        self.maxDistanceM = maxDistanceM
+        self.stepM = stepM
+        self.eyeHeightM = eyeHeightM
+        self.refractionCoefficient = refractionCoefficient
+    }
+    @usableFromInline static let c = sr_default_alignment_line_options()
+}
+
+/// A place on the line of an alignment.
+public struct LinePoint: Equatable, Sendable {
+    public var place: Observer
+    /// From the landmark.
+    public var distanceM: Double
+    /// The elevation of the eye above sea level at which the landmark is in front of the body.
+    public var eyeElevationM: Double
+    /// The ground from the tiles, NaN without data.
+    public var groundElevationM: Double
+    /// The body, seen from the place.
+    public var body: Horizontal
+}
+
+public struct AlignmentLine: Sendable {
+    /// The places from which the body is in the direction of the landmark, the nearest first.
+    public var points: [LinePoint]
+    /// The places where an observer on the ground sees the body behind the landmark.
+    public var spots: [LinePoint]
+}
+
+public struct LineOfSight: Sendable {
+    public var visible: Bool
+    /// The angle between the target and the highest terrain in front of it. NaN without data.
+    public var clearanceDeg: Double
+    /// The distance from the eye to the highest terrain in front of the target. NaN if there is none.
+    public var blockingDistanceM: Double
+    /// The place of that terrain. NaN if there is none.
+    public var blocking: Observer
+}
+
+public struct DarkOptions: Sendable {
+    /// The sky is dark if the airless center of the sun is below this altitude.
+    public var maxSunAltitudeDeg: Double
+    /// The moon does not disturb if it is below this altitude over the terrain, or if its lit part
+    /// is at most maxMoonFraction.
+    public var maxMoonAltitudeDeg: Double
+    public var maxMoonFraction: Double
+    /// If true, a window also needs the galactic center above minGalacticCenterAltitudeDeg.
+    public var galacticCenter: Bool
+    public var minGalacticCenterAltitudeDeg: Double
+    /// A window shorter than this can be missed.
+    public var stepS: Double
+    public var toleranceS: Double
+    public init(
+        maxSunAltitudeDeg: Double = DarkOptions.c.max_sun_altitude_deg,
+        maxMoonAltitudeDeg: Double = DarkOptions.c.max_moon_altitude_deg,
+        maxMoonFraction: Double = DarkOptions.c.max_moon_fraction, galacticCenter: Bool = DarkOptions.c.galactic_center,
+        minGalacticCenterAltitudeDeg: Double = DarkOptions.c.min_galactic_center_altitude_deg,
+        stepS: Double = DarkOptions.c.step_s, toleranceS: Double = DarkOptions.c.tolerance_s
+    ) {
+        self.maxSunAltitudeDeg = maxSunAltitudeDeg
+        self.maxMoonAltitudeDeg = maxMoonAltitudeDeg
+        self.maxMoonFraction = maxMoonFraction
+        self.galacticCenter = galacticCenter
+        self.minGalacticCenterAltitudeDeg = minGalacticCenterAltitudeDeg
+        self.stepS = stepS
+        self.toleranceS = toleranceS
+    }
+    @usableFromInline static let c = sr_default_dark_options()
+}
+
+/// An interval of time.
+public struct TimeWindow: Equatable, Sendable {
+    public var startUtc: Double
+    public var endUtc: Double
+}
+
+// MARK: - The eclipses
+
+/// The kind of an eclipse, in the order of the C++ enum.
+public enum EclipseKind: Int32, Sendable {
+    /// A lunar eclipse in the penumbra of the Earth only.
+    case penumbral = 0
+    case partial = 1
+    /// A solar eclipse with a ring of the sun around the moon.
+    case annular = 2
+    case total = 3
+}
+
+/// A lunar eclipse. A phase that does not happen has NaN.
+public struct LunarEclipse: Sendable {
+    public var kind: EclipseKind
+    public var peakUtc: Double
+    /// The part of the disc of the moon in the umbra of the Earth at the peak.
+    public var obscuration: Double
+    public var penumbralBeginUtc: Double
+    public var partialBeginUtc: Double
+    public var totalBeginUtc: Double
+    public var totalEndUtc: Double
+    public var partialEndUtc: Double
+    public var penumbralEndUtc: Double
+    public init(
+        kind: EclipseKind, peakUtc: Double, obscuration: Double, penumbralBeginUtc: Double, partialBeginUtc: Double,
+        totalBeginUtc: Double, totalEndUtc: Double, partialEndUtc: Double, penumbralEndUtc: Double
+    ) {
+        self.kind = kind
+        self.peakUtc = peakUtc
+        self.obscuration = obscuration
+        self.penumbralBeginUtc = penumbralBeginUtc
+        self.partialBeginUtc = partialBeginUtc
+        self.totalBeginUtc = totalBeginUtc
+        self.totalEndUtc = totalEndUtc
+        self.partialEndUtc = partialEndUtc
+        self.penumbralEndUtc = penumbralEndUtc
+    }
+}
+
+/// A solar eclipse for the whole Earth.
+public struct SolarEclipse: Sendable {
+    public var kind: EclipseKind
+    public var peakUtc: Double
+    /// The center of the shadow at the peak; NaN for a partial eclipse.
+    public var peakPlace: Observer
+    /// The part of the area of the sun that the moon covers at peakPlace; NaN for a partial eclipse.
+    public var obscuration: Double
+}
+
+/// A solar eclipse seen from one place.
+public struct LocalSolarEclipse: Sendable {
+    public var kind: EclipseKind
+    /// The part of the area of the sun that the moon covers at the peak.
+    public var obscuration: Double
+    public var partialBeginUtc: Double
+    /// The second and the third contact of a total or annular eclipse; else NaN.
+    public var totalBeginUtc: Double
+    public var peakUtc: Double
+    public var totalEndUtc: Double
+    public var partialEndUtc: Double
+    /// Below 0, the place does not see the peak.
+    public var peakSunAltitudeDeg: Double
+}
+
+/// A point of the central line of a solar eclipse.
+public struct ShadowPoint: Sendable {
+    public var unixUtc: Double
+    public var place: Observer
+    /// Positive for a total eclipse, negative for an annular one.
+    public var umbraRadiusKm: Double
+}
+
 /// An error of the core: an invalid argument, or another error. The message names the argument.
 public struct AlmucantarError: Error, CustomStringConvertible, Sendable {
     public enum Kind: Sendable { case invalidArgument, other }
@@ -582,7 +833,53 @@ extension Atmosphere {
     var c: sr_atmosphere { sr_atmosphere(pressure_hpa: pressureHpa, temperature_c: temperatureC) }
 }
 
+extension BodyOptions {
+    var c: sr_body_options { sr_body_options(model: model.rawValue, refraction: refraction, atmosphere: atmosphere.c) }
+}
+
+extension Site {
+    var c: sr_site { sr_site(latitude_deg: latitudeDeg, longitude_deg: longitudeDeg, elevation_m: elevationM) }
+}
+
+extension SightOptions {
+    var c: sr_sight_options {
+        sr_sight_options(refraction_coefficient: refractionCoefficient, target_margin_m: targetMarginM)
+    }
+}
+
+extension AlignmentOptions {
+    var c: sr_alignment_options {
+        sr_alignment_options(body: body.c, max_separation_deg: maxSeparationDeg, tolerance_s: toleranceS)
+    }
+}
+
+extension AlignmentLineOptions {
+    var c: sr_alignment_line_options {
+        sr_alignment_line_options(
+            body: body.c, min_distance_m: minDistanceM, max_distance_m: maxDistanceM, step_m: stepM,
+            eye_height_m: eyeHeightM, refraction_coefficient: refractionCoefficient)
+    }
+}
+
+extension LinePoint {
+    init(_ c: sr_line_point) {
+        self.init(
+            place: Observer(c.place), distanceM: c.distance_m, eyeElevationM: c.eye_elevation_m,
+            groundElevationM: c.ground_elevation_m, body: Horizontal(c.body))
+    }
+}
+
+extension DarkOptions {
+    var c: sr_dark_options {
+        sr_dark_options(
+            max_sun_altitude_deg: maxSunAltitudeDeg, max_moon_altitude_deg: maxMoonAltitudeDeg,
+            max_moon_fraction: maxMoonFraction, galactic_center: galacticCenter,
+            min_galactic_center_altitude_deg: minGalacticCenterAltitudeDeg, step_s: stepS, tolerance_s: toleranceS)
+    }
+}
+
 extension Observer {
+    init(_ c: sr_observer) { self.init(latitudeDeg: c.latitude_deg, longitudeDeg: c.longitude_deg) }
     var c: sr_observer { sr_observer(latitude_deg: latitudeDeg, longitude_deg: longitudeDeg) }
 }
 

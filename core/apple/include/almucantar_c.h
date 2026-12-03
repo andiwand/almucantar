@@ -163,7 +163,7 @@ typedef struct sr_terrain_event_options {
   bool refraction;
   sr_atmosphere atmosphere;
   double limb_deg, search_step_s, tolerance_s;
-  int body; /* 0: the sun, 1: the moon */
+  int body; /* as in sr_body_position() */
 } sr_terrain_event_options;
 typedef struct sr_terrain_events {
   int kind;
@@ -187,6 +187,86 @@ typedef struct sr_star_catalog {
   size_t count;
 } sr_star_catalog;
 
+/* The photo planner (almucantar/plan.hpp). */
+typedef struct sr_body_options {
+  int model;
+  bool refraction;
+  sr_atmosphere atmosphere;
+} sr_body_options;
+typedef struct sr_site {
+  double latitude_deg, longitude_deg, elevation_m;
+} sr_site;
+typedef struct sr_sight_options {
+  double refraction_coefficient, target_margin_m;
+} sr_sight_options;
+typedef struct sr_sight {
+  sr_horizontal direction;
+  double distance_m;
+} sr_sight;
+typedef struct sr_alignment_options {
+  sr_body_options body;
+  double max_separation_deg, tolerance_s;
+} sr_alignment_options;
+typedef struct sr_alignment {
+  double unix_utc, separation_deg;
+  sr_horizontal body;
+} sr_alignment;
+typedef struct sr_alignment_line_options {
+  sr_body_options body;
+  double min_distance_m, max_distance_m, step_m, eye_height_m, refraction_coefficient;
+} sr_alignment_line_options;
+typedef struct sr_line_point {
+  sr_observer place;
+  double distance_m, eye_elevation_m;
+  double ground_elevation_m; /* NaN without data */
+  sr_horizontal body;
+} sr_line_point;
+typedef struct sr_alignment_line {
+  sr_line_point* points;
+  size_t point_count;
+  sr_line_point* spots;
+  size_t spot_count;
+} sr_alignment_line;
+typedef struct sr_line_of_sight {
+  bool visible;
+  double clearance_deg, blocking_distance_m; /* NaN without terrain in front of the target */
+  sr_observer blocking;
+} sr_line_of_sight;
+typedef struct sr_dark_options {
+  double max_sun_altitude_deg, max_moon_altitude_deg, max_moon_fraction;
+  bool galactic_center;
+  double min_galactic_center_altitude_deg, step_s, tolerance_s;
+} sr_dark_options;
+typedef struct sr_time_window {
+  double start_utc, end_utc;
+} sr_time_window;
+
+/* The eclipses (almucantar/eclipse.hpp). The kind is the value of the C++ enum: 0 penumbral,
+   1 partial, 2 annular, 3 total. A phase that does not happen has NaN. */
+typedef struct sr_lunar_eclipse {
+  int kind;
+  double peak_utc, obscuration;
+  double penumbral_begin_utc, partial_begin_utc, total_begin_utc;
+  double total_end_utc, partial_end_utc, penumbral_end_utc;
+} sr_lunar_eclipse;
+typedef struct sr_solar_eclipse {
+  int kind;
+  double peak_utc;
+  sr_observer peak_place; /* NaN for a partial eclipse */
+  double obscuration;
+} sr_solar_eclipse;
+typedef struct sr_local_solar_eclipse {
+  int kind;
+  double obscuration;
+  double partial_begin_utc, total_begin_utc, peak_utc, total_end_utc, partial_end_utc;
+  double peak_sun_altitude_deg;
+} sr_local_solar_eclipse;
+typedef struct sr_shadow_point {
+  double unix_utc;
+  sr_observer place;
+  double umbra_radius_km; /* negative for an annular eclipse */
+} sr_shadow_point;
+
 /* The C++ defaults. */
 sr_sun_options sr_default_sun_options(void);
 sr_event_options sr_default_event_options(void);
@@ -201,6 +281,11 @@ sr_view sr_default_view(void);
 sr_horizon_options sr_default_horizon_options(void);
 sr_terrain_event_options sr_default_terrain_event_options(void);
 sr_sky_options sr_default_sky_options(void);
+sr_body_options sr_default_body_options(void);
+sr_sight_options sr_default_sight_options(void);
+sr_alignment_options sr_default_alignment_options(void);
+sr_alignment_line_options sr_default_alignment_line_options(void);
+sr_dark_options sr_default_dark_options(void);
 double sr_sunrise_altitude_deg(void);
 /* The center of the Milky Way (Sagittarius A*) in galactic coordinates. */
 double sr_galactic_center_longitude_deg(void);
@@ -299,6 +384,38 @@ sr_status sr_galactic_plane(double unix_utc, sr_observer observer, double step_d
 /* The positions in the order of the catalogue. On success, free *out with sr_free(). */
 sr_status sr_star_positions(const sr_star_catalog* catalog, double unix_utc, sr_observer observer,
                             sr_sky_options options, sr_horizontal** out, size_t* count);
+
+/* The body is the value of the C++ enum: 0 the sun, 1 the moon, 2 the galactic center, 3 Mercury,
+   4 Venus, 5 Mars, 6 Jupiter, 7 Saturn, 8 Uranus, 9 Neptune. */
+sr_status sr_body_position(int body, double unix_utc, sr_observer observer, sr_body_options options,
+                           sr_horizontal* out);
+sr_status sr_calculate_sight(sr_site from, sr_site to, sr_sight_options options, sr_sight* out);
+/* On success, free *out with sr_free(). */
+sr_status sr_find_alignments(int body, sr_observer observer, sr_horizontal direction,
+                             double start_utc, double end_utc, sr_alignment_options options,
+                             sr_alignment** out, size_t* count);
+/* The grids are only read. On success, free *out with sr_free_alignment_line(). */
+sr_status sr_calculate_alignment_line(int body, sr_site target, double unix_utc,
+                                      const sr_elevation_grid* tiles, size_t tile_count,
+                                      sr_alignment_line_options options, sr_alignment_line* out);
+void sr_free_alignment_line(sr_alignment_line* line);
+sr_status sr_check_line_of_sight(sr_site from, sr_site to, const sr_elevation_grid* tiles,
+                                 size_t tile_count, sr_sight_options options,
+                                 sr_line_of_sight* out);
+/* A null profile is the horizon of 0 degrees. On success, free *out with sr_free(). */
+sr_status sr_dark_windows(sr_observer observer, double start_utc, double end_utc,
+                          sr_dark_options options, const sr_horizon_profile* profile,
+                          sr_time_window** out, size_t* count);
+
+/* On success, free *out of these functions with sr_free(). */
+sr_status sr_lunar_eclipses(double start_utc, double end_utc, sr_lunar_eclipse** out,
+                            size_t* count);
+sr_status sr_solar_eclipses(double start_utc, double end_utc, sr_solar_eclipse** out,
+                            size_t* count);
+sr_status sr_local_solar_eclipses(sr_observer observer, double start_utc, double end_utc,
+                                  sr_local_solar_eclipse** out, size_t* count);
+sr_status sr_eclipse_central_line(double peak_utc, double step_s, sr_shadow_point** out,
+                                  size_t* count);
 
 #ifdef __cplusplus
 }

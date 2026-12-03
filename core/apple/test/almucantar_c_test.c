@@ -181,6 +181,70 @@ int main(void) {
   CHECK(sr_star_positions(&catalog, day_start, vienna, sky, &stars, &count) == SR_INVALID_ARGUMENT);
   CHECK(sr_project_points(view, NULL, 1, &points) == SR_INVALID_ARGUMENT);
 
+  /* The planner: the sun is at its own position, so the direction finds the time again. */
+  const double noon = day_start + 43200;
+  sr_horizontal body;
+  CHECK(sr_body_position(0, noon, vienna, sr_default_body_options(), &body) == SR_OK);
+  CHECK(sr_sun_position(noon, vienna, sr_default_sun_options(), &sun) == SR_OK);
+  CHECK(fabs(body.azimuth_deg - sun.azimuth_deg) < 1e-9);
+  CHECK(sr_body_position(10, noon, vienna, sr_default_body_options(), &body) ==
+        SR_INVALID_ARGUMENT);
+  sr_alignment* alignments = NULL;
+  CHECK(sr_find_alignments(0, vienna, sun, day_start, day_start + 86400,
+                           sr_default_alignment_options(), &alignments, &count) == SR_OK);
+  CHECK(count == 1 && fabs(alignments[0].unix_utc - noon) < 30);
+  sr_free(alignments);
+
+  /* A landmark 1000 m up, about 11 km north. The line of spots goes away from the body. */
+  const sr_site eye = {47, 11, 0}, summit = {47.1, 11, 1000};
+  sr_sight sight;
+  CHECK(sr_calculate_sight(eye, summit, sr_default_sight_options(), &sight) == SR_OK);
+  CHECK(sight.direction.altitude_deg > 4 && fabs(sight.distance_m - 11119) < 20);
+  sr_alignment_line line = {0};
+  CHECK(sr_calculate_alignment_line(0, summit, noon, NULL, 0, sr_default_alignment_line_options(),
+                                    &line) == SR_OK);
+  CHECK(line.point_count == 300 && line.spot_count == 0);
+  CHECK(line.point_count > 0 && isnan(line.points[0].ground_elevation_m));
+  sr_free_alignment_line(&line);
+  CHECK(line.points == NULL);
+  float sea[4] = {0, 0, 0, 0};
+  const sr_elevation_grid plain = {48, 10, 2, 2, 2, 2, sea};
+  sr_line_of_sight los;
+  CHECK(sr_check_line_of_sight(eye, summit, &plain, 1, sr_default_sight_options(), &los) == SR_OK);
+  CHECK(los.visible);
+  CHECK(sr_check_line_of_sight(eye, summit, NULL, 1, sr_default_sight_options(), &los) ==
+        SR_INVALID_ARGUMENT);
+  sr_time_window* windows = NULL;
+  sr_dark_options dark = sr_default_dark_options();
+  dark.max_sun_altitude_deg = -6;
+  dark.max_moon_fraction = 1;
+  CHECK(sr_dark_windows(vienna, day_start, day_start + 86400, dark, NULL, &windows, &count) ==
+        SR_OK);
+  CHECK(count >= 1 && windows[0].end_utc > windows[0].start_utc);
+  sr_free(windows);
+
+  /* The eclipses of 2026: total on 12 August (Spain), and a total lunar one on 3 March. */
+  const double year_start = 1767225600, year_end = 1798761600;
+  sr_solar_eclipse* solar = NULL;
+  CHECK(sr_solar_eclipses(year_start, year_end, &solar, &count) == SR_OK);
+  CHECK(count == 2 && solar[0].kind == 2 && solar[1].kind == 3);
+  const double solar_peak = count == 2 ? solar[1].peak_utc : 0;
+  sr_free(solar);
+  sr_lunar_eclipse* lunar = NULL;
+  CHECK(sr_lunar_eclipses(year_start, year_end, &lunar, &count) == SR_OK);
+  CHECK(count == 2 && lunar[0].kind == 3 && lunar[1].kind == 1 && isnan(lunar[1].total_begin_utc));
+  sr_free(lunar);
+  sr_local_solar_eclipse* local = NULL;
+  const sr_observer burgos = {42.34, -3.7};
+  CHECK(sr_local_solar_eclipses(burgos, year_start, year_end, &local, &count) == SR_OK);
+  CHECK(count >= 1 && local[count - 1].kind == 3 && local[count - 1].peak_sun_altitude_deg > 5);
+  sr_free(local);
+  sr_shadow_point* shadow = NULL;
+  CHECK(sr_eclipse_central_line(solar_peak, 60, &shadow, &count) == SR_OK);
+  CHECK(count > 60 && shadow[count / 2].umbra_radius_km > 0);
+  sr_free(shadow);
+  CHECK(sr_solar_eclipses(year_end, year_start, &solar, &count) == SR_INVALID_ARGUMENT);
+
   /* An invalid argument gives a status and a message, not an exception. */
   const sr_observer invalid = {91, 0};
   CHECK(sr_sun_position(0, invalid, sr_default_sun_options(), &sun) == SR_INVALID_ARGUMENT);

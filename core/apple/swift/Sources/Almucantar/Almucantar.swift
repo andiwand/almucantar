@@ -298,11 +298,10 @@ public func elevationTiles(observer: Observer, maxDistanceM: Double) throws -> [
     }
 }
 
-/// Calculates the terrain horizon of `observer` from the grids in `tiles`. The C API only reads
-/// the heights; C++ copies them one time per call.
-public func horizonProfile(
-    observer: Observer, tiles: [ElevationGrid], options: HorizonOptions = HorizonOptions()
-) throws -> HorizonProfile {
+/// Gives the C view of the grids to `body`. The C API only reads the heights.
+private func withCGrids(
+    _ tiles: [ElevationGrid], _ body: (UnsafeBufferPointer<sr_elevation_grid>) throws -> Void
+) throws {
     var grids: [sr_elevation_grid] = []
     grids.reserveCapacity(tiles.count)
     for tile in tiles {
@@ -318,11 +317,17 @@ public func horizonProfile(
                 latitude_step_deg: tile.latitudeStepDeg, longitude_step_deg: tile.longitudeStepDeg, rows: rows,
                 columns: columns, heights_m: tile.heightsM.pointer))
     }
+    try withExtendedLifetime(tiles) { try grids.withUnsafeBufferPointer(body) }
+}
+
+/// Calculates the terrain horizon of `observer` from the grids in `tiles`. The C API only reads
+/// the heights; C++ copies them one time per call.
+public func horizonProfile(
+    observer: Observer, tiles: [ElevationGrid], options: HorizonOptions = HorizonOptions()
+) throws -> HorizonProfile {
     var out = sr_horizon_profile()
-    try withExtendedLifetime(tiles) {
-        try grids.withUnsafeBufferPointer {
-            try check(sr_calculate_horizon_profile(observer.c, $0.baseAddress, $0.count, options.c, &out))
-        }
+    try withCGrids(tiles) {
+        try check(sr_calculate_horizon_profile(observer.c, $0.baseAddress, $0.count, options.c, &out))
     }
     defer { sr_free_horizon_profile(&out) }
     let count = out.count
@@ -357,7 +362,7 @@ public func terrainAltitudeDeg(_ profile: HorizonProfile, azimuthDeg: Double) th
     return out
 }
 
-/// Finds the times between `startUtc` and `endUtc` when the body of `options` (the sun or the moon)
+/// Finds the times between `startUtc` and `endUtc` when the body of `options`
 /// crosses the terrain horizon: the visible rise and set, and the times when a peak hides the body.
 public func terrainEvents(
     observer: Observer, profile: HorizonProfile, startUtc: Double, endUtc: Double,
@@ -444,4 +449,138 @@ public func starPositions(
         }
     }
     return take(out, outCount) { Horizontal($0) }
+}
+
+// MARK: - The photo planner
+
+/// Returns the apparent topocentric position of `body`.
+public func bodyPosition(
+    _ body: Body, unixUtc: Double, observer: Observer, options: BodyOptions = BodyOptions()
+) throws -> Horizontal {
+    var out = sr_horizontal()
+    try check(sr_body_position(body.rawValue, unixUtc, observer.c, options.c, &out))
+    return Horizontal(out)
+}
+
+/// Returns the direction in which `from` sees `to`, with the curvature of the Earth and the
+/// terrestrial refraction, and the distance on the ground.
+public func sight(from: Site, to: Site, options: SightOptions = SightOptions()) throws -> Sight {
+    var out = sr_sight()
+    try check(sr_calculate_sight(from.c, to.c, options.c, &out))
+    return Sight(direction: Horizontal(out.direction), distanceM: out.distance_m)
+}
+
+/// "I stand here": finds the times when `body` is nearest to `direction`, for example the
+/// direction of a landmark from sight(), in time order.
+public func findAlignments(
+    _ body: Body, observer: Observer, direction: Horizontal, startUtc: Double, endUtc: Double,
+    options: AlignmentOptions = AlignmentOptions()
+) throws -> [Alignment] {
+    var out: UnsafeMutablePointer<sr_alignment>?
+    var count = 0
+    try check(sr_find_alignments(body.rawValue, observer.c, direction.c, startUtc, endUtc, options.c, &out, &count))
+    return take(out, count) {
+        Alignment(unixUtc: $0.unix_utc, separationDeg: $0.separation_deg, body: Horizontal($0.body))
+    }
+}
+
+/// "Where must I stand?": the places from which `body` is behind `target` at `unixUtc`. Without
+/// `tiles`, the line has no spots.
+public func alignmentLine(
+    _ body: Body, target: Site, unixUtc: Double, tiles: [ElevationGrid] = [],
+    options: AlignmentLineOptions = AlignmentLineOptions()
+) throws -> AlignmentLine {
+    var out = sr_alignment_line()
+    try withCGrids(tiles) {
+        try check(
+            sr_calculate_alignment_line(body.rawValue, target.c, unixUtc, $0.baseAddress, $0.count, options.c, &out))
+    }
+    defer { sr_free_alignment_line(&out) }
+    return AlignmentLine(
+        points: UnsafeBufferPointer(start: out.points, count: out.point_count).map { LinePoint($0) },
+        spots: UnsafeBufferPointer(start: out.spots, count: out.spot_count).map { LinePoint($0) })
+}
+
+/// Checks whether the eye at `from` sees `to` over the terrain of `tiles`.
+public func lineOfSight(
+    from: Site, to: Site, tiles: [ElevationGrid], options: SightOptions = SightOptions()
+) throws -> LineOfSight {
+    var out = sr_line_of_sight()
+    try withCGrids(tiles) {
+        try check(sr_check_line_of_sight(from.c, to.c, $0.baseAddress, $0.count, options.c, &out))
+    }
+    return LineOfSight(
+        visible: out.visible, clearanceDeg: out.clearance_deg, blockingDistanceM: out.blocking_distance_m,
+        blocking: Observer(out.blocking))
+}
+
+/// Finds the windows when the sky is dark for `options`, in time order. The altitudes of the moon
+/// and the galactic center are over the terrain of `profile`; nil is the horizon of 0°.
+public func darkWindows(
+    observer: Observer, startUtc: Double, endUtc: Double, options: DarkOptions = DarkOptions(),
+    profile: HorizonProfile? = nil
+) throws -> [TimeWindow] {
+    var out: UnsafeMutablePointer<sr_time_window>?
+    var count = 0
+    if let profile {
+        try withCProfile(profile) {
+            try check(sr_dark_windows(observer.c, startUtc, endUtc, options.c, $0, &out, &count))
+        }
+    } else {
+        try check(sr_dark_windows(observer.c, startUtc, endUtc, options.c, nil, &out, &count))
+    }
+    return take(out, count) { TimeWindow(startUtc: $0.start_utc, endUtc: $0.end_utc) }
+}
+
+// MARK: - The eclipses
+
+/// Returns the lunar eclipses with the peak in the interval (at most 100 years), in time order.
+public func lunarEclipses(startUtc: Double, endUtc: Double) throws -> [LunarEclipse] {
+    var out: UnsafeMutablePointer<sr_lunar_eclipse>?
+    var count = 0
+    try check(sr_lunar_eclipses(startUtc, endUtc, &out, &count))
+    return take(out, count) {
+        LunarEclipse(
+            kind: EclipseKind(rawValue: $0.kind)!, peakUtc: $0.peak_utc, obscuration: $0.obscuration,
+            penumbralBeginUtc: $0.penumbral_begin_utc, partialBeginUtc: $0.partial_begin_utc,
+            totalBeginUtc: $0.total_begin_utc, totalEndUtc: $0.total_end_utc, partialEndUtc: $0.partial_end_utc,
+            penumbralEndUtc: $0.penumbral_end_utc)
+    }
+}
+
+/// Returns the solar eclipses with the peak in the interval (at most 100 years), in time order.
+public func solarEclipses(startUtc: Double, endUtc: Double) throws -> [SolarEclipse] {
+    var out: UnsafeMutablePointer<sr_solar_eclipse>?
+    var count = 0
+    try check(sr_solar_eclipses(startUtc, endUtc, &out, &count))
+    return take(out, count) {
+        SolarEclipse(
+            kind: EclipseKind(rawValue: $0.kind)!, peakUtc: $0.peak_utc, peakPlace: Observer($0.peak_place),
+            obscuration: $0.obscuration)
+    }
+}
+
+/// Returns the solar eclipses that `observer` can see if the sun is up, in time order. Check
+/// `peakSunAltitudeDeg`, because the list also has the eclipses at night.
+public func localSolarEclipses(observer: Observer, startUtc: Double, endUtc: Double) throws -> [LocalSolarEclipse] {
+    var out: UnsafeMutablePointer<sr_local_solar_eclipse>?
+    var count = 0
+    try check(sr_local_solar_eclipses(observer.c, startUtc, endUtc, &out, &count))
+    return take(out, count) {
+        LocalSolarEclipse(
+            kind: EclipseKind(rawValue: $0.kind)!, obscuration: $0.obscuration, partialBeginUtc: $0.partial_begin_utc,
+            totalBeginUtc: $0.total_begin_utc, peakUtc: $0.peak_utc, totalEndUtc: $0.total_end_utc,
+            partialEndUtc: $0.partial_end_utc, peakSunAltitudeDeg: $0.peak_sun_altitude_deg)
+    }
+}
+
+/// Returns the central line of the solar eclipse with the peak at `peakUtc`, every `stepS` seconds.
+/// A partial eclipse has an empty line.
+public func eclipseCentralLine(peakUtc: Double, stepS: Double = 60) throws -> [ShadowPoint] {
+    var out: UnsafeMutablePointer<sr_shadow_point>?
+    var count = 0
+    try check(sr_eclipse_central_line(peakUtc, stepS, &out, &count))
+    return take(out, count) {
+        ShadowPoint(unixUtc: $0.unix_utc, place: Observer($0.place), umbraRadiusKm: $0.umbra_radius_km)
+    }
 }
