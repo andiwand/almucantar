@@ -105,6 +105,8 @@ jobs:
         run: |
           pip install "conan==${CONAN_VERSION}"
           conan profile detect --force
+          # This Conan does not know the compiler of Xcode 26. The profiles of core/conan also use 17.
+          sed -i '' 's/^compiler.version=.*/compiler.version=17/' "$(conan profile path default)"
           brew install xcodegen
 
       - name: Build the xcframework
