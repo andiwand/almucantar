@@ -359,6 +359,8 @@ platform :ios do
         ),
         app_identifier: APPS.fetch(app).fetch(:bundle_id),
         screenshots_path: shots_dir,
+        # deliver checks the folder names also without the texts, and the default has a folder for each app.
+        metadata_path: File.join(IOS_DIR, "fastlane", "metadata", app),
         skip_binary_upload: true,
         skip_metadata: true,
         skip_app_version_update: version.empty?,

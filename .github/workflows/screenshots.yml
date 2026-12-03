@@ -163,7 +163,7 @@ jobs:
   ios:
     name: ios (${{ matrix.device }})
     if: inputs.platform != 'android' && inputs.app != 'alidade'
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 120
     strategy:
       fail-fast: false
@@ -182,6 +182,8 @@ jobs:
         run: |
           pip install "conan==${CONAN_VERSION}"
           conan profile detect --force
+          # This Conan does not know the compiler of Xcode 26. The profiles of core/conan also use 17.
+          sed -i '' 's/^compiler.version=.*/compiler.version=17/' "$(conan profile path default)"
           brew install xcodegen
           python3 -m venv .venv
           .venv/bin/pip install $(grep -iE '^(pillow|storeframe)==' scripts/requirements-dev.txt)
@@ -287,7 +289,7 @@ jobs:
     name: upload (App Store)
     needs: set
     if: ${{ !cancelled() && needs.set.result == 'success' && inputs.upload && inputs.platform != 'android' && inputs.app != 'alidade' }}
-    runs-on: macos-15
+    runs-on: macos-26
     env:
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
