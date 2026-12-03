@@ -5,6 +5,8 @@ the tag `sternstunde-ios-vX.Y.Z`. The rules are the same as in `core/CHANGELOG.m
 
 ## Unreleased
 
+- The settings have a link to the privacy policy.
+- On the iPad, the app also turns when the iPad is upside down.
 - Align now finds the object that you tap in the camera image, also when the heading is far off.
   Before, it took the object that the app drew near the tap, so a wrong heading often gave
   "Tap a bright star" or an alignment with the wrong star. Select an object first (for example

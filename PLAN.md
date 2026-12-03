@@ -592,8 +592,8 @@ only attached to the GitHub release. iOS has no release yet.
 ### Next
 
 1. Set up the accounts and secrets of M10 and M12: npm (the organization "almucantar"), PyPI
-   (`almucantar`), Maven Central, and the Apple developer account. Then the iOS app can get a
-   publish workflow. The Play Store account and its three apps are done (14.4). The secrets of
+   (`almucantar`), Maven Central, and the App Store (the secrets at the top of `ios-release.yml`,
+   and one app record for each app). The Play Store account and its three apps are done (14.4). The secrets of
    `android-release.yml` are on GitHub (2026-11-06): the upload keystores of the three apps and
    the JSON key of the service account `play-release` (Cloud project `almucantar-513919`).
 2. The Play Store (14.4): the first bundles are on the track internal (2026-11-06: Sonnseite

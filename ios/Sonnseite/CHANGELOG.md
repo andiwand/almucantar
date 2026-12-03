@@ -5,6 +5,8 @@ The changes in the iOS app Sonnseite that a user notices. Each release has the t
 
 ## Unreleased
 
+- The settings have a link to the privacy policy.
+- On the iPad, the app also turns when the iPad is upside down.
 - The sky no longer jumps once per second while the compass calibrates itself after the start.
   The heading now glides to each new estimate in less than a second. The view still follows a
   turn of the phone at once.

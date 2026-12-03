@@ -41,6 +41,8 @@ for the features and the behavior.
 | `Shared/DemCache.swift` | The persistent cache of the tiles of an `ElevationSource` (`DemCache.defaultSource`, Copernicus GLO-90) in Application Support/`dem`: the full files (`<tile>.tif`) and the prefix files (`<tile>.l2.tif`, HTTP Range), with the JSON index, the revalidation after 180 days, the eviction over 400 MB, and the kept places (`KeptPlace`). `HTTPClient` is the HTTP layer that the tests replace. |
 | `Shared/TerrainHorizon.swift` | The terrain horizon of the place: it loads the tiles in two steps (the coarse check, then the full near tiles if the terrain is high), calculates the profile off the main thread, and gives the lines of the terrain. |
 | `Sonnseite/TerrainDay.swift` | The hidden parts of the sun path and the visible sunrise and sunset (`TerrainDay`, `TerrainDayCache`). |
+| `Shared/Privacy.swift` | `PrivacyLink`: the link to the privacy policy in the settings of each app (the App Store asks for it). |
+| `Shared/PrivacyInfo.xcprivacy` | The privacy manifest of each app. A new use of a "required reason API" needs an entry here. |
 | `Shared/Settings.swift` | The keys of the settings in UserDefaults. |
 | `Sonnseite/SettingsView.swift` | The settings (the terrain horizon) and the credits. |
 | `Sternstunde/SternstundeApp.swift` | The entry point of sternstunde: it reads `stars.json` (`assets/stars/`, a resource of the app) and keeps the screen on. |
@@ -53,7 +55,7 @@ for the features and the behavior.
 | `SternstundeTests/` | The tests of the star data, the look of the stars, the Milky Way, the random numbers, the rise and set with its text, `horizonAt`, the path of a body and `splitAtHorizon` (`SkyTests.swift`), the tap, the alignment (`AlignTests.swift`), the sky color, and the search. |
 | `SharedTests/` | The unit tests of the detector, of `Geo`, of `MoonPhase`, of `OffsetGlide`, of the DEM cache (with a fake HTTP layer), of the two steps of the terrain and "Keep offline" (`TerrainLoadTests.swift`), and of the base map, the search, and the time zones (`PlaceTests.swift`). `TestServer.swift` has a fake server with Range requests and a writer of small GeoTIFF tiles. |
 | `SonnseiteUITests/` | The UI test that takes the store screenshots, and `Snapshots.swift`, the handoff with fastlane snapshot. |
-| `fastlane/` | The lanes `screenshots` and `upload_listing`. |
+| `fastlane/` | The lanes `screenshots` and `upload_listing`, and the lanes `build` and `upload_build` of `ios-release.yml` (TestFlight). |
 | `Shared/MotionTracker.swift` | CoreMotion (`xArbitraryCorrectedZVertical`) and the heading filter of the core, with the magnetometer at 1 Hz. `OffsetGlide` gives `shownOffsetDeg`, the heading offset that the views draw with: it glides to the offset of the filter, so the sky does not jump once per second. |
 | `Shared/LocationProvider.swift` | The place: CoreLocation (an accuracy of a kilometer), a manual place, and the last place (`StoredPlace` in UserDefaults). |
 | `Shared/CameraView.swift` | The AVFoundation preview, the camera model in the points of the view, and the frames for the sun detection. |

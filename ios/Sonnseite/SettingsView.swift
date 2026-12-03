@@ -22,6 +22,9 @@ struct SettingsView: SwiftUI.View {
                     Text(Self.terrainAttribution).font(.footnote)
                     Text("Map: Natural Earth (public domain), naturalearthdata.com").font(.footnote)
                 }
+                Section {
+                    PrivacyLink()
+                }
             }
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)

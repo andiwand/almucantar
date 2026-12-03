@@ -1,4 +1,5 @@
-# The lanes of the iOS app: the store screenshots and their upload. See screenshots/README.md.
+# The lanes of the iOS apps: the store screenshots and their upload (see screenshots/README.md), and
+# the build and its upload to TestFlight (see .github/workflows/ios-release.yml).
 require "base64"
 require "fileutils"
 require "shellwords"
@@ -56,6 +57,13 @@ IOS_DIR = File.expand_path("..").freeze
 REPO_DIR = File.expand_path("../..").freeze
 PROJECT = File.join(IOS_DIR, "Almucantar.xcodeproj").freeze
 SCHEME = "Sonnseite Screenshots"
+
+# The apps of the lanes build and upload_build: the scheme (also the target) and the bundle ID.
+APPS = {
+  "sonnseite" => { scheme: "SonnseiteApp", bundle_id: "at.stefl.sonnseite" },
+  "sternstunde" => { scheme: "SternstundeApp", bundle_id: "at.stefl.sternstunde" },
+}.freeze
+IPA_DIR = File.join(IOS_DIR, "build", "ipa").freeze
 
 # The design of the store images. storeframe draws the images.
 FRAMES_DESIGN = File.join(REPO_DIR, "screenshots", "frames", "sonnseite.json").freeze
@@ -141,7 +149,88 @@ def api_key_file
   path
 end
 
+def app_of(options)
+  app = options[:app].to_s
+  UI.user_error!("app must be one of #{APPS.keys.join(', ')}") unless APPS.key?(app)
+  app
+end
+
 platform :ios do
+  private_lane :asc_key do |options|
+    app_store_connect_api_key(
+      key_id: ENV.fetch("ASC_KEY_ID"),
+      issuer_id: ENV.fetch("ASC_ISSUER_ID"),
+      key_filepath: options[:path],
+      in_house: false
+    )
+  end
+
+  desc "Build a signed .ipa of an app (app:, version:, build_number:)"
+  lane :build do |options|
+    app = app_of(options)
+    version = options[:version].to_s
+    build_number = options[:build_number].to_s
+    UI.user_error!("version and build_number are necessary") if version.empty? || build_number.empty?
+    scheme, bundle_id = APPS.fetch(app).values_at(:scheme, :bundle_id)
+
+    sh("cd #{IOS_DIR.shellescape} && xcodegen generate")
+
+    key_path = api_key_file
+    profile_dir = Dir.mktmpdir("provisioning-profile")
+    begin
+      get_provisioning_profile(api_key: asc_key(path: key_path), app_identifier: bundle_id, output_path: profile_dir)
+      profile_name = lane_context[SharedValues::SIGH_NAME]
+      profile = FastlaneCore::ProvisioningProfile.parse(lane_context[SharedValues::SIGH_PROFILE_PATH])
+      team = profile.fetch("TeamIdentifier").first
+
+      # Only the target of the app: the target of the Swift package accepts no profile. The project
+      # is not in Git, so the change stays out of the repository.
+      update_code_signing_settings(
+        path: PROJECT,
+        targets: [scheme],
+        use_automatic_signing: false,
+        team_id: team,
+        code_sign_identity: "Apple Distribution",
+        profile_name: profile_name
+      )
+      build_app(
+        project: PROJECT,
+        scheme: scheme,
+        export_method: "app-store",
+        export_options: {
+          signingStyle: "manual",
+          teamID: team,
+          provisioningProfiles: { bundle_id => profile_name },
+        },
+        xcargs: "MARKETING_VERSION=#{version.shellescape} CURRENT_PROJECT_VERSION=#{build_number.shellescape}",
+        output_directory: IPA_DIR,
+        output_name: "#{app}.ipa"
+      )
+    ensure
+      FileUtils.remove_entry(File.dirname(key_path), true)
+      FileUtils.remove_entry(profile_dir, true)
+    end
+  end
+
+  desc "Upload the .ipa of the lane build to TestFlight (app:)"
+  lane :upload_build do |options|
+    app = app_of(options)
+    ipa = File.join(IPA_DIR, "#{app}.ipa")
+    UI.user_error!("no #{ipa}: run the lane build first") unless File.file?(ipa)
+
+    key_path = api_key_file
+    begin
+      upload_to_testflight(
+        api_key: asc_key(path: key_path),
+        app_identifier: APPS.fetch(app).fetch(:bundle_id),
+        ipa: ipa,
+        skip_waiting_for_build_processing: true
+      )
+    ensure
+      FileUtils.remove_entry(File.dirname(key_path), true)
+    end
+  end
+
   desc "Take the App Store screenshots of the iPhone and the iPad, and frame them"
   lane :screenshots do
     targets = screenshot_targets
