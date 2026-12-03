@@ -231,6 +231,32 @@ platform :ios do
     end
   end
 
+  desc "Upload the texts of metadata/<app> to App Store Connect (app:, version:)"
+  lane :listing do |options|
+    app = app_of(options)
+    version = options[:version].to_s
+    UI.user_error!("version is necessary") if version.empty?
+    metadata = File.join(IOS_DIR, "fastlane", "metadata", app)
+    UI.user_error!("no texts in #{metadata}") unless File.directory?(metadata)
+
+    key_path = api_key_file
+    begin
+      upload_to_app_store(
+        api_key: asc_key(path: key_path),
+        app_identifier: APPS.fetch(app).fetch(:bundle_id),
+        app_version: version,
+        metadata_path: metadata,
+        skip_binary_upload: true,
+        skip_screenshots: true,
+        force: true,
+        run_precheck_before_submit: false,
+        submit_for_review: false
+      )
+    ensure
+      FileUtils.remove_entry(File.dirname(key_path), true)
+    end
+  end
+
   desc "Take the App Store screenshots of the iPhone and the iPad, and frame them"
   lane :screenshots do
     targets = screenshot_targets

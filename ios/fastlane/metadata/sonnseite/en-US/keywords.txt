@@ -1,0 +1,1 @@
+sunrise,sunset,solar,shade,compass,camera,flat,balcony,window,moon,horizon,terrain,solstice

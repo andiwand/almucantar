@@ -28,6 +28,10 @@ on:
         description: Upload the screenshots to the store
         type: boolean
         default: false
+      version:
+        description: The App Store version that gets the screenshots and the texts (iOS; empty for the screenshots only)
+        type: string
+        required: false
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.app }}
@@ -314,7 +318,17 @@ jobs:
           ruby-version: "3.4"
           bundler-cache: true
 
-      - name: Upload
+      # The texts of ios/fastlane/metadata/<app>. This step also makes the version, or renames the draft.
+      - name: Upload the texts
+        if: steps.credentials.outputs.present == 'true' && inputs.version != ''
+        working-directory: ios
+        env:
+          VERSION: ${{ inputs.version }}
+        run: bundle exec fastlane listing "app:${APP}" "version:${VERSION}"
+
+      - name: Upload the screenshots
         if: steps.credentials.outputs.present == 'true'
         working-directory: ios
+        env:
+          SONNSEITE_VERSION: ${{ inputs.version }}
         run: bundle exec fastlane upload_listing "app:${APP}"
