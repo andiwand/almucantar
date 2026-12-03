@@ -5,6 +5,8 @@ The changes in the iOS app Sonnseite that a user notices. Each release has the t
 
 ## Unreleased
 
+## 0.1.0 - 2026-12-03
+
 - The settings have a link to the privacy policy.
 - On the iPad, the app also turns when the iPad is upside down.
 - The sky no longer jumps once per second while the compass calibrates itself after the start.
