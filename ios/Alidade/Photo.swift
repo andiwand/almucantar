@@ -336,7 +336,9 @@ struct PhotoPainter {
     /// A solar eclipse: the sun at its true size, its corona at totality, and the dark moon on it.
     private func drawSolarEclipse(_ context: inout GraphicsContext, _ e: PhotoFrame.SolarDiscs, dim: Double) {
         let s = point(f.sun)
-        let m = point(f.moon)
+        // High in the sky, a degree of azimuth is short. The overlap of the discs needs the true distance.
+        let across = wrap180(f.moon.azimuthDeg - f.sun.azimuthDeg) * cos(f.sun.altitudeDeg * .pi / 180)
+        let m = CGPoint(x: s.x + across * k, y: y(f.moon.altitudeDeg))
         // In a wide view the discs stay visible: both grow by the same factor, and the moon moves away
         // from the sun by that factor, so the overlap looks as it is.
         let scale = max(1, 6 / (e.sunRadiusDeg * k))

@@ -62,7 +62,7 @@ struct ShotScreen: SwiftUI.View {
         _minute = State(initialValue: ((shot.unixUtc - shot.pathStartUtc) / 60).rounded())
     }
 
-    private var t: Double { shot.pathStartUtc + minute * 60 }
+    private var t: Double { shot.pathStartUtc + minute.rounded() * 60 }
     private var kind: String { shot.eclipse != nil ? "The eclipse" : shot.target != nil ? "The shot" : "The sky" }
 
     var body: some SwiftUI.View {
@@ -149,7 +149,7 @@ struct ShotScreen: SwiftUI.View {
     private func controls(_ frame: PhotoFrame?, _ zone: TimeZone) -> some SwiftUI.View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Slider(value: $minute, in: 0...max(1, ((shot.pathEndUtc - shot.pathStartUtc) / 60).rounded()), step: 1) {
+                Slider(value: $minute, in: 0...max(1, ((shot.pathEndUtc - shot.pathStartUtc) / 60).rounded())) {
                     Text("The time")
                 }
                 Text(PlaceTime.time(t, zone)).font(.system(.body, design: .monospaced)).foregroundStyle(Shade.ink)

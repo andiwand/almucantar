@@ -32,7 +32,7 @@ struct LiveScreen: SwiftUI.View {
     }
 
     var body: some SwiftUI.View {
-        let t = shot.pathStartUtc + minute * 60
+        let t = shot.pathStartUtc + minute.rounded() * 60
         let body = (try? bodyPosition(Subject.of(shot.subject).body, unixUtc: t, observer: shot.spot)) ?? shot.body
         GeometryReader { geometry in
             // The canvas and the camera ignore the safe area, so the view uses the full screen.
@@ -108,7 +108,7 @@ struct LiveScreen: SwiftUI.View {
             }
             HStack {
                 Text(PlaceTime.time(t, zone)).font(.system(.body, design: .monospaced)).foregroundStyle(Shade.ink)
-                Slider(value: $minute, in: 0...max(1, ((shot.pathEndUtc - shot.pathStartUtc) / 60).rounded()), step: 1) {
+                Slider(value: $minute, in: 0...max(1, ((shot.pathEndUtc - shot.pathStartUtc) / 60).rounded())) {
                     Text("The time")
                 }
             }

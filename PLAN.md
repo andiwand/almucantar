@@ -828,6 +828,8 @@ the PWA (the cheapest UI to try), then a decision about a native app.
 **Decided (2026-11-04):** the name is **shotradar**, the third app of the family: a photographer
 plans a shot. A web search found no app with this name.
 
+**Done (2026-12-04):** the iOS app, in `ios/Alidade/` (the app is now called Alidade, see 14.4).
+
 #### The workflow
 
 **Decided (2026-11-04):** the subject first, then the landmark.

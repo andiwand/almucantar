@@ -643,6 +643,7 @@ struct EclipsesScreen: SwiftUI.View {
         guard let local = known else { return ("Not visible here", false) }
         if !local.visible { return (e.solar ? "The sun is down here" : "The moon is down here", false) }
         let what = e.solar ? "\(percent(local.coverage)) of the sun" : local.kind.name.lowercased()
-        return ("\(what) · \(deg(local.peak.altitudeDeg, 0)) up at the peak", true)
+        let peak = local.peak.altitudeDeg
+        return (peak > 0 ? "\(what) · \(deg(peak, 0)) up at the peak" : "\(what) · the peak is below the horizon", true)
     }
 }

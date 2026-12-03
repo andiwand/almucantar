@@ -64,6 +64,20 @@ struct MapPage<Marks: MapContent, Card: SwiftUI.View>: SwiftUI.View {
     }
 }
 
+/// A line on the map. MapKit stops the app for a line without points, so such a line is left out.
+struct MapLine: MapContent {
+    let points: [Observer]
+    let color: Color
+    var style = StrokeStyle(lineWidth: 3)
+    var contour = MapPolyline.ContourStyle.straight
+
+    var body: some MapContent {
+        if points.count > 1 {
+            MapPolyline(coordinates: points.map(\.coordinate), contourStyle: contour).stroke(color, style: style)
+        }
+    }
+}
+
 /// The pin of the landmark.
 struct LandmarkMark: MapContent {
     let at: Observer
@@ -214,14 +228,14 @@ struct SpotsScreen: SwiftUI.View {
     var body: some SwiftUI.View {
         if let landmark = model.landmark, let target = landmark.site(aboveM: Double(model.extraM)) {
             let at = landmark.observer
-            let t = moment + shiftMin * 60
+            let t = moment + shiftMin.rounded() * 60
             MapPage(position: $position, onTap: { p, m in select(p, within: 28 * m) }) {
                 if let line = spots?.line {
-                    MapPolyline(coordinates: line.points.map(\.place.coordinate))
-                        .stroke(Shade.rose.opacity(0.8), style: StrokeStyle(lineWidth: 3, dash: [8, 6]))
+                    MapLine(
+                        points: line.points.map(\.place), color: Shade.rose.opacity(0.8),
+                        style: StrokeStyle(lineWidth: 3, dash: [8, 6]))
                     if let toward = line.points.first?.body.azimuthDeg {
-                        MapPolyline(coordinates: [at.coordinate, destination(at, azimuthDeg: toward, distanceM: 4000).coordinate])
-                            .stroke(Shade.apricot, lineWidth: 3)
+                        MapLine(points: [at, destination(at, azimuthDeg: toward, distanceM: 4000)], color: Shade.apricot)
                     }
                     ForEach(Array(line.spots.enumerated()), id: \.offset) { i, p in
                         Annotation("", coordinate: p.place.coordinate) {
@@ -241,7 +255,7 @@ struct SpotsScreen: SwiftUI.View {
             .task {
                 if grids == nil { grids = await Grids.shared.around(at, radiusM: Self.lineDistanceM, fine: true).grids }
             }
-            .task(id: Key(shift: shiftMin, loaded: grids != nil)) {
+            .task(id: Key(shift: shiftMin.rounded(), loaded: grids != nil)) {
                 // The slider gives many values; only the last one starts a search.
                 guard let grids, (try? await Task.sleep(for: .milliseconds(150))) != nil else { return }
                 let body = Subject.of(model.subject).body
@@ -284,7 +298,7 @@ struct SpotsScreen: SwiftUI.View {
         let clear = spots?.clear.count { $0 } ?? 0
         Step("04", "The spots")
         Title(PlaceFormat.dateTime(t, zone), .title3)
-        Slider(value: $shiftMin, in: -120...120, step: 2) { Text("The time") }
+        Slider(value: $shiftMin, in: -120...120) { Text("The time") }
         Exif(rows: [
             DataRow(s.name, "\(deg(body.azimuthDeg, 0)) · \(deg(body.altitudeDeg)) up"),
             DataRow(
@@ -324,7 +338,7 @@ struct ShotMapScreen: SwiftUI.View {
         let azimuth = shot.body.azimuthDeg
         let end = destination(shot.spot, azimuthDeg: azimuth, distanceM: (shot.target?.distanceM ?? 5000) + 3000)
         MapPage(position: $position) {
-            MapPolyline(coordinates: [shot.spot.coordinate, end.coordinate]).stroke(Shade.apricot, lineWidth: 3)
+            MapLine(points: [shot.spot, end], color: Shade.apricot)
             if let target = shot.target { LandmarkMark(at: target.place) }
             SpotMark(at: shot.spot)
         } card: {
@@ -358,12 +372,12 @@ struct EclipseScreen: SwiftUI.View {
     var body: some SwiftUI.View {
         let at = model.spot?.observer
         MapPage(position: $position, globe: true, onTap: { p, _ in model.setSpot(p) }) {
-            MapPolyline(coordinates: marks.center.map(\.coordinate), contourStyle: .geodesic).stroke(Shade.ink, lineWidth: 3)
+            MapLine(points: marks.center, color: Shade.ink, contour: .geodesic)
             ForEach(Array(marks.edges.enumerated()), id: \.offset) { _, edge in
-                MapPolyline(coordinates: edge.map(\.coordinate), contourStyle: .geodesic).stroke(Shade.rose, lineWidth: 1.5)
+                MapLine(points: edge, color: Shade.rose, style: StrokeStyle(lineWidth: 1.5), contour: .geodesic)
             }
-            MapPolyline(coordinates: marks.ring.map(\.coordinate), contourStyle: .geodesic)
-                .stroke(Shade.rose, style: StrokeStyle(lineWidth: 2, dash: [8, 6]))
+            MapLine(
+                points: marks.ring, color: Shade.rose, style: StrokeStyle(lineWidth: 2, dash: [8, 6]), contour: .geodesic)
             if let point = marks.point {
                 Annotation("The peak", coordinate: point.coordinate) {
                     Circle().fill(Shade.rose).stroke(.white, lineWidth: 2).frame(width: 12)

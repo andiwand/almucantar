@@ -92,7 +92,8 @@ extension View {
         return self.padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Shade.print, in: shape)
-            .overlay(FinderCorners().stroke(Shade.ink.opacity(0.4), lineWidth: 1.5).allowsHitTesting(false))
+            // In a small card, the corners would cross the text.
+            .overlay(FinderCorners().stroke(Shade.ink.opacity(padding < 12 ? 0 : 0.4), lineWidth: 1.5).allowsHitTesting(false))
             .overlay(shape.strokeBorder(selected ? Shade.apricot : Shade.line, lineWidth: selected ? 2 : 1))
             .contentShape(shape)
     }
