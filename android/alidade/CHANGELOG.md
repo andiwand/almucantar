@@ -8,6 +8,8 @@ The changes in the Android app Alidade that a user notices. Each release has the
 - The camera overlay now uses the lens values of each camera frame: the focal length for the
   current focus, and the real mode of the distortion correction, because some phones correct the
   distortion although the app asks them not to.
+- The photo of a solar eclipse now shows the right part of the sun covered, also when the sun is high
+  in the sky.
 
 ## 0.3.2 - 2026-11-15
 

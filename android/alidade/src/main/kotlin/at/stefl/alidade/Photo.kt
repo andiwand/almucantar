@@ -649,7 +649,11 @@ class PhotoPainter(private val density: Float) {
     ) {
         val sx = p.x(f.sun.azimuthDeg)
         val sy = p.y(f.sun.altitudeDeg)
-        val mx = p.x(f.moon.azimuthDeg)
+        // High in the sky, a degree of azimuth is short. The overlap of the discs needs the true
+        // distance.
+        val across =
+            wrap180(f.moon.azimuthDeg - f.sun.azimuthDeg) * cos(Math.toRadians(f.sun.altitudeDeg))
+        val mx = sx + (across * p.k).toFloat()
         val my = p.y(f.moon.altitudeDeg)
         // In a wide view the discs stay visible: both grow by the same factor, and the moon moves
         // away from the sun by that factor, so the overlap looks as it is.
