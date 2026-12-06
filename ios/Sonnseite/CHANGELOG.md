@@ -5,6 +5,9 @@ The changes in the iOS app Sonnseite that a user notices. Each release has the t
 
 ## Unreleased
 
+- A tap on the sun or the moon for the alignment uses the point under the finger. Before, the tap
+  was off by the top border of the screen (about 60 points on an iPhone with a Dynamic Island).
+
 ## 0.1.0 - 2026-12-03
 
 - The settings have a link to the privacy policy.

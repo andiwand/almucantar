@@ -108,9 +108,11 @@ struct StarScreen: SwiftUI.View {
                             &context, view: view, sky: sky, profile: profile, terrainLines: terrainOn ? terrain.lines : [],
                             path: path.flatMap { pathTarget != nil && $0.target == pathTarget ? $0 : nil })
                     }
-                    .ignoresSafeArea()
+                    // The gestures come before `ignoresSafeArea`, so a tap has the coordinates of the
+                    // drawing. After it, the location of a tap is off by the safe area.
                     .gesture(dragGesture(view: view, size: size))
                     .simultaneousGesture(zoomGesture(size: size))
+                    .ignoresSafeArea()
                 }
 
                 VStack(alignment: .leading, spacing: 8) {

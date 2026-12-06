@@ -5,6 +5,10 @@ the tag `sternstunde-ios-vX.Y.Z`. The rules are the same as in `core/CHANGELOG.m
 
 ## Unreleased
 
+- A tap selects the object under the finger. Before, the tap was off by the top border of the
+  screen (about 60 points on an iPhone with a Dynamic Island), so some stars could not be selected.
+  Align had the same error.
+
 ## 0.1.0 - 2026-12-03
 
 - The settings have a link to the privacy policy.

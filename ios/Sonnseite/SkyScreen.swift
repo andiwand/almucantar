@@ -189,8 +189,10 @@ struct SkyScreen: SwiftUI.View {
                         landmark: landmarkDirection, center: center, crossing: crossing)
                     if let detected { drawDetected(&context, detected) }
                 }
-                .ignoresSafeArea()
+                // The gesture comes before `ignoresSafeArea`, so a tap has the coordinates of the drawing.
+                // After it, the location of a tap is off by the safe area.
                 .gesture(dragGesture(view: view, detected: detected))
+                .ignoresSafeArea()
 
                 VStack(alignment: .leading, spacing: 8) {
                     statusPanel(day: day, terrainDay: terrainDay)
