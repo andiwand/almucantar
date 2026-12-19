@@ -6,6 +6,8 @@ Each release has the tag `sonnseite-android-vX.Y.Z`. The rules are the same as i
 
 ## Unreleased
 
+## 0.6.0 - 2026-12-19
+
 - The sky points in the right direction after you leave the app and open it again. Before, it could be
   wrong by any angle, also by 180°. Align again after you open the app, because Android can forget
   the direction of the alignment.
