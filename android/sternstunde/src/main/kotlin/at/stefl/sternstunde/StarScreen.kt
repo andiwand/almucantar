@@ -218,6 +218,16 @@ fun StarScreen(stars: StarData, locationGranted: Boolean, scene: ScreenshotScene
     var lensTaps by remember { mutableStateOf(listOf<LensTap>()) }
     var lensFit by remember { mutableStateOf<LensFit?>(null) }
     val lens = rememberLensStore(PREFERENCES, demo = scene != null)
+    // After a stop of the sensors, the heading starts again, so the taps of an alignment in
+    // progress
+    // are not valid any more.
+    SideEffect {
+        tracker.onStop = {
+            aligning = false
+            lensTaps = emptyList()
+            lensFit = null
+        }
+    }
     var selected by remember { mutableStateOf(scene?.target(stars)) }
     // The path of the selected body takes some milliseconds: calculate it in the background, again
     // for a new target, a new place, a new terrain, or after 10 minutes of the selected time.

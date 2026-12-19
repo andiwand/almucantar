@@ -5,6 +5,8 @@ The changes in the Android app Alidade that a user notices. Each release has the
 
 ## Unreleased
 
+- The live view points in the right direction after you leave the app and open it again. Before, it
+  could be wrong by any angle, also by 180°.
 - The camera overlay now uses the lens values of each camera frame: the focal length for the
   current focus, and the real mode of the distortion correction, because some phones correct the
   distortion although the app asks them not to.

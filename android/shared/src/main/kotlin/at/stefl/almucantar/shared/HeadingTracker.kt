@@ -12,8 +12,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LifecycleStartEffect
+import at.stefl.almucantar.core.HEADING_FILTER_SIZE
 import at.stefl.almucantar.core.HeadingEstimate
 import at.stefl.almucantar.core.HeadingFilter
+import at.stefl.almucantar.core.HeadingFilterOptions
 import at.stefl.almucantar.core.HeadingMeasurement
 import at.stefl.almucantar.core.Observer
 import at.stefl.almucantar.core.Quaternion
@@ -22,6 +24,7 @@ import at.stefl.almucantar.core.headingFilterPredict
 import at.stefl.almucantar.core.headingFilterStart
 import at.stefl.almucantar.core.headingFilterUpdate
 import at.stefl.almucantar.core.headingFilterUpdateMagnetometer
+import kotlin.math.sqrt
 
 /** The orientation frame of the tracker. */
 enum class OrientationFrame {
@@ -41,6 +44,25 @@ enum class MagnetometerKind {
     CALIBRATED,
     /** The device has no magnetometer. */
     NONE,
+}
+
+/**
+ * The hard-iron bias that a filter learned before a pause of the sensors. The bias belongs to the
+ * phone, not to the orientation frame, so the filter after the pause starts with it.
+ */
+internal data class LearnedBias(val biasUt: Vector3, val varianceUt2: Double) {
+    /** The error of the bias after a pause of [pauseS] seconds: the bias drifts slowly. */
+    fun sigmaUt(pauseS: Double): Double =
+        sqrt(varianceUt2 + HeadingFilterOptions().biasDriftUt2PerS * pauseS.coerceAtLeast(0.0))
+
+    companion object {
+        /** The bias of [filter], with the largest variance of its three components. */
+        fun of(filter: HeadingFilter) =
+            LearnedBias(
+                filter.biasUt,
+                (1..3).maxOf { filter.covariance[it * HEADING_FILTER_SIZE + it] },
+            )
+    }
 }
 
 /**
@@ -65,6 +87,12 @@ class HeadingTracker {
     var shownOffsetDeg by mutableDoubleStateOf(0.0)
         private set
 
+    /**
+     * Runs when the sensors stop. After that, the orientation frame can be a different one (see
+     * [restart]), so a screen drops its orientations, for example the taps of an alignment.
+     */
+    var onStop: () -> Unit = {}
+
     private val glide = OffsetGlide()
 
     var frame by mutableStateOf(OrientationFrame.GAME)
@@ -80,6 +108,28 @@ class HeadingTracker {
     private var lastOrientationNs = 0L
     private var pendingDtS = 0.0
     private var lastMagnetometerUpdateNs = 0L
+    private var learnedBias: LearnedBias? = null
+    private var pausedNs = 0L
+
+    /**
+     * Prepares a new start of the sensors. The game rotation vector has an arbitrary zero
+     * direction, and Android can choose a new one each time the sensor starts. With the old offset,
+     * the heading is then wrong by any angle, and the filter is so sure of the old offset that it
+     * does not believe the magnetometer. So the offset starts again, also after a sun tap. The bias
+     * of the magnetometer stays, so the new offset is good from the first sample.
+     */
+    internal fun restart() {
+        if (lastOrientationNs != 0L) pausedNs = lastOrientationNs
+        deviceToFrame = null
+        lastOrientationNs = 0L
+        pendingDtS = 0.0
+        lastMagnetometerUpdateNs = 0L
+        // The frame of the rotation vector with the magnetometer is magnetic north, so it stays.
+        if (frame == OrientationFrame.MAGNETIC) return
+        filter?.let { learnedBias = LearnedBias.of(it) }
+        filter = null
+        estimate = HeadingEstimate()
+    }
 
     internal fun onOrientation(values: FloatArray, timestampNs: Long) {
         val q = FloatArray(4)
@@ -116,13 +166,17 @@ class HeadingTracker {
         val start =
             filter
                 ?: if (raw) {
+                    val learned = learnedBias
+                    val learnedSigma = learned?.sigmaUt((timestampNs - pausedNs) / 1e9)
                     val osBias =
                         Vector3(values[3].toDouble(), values[4].toDouble(), values[5].toDouble())
                     val sigma =
                         if (accuracy >= SensorManager.SENSOR_STATUS_ACCURACY_MEDIUM)
                             RAW_BIAS_SIGMA_UT
                         else UNKNOWN_BIAS_SIGMA_UT
-                    headingFilterStart(osBias, sigma)
+                    if (learned != null && learnedSigma != null && learnedSigma < sigma)
+                        headingFilterStart(learned.biasUt, learnedSigma)
+                    else headingFilterStart(osBias, sigma)
                 } else {
                     headingFilterStart(Vector3(), CALIBRATED_BIAS_SIGMA_UT)
                 }
@@ -229,13 +283,17 @@ fun rememberHeadingTracker(fixed: FixedHeading? = null): HeadingTracker {
 
                 override fun onAccuracyChanged(sensor: Sensor, accuracy: Int) = Unit
             }
+        tracker.restart()
         if (manager != null && rotation != null) {
             manager.registerListener(listener, rotation, SensorManager.SENSOR_DELAY_GAME)
             magnetometer?.let {
                 manager.registerListener(listener, it, SensorManager.SENSOR_DELAY_UI)
             }
         }
-        onStopOrDispose { manager?.unregisterListener(listener) }
+        onStopOrDispose {
+            manager?.unregisterListener(listener)
+            tracker.onStop()
+        }
     }
     return tracker
 }
