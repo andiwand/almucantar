@@ -36,6 +36,7 @@ for the features and the behavior.
 | `Shared/KeptPlaces.swift` | "Keep offline" (`PLAN.md` 13.3): it downloads the same data as the terrain (the prefix files of the tiles of `elevationTiles(place, 100 km)`, and the full near tiles if the threshold applies) and keeps the state and the list of the kept places. `SkyScreen` owns it, so the download continues when the panel closes. |
 | `Shared/PlaceTime.swift` | The calendar, the day, and the text of the times in the time zone of the place. |
 | `Shared/SunDetector.swift` | The saturated regions of a luminance image (the same algorithm as on Android). |
+| `Shared/SunTrack.swift` | The sun in the camera image over time: it stays on one region, smooths it, and has a hysteresis, so the box does not flicker (the same rules as on Android). |
 | `Shared/Geo.swift` | The bearing, the distance, and the angle between two directions. |
 | `Shared/MoonPhase.swift` | The lit part of the moon and its direction to the sun. |
 | `Sonnseite/ScreenshotMode.swift` | The demo mode of the store screenshots (debug builds only) and its scenes. |
