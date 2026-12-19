@@ -5,6 +5,8 @@ The changes in the Android app Alidade that a user notices. Each release has the
 
 ## Unreleased
 
+## 0.4.0 - 2026-12-19
+
 - The live view points in the right direction after you leave the app and open it again. Before, it
   could be wrong by any angle, also by 180°.
 - The camera overlay now uses the lens values of each camera frame: the focal length for the
