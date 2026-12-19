@@ -5,6 +5,8 @@ The changes in the iOS app Sonnseite that a user notices. Each release has the t
 
 ## Unreleased
 
+## 0.3.0 - 2026-12-19
+
 - The box around the sun in the camera image is calm. It stays on the sun, it moves smoothly, and it
   no longer jumps to a reflection or flickers with the glare.
 - The button "Camera" keeps its name and is dark while the camera is on. Before, it changed to "Sky".
