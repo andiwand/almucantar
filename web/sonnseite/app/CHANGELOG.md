@@ -6,6 +6,8 @@ same as in `core/CHANGELOG.md`.
 
 ## Unreleased
 
+## 0.4.0 - 2026-12-19
+
 - The button "Camera" keeps its name and is dark while the camera is on. Before, it changed to "Sky".
 - Shorter and clearer texts, for example "Compass ±4°" in place of "Heading ±4°".
 
