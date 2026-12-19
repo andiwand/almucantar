@@ -147,6 +147,11 @@ button.primary {
   color: #2b1d00;
   box-shadow: 0 8px 22px rgba(240, 169, 28, 0.45);
 }
+/* A switch that is on, for example the camera. */
+button.selected {
+  background: #1f2633;
+  color: #fffcf5;
+}
 button:disabled {
   opacity: 0.5;
 }

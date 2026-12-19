@@ -100,9 +100,11 @@ extension SwiftUI.View {
     }
 }
 
-/// The capsule of the buttons: warm white with dark text, or sun yellow for the primary button.
+/// The capsule of the buttons: warm white with dark text, sun yellow for the primary button, or dark
+/// for a selected button (for example a switch that is on).
 struct SunCapsule: ViewModifier {
     let primary: Bool
+    var selected = false
     let pressed: Bool
     @Environment(\.isEnabled) private var enabled
 
@@ -110,7 +112,7 @@ struct SunCapsule: ViewModifier {
         content
             // The size of the PWA (15 pt), so the five buttons fit in one row on a phone.
             .font(.subheadline.weight(.semibold))
-            .foregroundStyle(primary ? SunLook.onSun : SunLook.ink)
+            .foregroundStyle(primary ? SunLook.onSun : selected ? SunLook.hex(0xfffcf5) : SunLook.ink)
             .lineLimit(1)
             .minimumScaleFactor(0.8)
             .padding(.horizontal, 14)
@@ -120,6 +122,9 @@ struct SunCapsule: ViewModifier {
                     Capsule()
                         .fill(LinearGradient(colors: [SunLook.hex(0xffd45e), SunLook.hex(0xf0a91c)], startPoint: .top, endPoint: .bottom))
                         .shadow(color: SunLook.hex(0xf0a91c, 0.45), radius: 11, y: 8)
+                } else if selected {
+                    Capsule().fill(SunLook.ink)
+                        .shadow(color: SunLook.shadow, radius: 9, y: 6)
                 } else {
                     Capsule().fill(SunLook.panel)
                         .background(.ultraThinMaterial, in: Capsule())
@@ -136,8 +141,9 @@ struct SunCapsule: ViewModifier {
 /// The button style of Sonnseite: a `SunCapsule`. A menu also takes it.
 struct SunButtonStyle: ButtonStyle {
     var primary = false
+    var selected = false
 
     func makeBody(configuration: Configuration) -> some SwiftUI.View {
-        configuration.label.modifier(SunCapsule(primary: primary, pressed: configuration.isPressed))
+        configuration.label.modifier(SunCapsule(primary: primary, selected: selected, pressed: configuration.isPressed))
     }
 }

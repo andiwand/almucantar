@@ -6,6 +6,9 @@ same as in `core/CHANGELOG.md`.
 
 ## Unreleased
 
+- The button "Camera" keeps its name and is dark while the camera is on. Before, it changed to "Sky".
+- Shorter and clearer texts, for example "Compass ±4°" in place of "Heading ±4°".
+
 ## 0.3.0 - 2026-11-07
 
 - The app has a bright look of the day, like the website: in the sky view the sky has the colors

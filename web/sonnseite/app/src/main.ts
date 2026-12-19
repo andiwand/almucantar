@@ -553,7 +553,7 @@ function scheduleDates(center: Horizontal | null) {
   datesTimer = window.setTimeout(() => {
     const dates = almucantar.findDates(observer, center, start, start + 365 * 86400);
     datesText = dates.length
-      ? "In the crosshair: " +
+      ? "Exactly in the crosshair: " +
         dates
           .map(
             (m) =>
@@ -596,25 +596,25 @@ function frame() {
 
   const sigma = Math.sqrt(heading.varianceDeg2);
   const headingText = !sensorsActive
-    ? `<span class="heading-fair">No sensors: drag to look around</span>`
+    ? `<span class="heading-fair">No motion sensor: drag to look around</span>`
     : sigma > 10
-      ? `<span class="heading-poor">Heading ±${sigma.toFixed(0)}° (align with the sun)</span>`
+      ? `<span class="heading-poor">Compass ±${sigma.toFixed(0)}°: align with the sun</span>`
       : sigma > 3
-        ? `<span class="heading-fair">Heading ±${sigma.toFixed(0)}°</span>`
-        : `<span class="heading-good">Heading ±${sigma.toFixed(1)}°</span>`;
+        ? `<span class="heading-fair">Compass ±${sigma.toFixed(0)}°</span>`
+        : `<span class="heading-good">Compass ±${sigma.toFixed(1)}°</span>`;
   const terrainText = terrainStatus();
   status.innerHTML =
     `<b>${placeText}</b><br>${headingText}<br>${d.summary}` +
     (terrainText ? `<br><span class="heading-fair">${terrainText}</span>` : "");
 
   readout.innerHTML = !usable
-    ? "Hold the phone up to see when the sun is in that direction."
+    ? "Point the phone at the sky to see when the sun gets there."
     : crossing === null
-      ? "The sun does not reach this direction on this day."
+      ? "The sun does not cross this direction on this day."
       : `<div class="time">${hhmm(crossing.unixUtc)}</div>` +
         (crossing.sun.altitudeDeg >= 0
-          ? `The sun is in this direction, ${crossing.sun.altitudeDeg.toFixed(0)}° high`
-          : "The sun is in this direction below the horizon") +
+          ? `The sun crosses this direction, ${crossing.sun.altitudeDeg.toFixed(0)}° high`
+          : "The sun crosses this direction below the horizon") +
         (datesText ? `<div class="dates">${datesText}</div>` : "");
 
   $("date-label").textContent = new Date(startOfLocalDay(dayOffset) * 1000).toLocaleDateString([], {
@@ -724,7 +724,8 @@ async function toggleCamera() {
     }
   }
   video.style.display = cameraOn ? "block" : "none";
-  $("camera-button").textContent = cameraOn ? "Sky" : "Camera";
+  $("camera-button").classList.toggle("selected", cameraOn);
+  $("camera-button").ariaPressed = String(cameraOn);
   $("fov-row").classList.toggle("hidden", !cameraOn);
 }
 
@@ -753,7 +754,7 @@ function alignWithSun(view: View, x: number, y: number) {
   const sun = almucantar.sunPosition(Date.now() / 1000, observer);
   const tapped = almucantar.unproject(view, { x, y });
   if (Math.abs(tapped.altitudeDeg - sun.altitudeDeg) > 5) {
-    showMessage("That point is not at the height of the sun. Tap the sun itself.");
+    showMessage("That is too high or too low for the sun. Tap the sun itself.");
     return;
   }
   let measurement;
@@ -766,7 +767,9 @@ function alignWithSun(view: View, x: number, y: number) {
     return;
   }
   heading = almucantar.headingUpdate(heading, measurement);
-  showMessage(`Heading aligned with the sun (±${Math.sqrt(heading.varianceDeg2).toFixed(1)}°).`);
+  showMessage(
+    `Aligned with the sun, now exact to ±${Math.sqrt(heading.varianceDeg2).toFixed(1)}°.`,
+  );
 }
 
 $("start").addEventListener("click", () => void startSensors());
@@ -775,8 +778,7 @@ $("time-button").addEventListener("click", () => $("time-panel").classList.toggl
 $("align-button").addEventListener("click", () => {
   const sunUp = almucantar.sunPosition(Date.now() / 1000, observer).altitudeDeg > 0;
   if (!sunUp) return showMessage("The sun is below the horizon.");
-  if (!sensorsActive)
-    return showMessage("The alignment needs the orientation sensors: press Start sensors.");
+  if (!sensorsActive) return showMessage("Press Start sensors first, then align.");
   if (!cameraOn) void toggleCamera();
   aligning = !aligning;
   $("align-button").textContent = aligning ? "Cancel" : "Align with the sun";

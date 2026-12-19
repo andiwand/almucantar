@@ -74,5 +74,5 @@ test("camera requests do not overlap and failed playback releases the stream", a
   grant({ getTracks: () => [{ stop }] });
   await vi.waitFor(() => expect(stop).toHaveBeenCalledOnce());
   expect(element("camera").srcObject).toBeNull();
-  expect(element("camera-button").textContent).toBe("Camera");
+  expect(element("camera-button").classList.toggle).toHaveBeenLastCalledWith("selected", false);
 });

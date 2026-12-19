@@ -6,6 +6,17 @@ Each release has the tag `sonnseite-android-vX.Y.Z`. The rules are the same as i
 
 ## Unreleased
 
+- The sky points in the right direction after you leave the app and open it again. Before, it could be
+  wrong by any angle, also by 180°. Align again after you open the app, because Android can forget
+  the direction of the alignment.
+- The box around the sun in the camera image is calm. It stays on the sun, it moves smoothly, and it
+  no longer jumps to a reflection or flickers with the glare.
+- The button "Camera" keeps its name and is dark while the camera is on. Before, it changed to "Sky".
+  "Time" is dark while the sky shows a different time than now.
+- An alignment shows only its own buttons, and the one with a landmark has "Cancel" too.
+- Shorter and clearer texts, for example "Compass ±4°" in place of "Heading ±4°". The result of an
+  alignment goes away after some seconds.
+- The alignment with a landmark switches the camera on.
 - Lens check: after an alignment with the sun or the moon, turn the phone so the sun or the moon
   is near an edge or a corner of the image, and tap it again, at a few places. The app fits the
   focal length and the roll of the camera image, so the path stays in place up to the edges.

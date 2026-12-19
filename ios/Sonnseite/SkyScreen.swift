@@ -85,10 +85,10 @@ enum AlignTarget {
     case sun, moon, landmark
 }
 
-/// A region of the camera image that is probably the sun.
+/// The sun in the camera image (see `SunTrack`), in the points of the screen.
 struct DetectedSun {
     var blob: ViewBlob
-    var separationDeg: Double
+    var aligned: Bool
 }
 
 /// The sky view: the path of the sun with the hours, the horizon, the solstice paths, and the
@@ -116,7 +116,7 @@ struct SkyScreen: SwiftUI.View {
     @State private var pickingLandmark = false
     @State private var showPlace = false
     @State private var landmark: Observer?
-    @State private var blobs: [ViewBlob] = []
+    @State private var sunTrack: SunTrack?
     @State private var dayCache = SkyDayCache()
     @State private var message: String?
     @State private var dragAzimuth = 180.0
@@ -136,10 +136,8 @@ struct SkyScreen: SwiftUI.View {
     private static let bodyTapMaxAltitudeErrorDeg = 5.0
     /// The moon must be at least this bright to be found in the camera image.
     private static let minMoonFraction = 0.1
-    /// A saturated region with a larger angular radius than this is not the sun (0.27°).
-    private static let maxSunBlobRadiusDeg = 3.0
-    /// Within this angle of the prediction, the detected sun counts as aligned.
-    private static let alignedDeg = 1.0
+    /// A message goes away after this time, so it does not cover the sky.
+    private static let messageSeconds = 8.0
     /// The assumed error of a manual place, in metres.
     private static let placeErrorM = 500.0
 
@@ -164,7 +162,7 @@ struct SkyScreen: SwiftUI.View {
             let landmarkDirection = landmark.map {
                 Horizontal(azimuthDeg: Geo.bearingDeg(from: observer, to: $0), altitudeDeg: 0)
             }
-            let detected = detectSun(view: view)
+            let detected = detectedSun(view: view)
             let center = try? unproject(view, ScreenPoint(x: view.camera.cx, y: view.camera.cy))
             let usable = center.map { abs($0.altitudeDeg) <= Self.maxCrosshairAltitude } ?? false
             let crossing =
@@ -179,7 +177,7 @@ struct SkyScreen: SwiftUI.View {
                     if ScreenshotMode.scene != nil {
                         DemoSky(view: view, sun: sun).ignoresSafeArea()
                     } else {
-                        CameraView(detectSun: detecting, onBlobs: { blobs = $0 }) { camera = $0 }.ignoresSafeArea()
+                        CameraView(detectSun: detecting, onBlobs: { follow($0, view: view) }) { camera = $0 }.ignoresSafeArea()
                     }
                 }
                 Canvas { context, canvasSize in
@@ -249,7 +247,12 @@ struct SkyScreen: SwiftUI.View {
             }
             .sheet(isPresented: $showSettings) { SettingsView() }
             .fullScreenCover(isPresented: $showPlace) { PlacePanel(location: location, kept: kept) }
-            .onChange(of: detecting) { if !detecting { blobs = [] } }
+            .onChange(of: detecting) { if !detecting { sunTrack = nil } }
+            .task(id: message) {
+                guard message != nil else { return }
+                try? await Task.sleep(nanoseconds: UInt64(Self.messageSeconds * 1e9))
+                if !Task.isCancelled { message = nil }
+            }
             .fullScreenCover(isPresented: $pickingLandmark) {
                 MapPicker(observer: location.observer) { picked in
                     pickingLandmark = false
@@ -303,22 +306,36 @@ struct SkyScreen: SwiftUI.View {
         cameraOn && ((try? sunPosition(now.timeIntervalSince1970, observer: location.observer))?.altitudeDeg ?? -1) > 0
     }
 
-    /// The detected sun: the saturated region nearest to the predicted sun, within the error of
-    /// the heading. A region larger than a few degrees is an overexposed sky, not the sun.
-    private func detectSun(view: Almucantar.View) -> DetectedSun? {
+    /// The bright regions of a camera frame move the track of the sun. The search area around the
+    /// calculated sun is the error of the heading. The track has the directions of the orientation
+    /// frame, so the view has no heading offset here, and the sun goes to that frame.
+    private func follow(_ blobs: [ViewBlob], view: Almucantar.View) {
         guard detecting, let sun = try? sunPosition(now.timeIntervalSince1970, observer: location.observer) else {
-            return nil
+            sunTrack = nil
+            return
         }
-        let maxSeparation = max(10, 3 * sqrt(motion.estimate.varianceDeg2))
-        return blobs.compactMap { blob -> DetectedSun? in
-            guard let direction = try? unproject(view, ScreenPoint(x: blob.center.x, y: blob.center.y)),
-                let edge = try? unproject(view, ScreenPoint(x: blob.center.x + blob.radius, y: blob.center.y))
+        var frameView = view
+        frameView.headingOffsetDeg = 0
+        let candidates = blobs.compactMap { blob -> SunCandidate? in
+            guard let direction = try? unproject(frameView, ScreenPoint(x: blob.center.x, y: blob.center.y)),
+                let edge = try? unproject(frameView, ScreenPoint(x: blob.center.x + blob.radius, y: blob.center.y))
             else { return nil }
-            let separation = Geo.angleBetweenDeg(direction, sun)
-            if Geo.angleBetweenDeg(direction, edge) > Self.maxSunBlobRadiusDeg || separation > maxSeparation { return nil }
-            return DetectedSun(blob: blob, separationDeg: separation)
+            return SunCandidate(direction: direction, radiusDeg: Geo.angleBetweenDeg(direction, edge))
         }
-        .min { $0.separationDeg < $1.separationDeg }
+        let azimuth = (sun.azimuthDeg - view.headingOffsetDeg + 720).truncatingRemainder(dividingBy: 360)
+        sunTrack = SunTrack.next(
+            sunTrack, candidates: candidates, sun: Horizontal(azimuthDeg: azimuth, altitudeDeg: sun.altitudeDeg),
+            maxSeparationDeg: max(10, 3 * sqrt(motion.estimate.varianceDeg2)), timeS: ProcessInfo.processInfo.systemUptime)
+    }
+
+    /// The tracked sun in the points of the screen, or nil.
+    private func detectedSun(view: Almucantar.View) -> DetectedSun? {
+        guard let track = sunTrack, track.shown, detecting else { return nil }
+        let azimuth = (track.direction.azimuthDeg + view.headingOffsetDeg + 720).truncatingRemainder(dividingBy: 360)
+        guard let at = SkyDrawing.point(view, Horizontal(azimuthDeg: azimuth, altitudeDeg: track.direction.altitudeDeg))
+        else { return nil }
+        let radius = view.camera.fx * tan(track.radiusDeg * .pi / 180)
+        return DetectedSun(blob: ViewBlob(center: at, radius: radius), aligned: track.aligned)
     }
 
     private func dragGesture(view: Almucantar.View, detected: DetectedSun?) -> some Gesture {
@@ -360,7 +377,7 @@ struct SkyScreen: SwiftUI.View {
         guard let tapped = try? unproject(view, screen) else { return "That point is not on the sky." }
         let altitudeError = abs(tapped.altitudeDeg - body.altitudeDeg)
         if altitudeError > Self.bodyTapMaxAltitudeErrorDeg {
-            return String(format: "That point is %.0f° from the height of the %@. Tap the %@ itself.", altitudeError, name, name)
+            return String(format: "That is %.0f° too high or too low for the %@. Tap the %@ itself.", altitudeError, name, name)
         }
         return apply(
             try? headingFromDirection(view, point: screen, trueAzimuthDeg: body.azimuthDeg, sigmaDeg: Self.bodyTapSigmaDeg),
@@ -370,10 +387,10 @@ struct SkyScreen: SwiftUI.View {
     /// Calibrates the heading with a landmark in the crosshair. The error of the bearing comes from
     /// the location error and from the distance: an error e at a distance d is atan(e / d).
     private func alignWithLandmark(view: Almucantar.View) -> String {
-        guard let landmark else { return "No landmark." }
+        guard let landmark else { return "Pick a landmark first." }
         let observer = location.observer
         let distance = Geo.distanceM(from: observer, to: landmark)
-        if distance < 50 { return "The landmark is too near. Choose one that is farther away." }
+        if distance < 50 { return "The landmark is too near. Pick one that is farther away." }
         // A manual place has no accuracy: assume the error of a drop on the map.
         let positionError = (location.accuracyM ?? Self.placeErrorM) + 5
         let sigma = atan(positionError / distance) * 180 / .pi + 0.3
@@ -389,7 +406,7 @@ struct SkyScreen: SwiftUI.View {
         let change = (measurement.offsetDeg - motion.estimate.offsetDeg + 540).truncatingRemainder(dividingBy: 360) - 180
         motion.apply(measurement)
         return String(
-            format: "Heading aligned with the %@ (corrected by %.1f°, now ±%.1f°).", name, change,
+            format: "Aligned with the %@: turned by %.1f°, now exact to ±%.1f°.", name, abs(change),
             sqrt(motion.estimate.varianceDeg2))
     }
 
@@ -397,7 +414,7 @@ struct SkyScreen: SwiftUI.View {
         switch target {
         case .sun: "Tap the sun in the camera image."
         case .moon: "Tap the moon in the camera image."
-        case .landmark: "Point the crosshair at the landmark, then press \"Aligned\"."
+        case .landmark: "Put the crosshair on the landmark, then press Align."
         }
     }
 
@@ -530,15 +547,14 @@ struct SkyScreen: SwiftUI.View {
 
     /// A box around the detected sun, with a hint to tap it.
     private func drawDetected(_ context: inout GraphicsContext, _ sun: DetectedSun) {
-        let aligned = sun.separationDeg <= Self.alignedDeg
-        let color = aligned ? Color(red: 0.647, green: 0.839, blue: 0.655) : Color(red: 1, green: 0.878, blue: 0.51)
+        let color = sun.aligned ? Color(red: 0.647, green: 0.839, blue: 0.655) : Color(red: 1, green: 0.878, blue: 0.51)
         let r = sun.blob.radius + 14
         let c = sun.blob.center
         context.stroke(
             Path(roundedRect: CGRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r), cornerRadius: 8),
             with: .color(color), lineWidth: 2.5)
         context.draw(
-            Text(aligned ? "Sun ✓" : "Sun · tap to align").font(.system(size: 13, weight: .bold)).foregroundColor(.white),
+            Text(sun.aligned ? "Aligned ✓" : "Tap the sun to align").font(.system(size: 13, weight: .bold)).foregroundColor(.white),
             at: CGPoint(x: c.x, y: c.y - r - 10))
     }
 
@@ -569,31 +585,31 @@ struct SkyScreen: SwiftUI.View {
     private var headingText: some SwiftUI.View {
         let sigma = sqrt(motion.estimate.varianceDeg2)
         if !motion.available || motion.deviceToFrame == nil {
-            return Text("No motion sensors: drag to look around").foregroundColor(SunLook.poor)
+            return Text("No motion sensor: drag to look around").foregroundColor(SunLook.poor)
         }
-        if sigma > 10 { return Text(String(format: "Heading ±%.0f° (align with the sun)", sigma)).foregroundColor(SunLook.poor) }
-        if sigma > 3 { return Text(String(format: "Heading ±%.0f°", sigma)).foregroundColor(SunLook.fair) }
-        return Text(String(format: "Heading ±%.1f°", sigma)).foregroundColor(SunLook.good)
+        if sigma > 10 { return Text(String(format: "Compass ±%.0f°: use Align", sigma)).foregroundColor(SunLook.poor) }
+        if sigma > 3 { return Text(String(format: "Compass ±%.0f°", sigma)).foregroundColor(SunLook.fair) }
+        return Text(String(format: "Compass ±%.1f°", sigma)).foregroundColor(SunLook.good)
     }
 
     private func readout(usable: Bool, crossing: AzimuthCrossing?) -> some SwiftUI.View {
         VStack(spacing: 2) {
             if !usable {
-                Text("Hold the phone up to see when the sun is in that direction.")
+                Text("Point the phone at the sky to see when the sun gets there.")
             } else if let crossing {
                 Text(PlaceTime.time(crossing.unixUtc, location.timeZone))
                     .font(.system(size: 34, weight: .bold))
                     .foregroundColor(SunLook.amber)
                 Text(
                     crossing.sun.altitudeDeg >= 0
-                        ? String(format: "The sun is in this direction, %.0f° high", crossing.sun.altitudeDeg)
-                        : "The sun is in this direction below the horizon")
+                        ? String(format: "The sun crosses this direction, %.0f° high", crossing.sun.altitudeDeg)
+                        : "The sun crosses this direction below the horizon")
             } else {
-                Text("The sun does not reach this direction on this day.")
+                Text("The sun does not cross this direction on this day.")
             }
             if !dates.isEmpty {
                 Text(
-                    "In the crosshair: "
+                    "Exactly in the crosshair: "
                         + dates.map { PlaceTime.dayAndTime($0.unixUtc, location.timeZone) }.joined(separator: ", ")
                 )
                 .foregroundColor(SunLook.secondary)
@@ -626,7 +642,7 @@ struct SkyScreen: SwiftUI.View {
                 Text(
                     !moonUp
                         ? "The moon is below the horizon"
-                        : moonBright ? "Tap the moon in the camera image" : "The moon is too dim (new moon)")
+                        : moonBright ? "Tap the moon in the camera image" : "The moon is too thin to see")
             }
             .disabled(!moonUp || !moonBright)
             Button {
@@ -634,7 +650,7 @@ struct SkyScreen: SwiftUI.View {
                 pickingLandmark = true
             } label: {
                 Text("With a landmark")
-                Text(located ? "Pick it on a map, then aim at it" : "Needs your place (allow location access, or drop it)")
+                Text(located ? "Pick it on a map and aim at it" : "Set your place first")
             }
             .disabled(!located)
         } label: {
@@ -652,20 +668,25 @@ struct SkyScreen: SwiftUI.View {
 
     private func buttons(view: Almucantar.View) -> some SwiftUI.View {
         HStack(spacing: 8) {
-            Button(cameraOn ? "Sky" : "Camera") {
-                aligning = nil
-                cameraOn.toggle()
+            // An alignment shows only its own buttons.
+            if aligning == nil {
+                Button("Camera") { cameraOn.toggle() }
+                    .buttonStyle(SunButtonStyle(selected: cameraOn))
+                    .accessibilityAddTraits(cameraOn ? .isSelected : [])
+                // Dark while the sky shows a different time than now.
+                Button("Time") { showTime.toggle() }
+                    .buttonStyle(SunButtonStyle(selected: dayOffset != 0 || minuteOfDay != nil))
+                    .accessibilityAddTraits(dayOffset != 0 || minuteOfDay != nil ? .isSelected : [])
             }
-            Button(dayOffset == 0 && minuteOfDay == nil ? "Time" : "Time ●") { showTime.toggle() }
             if aligning == .landmark {
-                Button("Aligned") {
+                Button("Cancel") { aligning = nil }
+                Button("Align") {
                     message = alignWithLandmark(view: view)
                     aligning = nil
                 }
                 .buttonStyle(SunButtonStyle(primary: true))
             } else if aligning != nil {
                 Button("Cancel") { aligning = nil }
-                    .buttonStyle(SunButtonStyle(primary: true))
             } else {
                 // The order of Android: Place before Align, and the menu last.
                 Button("Place") {

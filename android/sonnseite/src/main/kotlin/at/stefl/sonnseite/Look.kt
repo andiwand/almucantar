@@ -21,6 +21,8 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import at.stefl.almucantar.shared.labelPaint
 
@@ -108,14 +110,15 @@ fun Panel(content: @Composable () -> Unit) {
 }
 
 /**
- * A pill button. The [primary] button has the sun yellow gradient, the other buttons are warm
- * white.
+ * A pill button. The [primary] button has the sun yellow gradient, a [selected] button (for example
+ * a switch that is on) is dark, and the other buttons are warm white.
  */
 @Composable
 fun PillButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     primary: Boolean = false,
+    selected: Boolean = false,
     contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
     content: @Composable RowScope.() -> Unit,
 ) {
@@ -128,18 +131,19 @@ fun PillButton(
                 )
         } else {
             Modifier.shadow(5.dp, CircleShape, ambientColor = Look.shadow, spotColor = Look.shadow)
-                .background(Look.paper, CircleShape)
+                .background(if (selected) Look.text else Look.paper, CircleShape)
         }
     Button(
         onClick = onClick,
-        modifier = modifier.then(background),
+        modifier = modifier.then(background).semantics { this.selected = selected },
         shape = CircleShape,
         colors =
             ButtonDefaults.buttonColors(
                 containerColor = Color.Transparent,
-                contentColor = if (primary) Look.onPrimary else Look.text,
+                contentColor =
+                    if (primary) Look.onPrimary else if (selected) Look.paper else Look.text,
             ),
-        border = if (primary) null else BorderStroke(1.dp, Look.paperBorder),
+        border = if (primary || selected) null else BorderStroke(1.dp, Look.paperBorder),
         contentPadding = contentPadding,
         content = content,
     )

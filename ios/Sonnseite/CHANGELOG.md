@@ -5,6 +5,14 @@ The changes in the iOS app Sonnseite that a user notices. Each release has the t
 
 ## Unreleased
 
+- The box around the sun in the camera image is calm. It stays on the sun, it moves smoothly, and it
+  no longer jumps to a reflection or flickers with the glare.
+- The button "Camera" keeps its name and is dark while the camera is on. Before, it changed to "Sky".
+  "Time" is dark while the sky shows a different time than now.
+- An alignment shows only its own buttons, and the one with a landmark has "Cancel" too.
+- Shorter and clearer texts, for example "Compass ±4°" in place of "Heading ±4°". The result of an
+  alignment goes away after some seconds.
+
 ## 0.2.0 - 2026-12-06
 
 - A tap on the sun or the moon for the alignment uses the point under the finger. Before, the tap
