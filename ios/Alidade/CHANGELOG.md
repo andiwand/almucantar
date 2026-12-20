@@ -5,6 +5,8 @@ The changes in the iOS app Alidade that a user notices. Each release has the tag
 
 ## Unreleased
 
+## 0.2.0 - 2026-12-20
+
 - One sentence replaces the three ways and the numbered steps: "The moon behind Großglockner from where I am."
   Tap an underlined word to change it. The dates follow at once, the next one as a big photo.
 - "Everything over the horizon" shows the best shots from a place, and each subject can also go over the horizon.
