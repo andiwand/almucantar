@@ -44,6 +44,8 @@ class SkyAt(
     val observer: Observer,
     val stars: DoubleArray,
     val labels: DoubleArray,
+    /** The objects that are not stars. */
+    val objects: DoubleArray,
     val dust: DoubleArray,
     val planets: List<PlanetAt>,
     val sun: Horizontal,
@@ -54,6 +56,8 @@ class SkyAt(
     fun star(index: Int) = Horizontal(stars[2 * index], stars[2 * index + 1])
 
     fun label(index: Int) = Horizontal(labels[2 * index], labels[2 * index + 1])
+
+    fun skyObject(index: Int) = Horizontal(objects[2 * index], objects[2 * index + 1])
 
     companion object {
         fun compute(
@@ -68,6 +72,7 @@ class SkyAt(
                 observer,
                 starPositions(data.catalog, unixUtc, observer),
                 starPositions(labels, unixUtc, observer),
+                starPositions(data.objectCatalog, unixUtc, observer),
                 starPositions(milkyWay.catalog, unixUtc, observer),
                 PLANETS.map { (planet, style) ->
                     PlanetAt(
@@ -104,6 +109,9 @@ sealed interface Target {
 
     data class PlanetTarget(val planet: Planet) : Target
 
+    /** A galaxy, a nebula, or a star cluster. */
+    data class ObjectTarget(val index: Int) : Target
+
     data object Moon : Target
 
     data object Sun : Target
@@ -117,6 +125,7 @@ fun Target.name(data: StarData): String =
     when (this) {
         is Target.Star -> data.names[index] ?: "HR ${data.hr[index]}"
         is Target.PlanetTarget -> PLANETS.first { it.first == planet }.second.first
+        is Target.ObjectTarget -> data.objects[index].name
         Target.Moon -> "Moon"
         Target.Sun -> "Sun"
         is Target.ConstellationTarget -> data.constellations[index].name
@@ -127,6 +136,7 @@ fun Target.direction(sky: SkyAt): Horizontal =
     when (this) {
         is Target.Star -> sky.star(index)
         is Target.PlanetTarget -> sky.planets.first { it.planet == planet }.direction
+        is Target.ObjectTarget -> sky.skyObject(index)
         Target.Moon -> sky.moon.direction
         Target.Sun -> sky.sun
         is Target.ConstellationTarget -> sky.label(index)
@@ -148,6 +158,15 @@ fun Target.directionAt(data: StarData, unixUtc: Double, observer: Observer): Hor
             starPositions(one, unixUtc, observer).let { Horizontal(it[0], it[1]) }
         }
         is Target.PlanetTarget -> planetPosition(planet, unixUtc, observer)
+        is Target.ObjectTarget -> {
+            val o = data.objects[index]
+            starPositions(
+                    StarCatalog(doubleArrayOf(o.raDeg), doubleArrayOf(o.decDeg)),
+                    unixUtc,
+                    observer,
+                )
+                .let { Horizontal(it[0], it[1]) }
+        }
         Target.Moon -> moonPosition(unixUtc, observer)
         Target.Sun -> sunPosition(unixUtc, observer)
         is Target.ConstellationTarget -> {

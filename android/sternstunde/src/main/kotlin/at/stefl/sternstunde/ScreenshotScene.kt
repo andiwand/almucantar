@@ -32,6 +32,8 @@ data class ScreenshotScene(
     val headingSigmaDeg: Double = 0.8,
     /** The pulled up dock. */
     val expanded: Boolean = false,
+    /** The facts of the thing are folded out. */
+    val facts: Boolean = false,
     /** A sheet, the search, or the alignment over the sky. */
     val over: Over? = null,
     val lineUp: LineUpDemo? = null,
@@ -57,6 +59,10 @@ data class ScreenshotScene(
                     ?: stars.names.entries
                         .firstOrNull { it.value == name }
                         ?.let { Target.Star(it.key) }
+                    ?: stars.objects
+                        .indexOfFirst { it.name == name }
+                        .takeIf { it >= 0 }
+                        ?.let { Target.ObjectTarget(it) }
                     ?: error("no object $name in the star data")
         }
 }

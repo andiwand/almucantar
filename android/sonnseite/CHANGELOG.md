@@ -6,6 +6,13 @@ Each release has the tag `sonnseite-android-vX.Y.Z`. The rules are the same as i
 
 ## Unreleased
 
+- The panel at the bottom keeps its size. It does not grow or shrink when you turn the phone or change
+  the day or the time. In landscape, it stays at the left.
+- The time at your mark is now in a bar above the panel, and not beside the mark. Tap it to see the
+  whole year.
+- The settings have their own button at the top right, the gear. The panel of the place has only the
+  place.
+
 ## 0.7.0 - 2026-12-20
 
 - A new look: the sky has the whole screen. The place is at the top left, the compass at the top

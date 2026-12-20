@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -88,9 +87,9 @@ fun SearchField(
 }
 
 /**
- * The place sheet: the place, the ways to change it, and what the view shows ([view], the switches
- * of the app). [status] are the times of the day and the state of the data, for example the
- * terrain. [onMore] opens the rest of the settings.
+ * The place sheet: the place and the ways to change it. [status] are the times of the day and the
+ * state of the data, for example the terrain. An empty status keeps its line, so the rows below do
+ * not move when it comes or goes.
  */
 @Composable
 fun PlaceSheet(
@@ -101,13 +100,9 @@ fun PlaceSheet(
     onDrop: (Observer, String, ZoneId) -> Unit,
     onUseDevice: () -> Unit,
     onMap: () -> Unit,
-    onMore: () -> Unit,
-    moreText: String,
     onClose: () -> Unit,
-    first: @Composable ColumnScope.() -> Unit = {},
     /** Why "Use my location" gave no place, for the user. */
     message: String? = null,
-    view: @Composable ColumnScope.() -> Unit,
 ) {
     val context = LocalContext.current
     val skin = LocalSkin.current
@@ -115,10 +110,9 @@ fun PlaceSheet(
     var query by remember { mutableStateOf("") }
     var keeping by remember { mutableStateOf(false) }
     Sheet("Place", onClose) {
-        first()
         SheetTitle(shortPlaceName(place), placeSourceText(place))
         for (line in status) {
-            Text(line, Modifier.padding(top = 2.dp), color = skin.soft, fontSize = 14.sp)
+            SlotText(line, 14.sp, 19.sp, color = skin.soft, smallest = 10.sp)
         }
         SearchField(
             query,
@@ -158,9 +152,6 @@ fun PlaceSheet(
                 }
                 if (keeping) OfflineSection(place)
             }
-            SheetGroup("This view")
-            view()
-            SheetRow(moreText, onClick = onMore)
         }
     }
 }

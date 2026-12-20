@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -78,12 +77,14 @@ fun CompassButton(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         CompassIcon(Skin.onAsk, asks = true)
-        Text(
+        SlotText(
             "Line up · $error",
+            15.5.sp,
+            20.sp,
             color = Skin.onAsk,
-            fontSize = 15.5.sp,
             fontWeight = FontWeight.Bold,
-            maxLines = 1,
+            // With large text on a narrow screen, the text gets smaller.
+            smallest = 9.sp,
         )
     }
 }

@@ -95,10 +95,16 @@ data class PhotoFrame(
 )
 
 /** The stars of `assets/stars/stars.json`, the brightest first: only what the photo needs. */
-class Stars(val catalog: StarCatalog, val mag: FloatArray, val bv: FloatArray) {
+class Stars(
+    val catalog: StarCatalog,
+    val mag: FloatArray,
+    val bv: FloatArray,
+    val attribution: String,
+) {
     companion object {
         fun decode(text: String): Stars {
-            val stars = JSONObject(text).getJSONObject("stars")
+            val json = JSONObject(text)
+            val stars = json.getJSONObject("stars")
             fun column(name: String): DoubleArray {
                 val a = stars.getJSONArray(name)
                 return DoubleArray(a.length()) { a.getDouble(it) }
@@ -107,6 +113,7 @@ class Stars(val catalog: StarCatalog, val mag: FloatArray, val bv: FloatArray) {
                 StarCatalog(column("ra"), column("dec"), column("pm_ra"), column("pm_dec")),
                 column("mag").let { c -> FloatArray(c.size) { c[it].toFloat() } },
                 column("bv").let { c -> FloatArray(c.size) { c[it].toFloat() } },
+                json.getString("attribution"),
             )
         }
     }

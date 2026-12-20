@@ -8,17 +8,17 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -34,7 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.layout
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
@@ -69,17 +69,18 @@ import at.stefl.almucantar.shared.LineUp
 import at.stefl.almucantar.shared.LocalSkin
 import at.stefl.almucantar.shared.MoonAt
 import at.stefl.almucantar.shared.Note
+import at.stefl.almucantar.shared.NowButton
 import at.stefl.almucantar.shared.OrientationFrame
 import at.stefl.almucantar.shared.PlacePanel
-import at.stefl.almucantar.shared.PlacePill
 import at.stefl.almucantar.shared.PlaceSheet
 import at.stefl.almucantar.shared.RoundButton
-import at.stefl.almucantar.shared.SheetSwitch
 import at.stefl.almucantar.shared.SkyColors
+import at.stefl.almucantar.shared.SlotText
 import at.stefl.almucantar.shared.Strip
 import at.stefl.almucantar.shared.StripStep
 import at.stefl.almucantar.shared.TappedObject
 import at.stefl.almucantar.shared.TerrainLines
+import at.stefl.almucantar.shared.TopBar
 import at.stefl.almucantar.shared.ViewCamera
 import at.stefl.almucantar.shared.centerDirection
 import at.stefl.almucantar.shared.corrected
@@ -87,6 +88,7 @@ import at.stefl.almucantar.shared.dayBounds
 import at.stefl.almucantar.shared.drawHill
 import at.stefl.almucantar.shared.drawStripLabel
 import at.stefl.almucantar.shared.errorText
+import at.stefl.almucantar.shared.isDockCramped
 import at.stefl.almucantar.shared.onSky
 import at.stefl.almucantar.shared.rememberCompassAsks
 import at.stefl.almucantar.shared.rememberDisplayRotation
@@ -98,8 +100,10 @@ import at.stefl.almucantar.shared.rememberPlace
 import at.stefl.almucantar.shared.rememberTerrain
 import at.stefl.almucantar.shared.rememberTimeZone
 import at.stefl.almucantar.shared.shortPlaceName
+import at.stefl.almucantar.shared.sideDockWidth
 import at.stefl.almucantar.shared.sunMinutesPerDegree
 import at.stefl.almucantar.shared.wallClockTime
+import at.stefl.almucantar.shared.windowSize
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -141,7 +145,7 @@ private const val YEAR_BAND_STEP_DAYS = 5
 enum class Over {
     PLACE,
     MAP,
-    MORE,
+    SETTINGS,
     YEAR,
     LINE_UP,
     LENS,
@@ -460,13 +464,9 @@ fun SkyScreen(locationAllowed: Boolean, scene: ScreenshotScene? = null) {
             val firstStart = scene?.firstStart ?: !place.isKnown
             val landscape =
                 LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
-            // Above the half of the screen, the mark is free. In landscape, the dock is in a
-            // corner,
-            // on the side away from the sun.
-            val dockLeft =
-                landscape &&
-                    (center == null ||
-                        ((sun.azimuthDeg - center.azimuthDeg + 540) % 360 - 180) >= 0)
+            // In landscape, the controls are in the corner at the left, so the mark is free. They
+            // stay there, also if the sun is on that side.
+            val sideWidth = if (landscape) sideDockWidth(windowSize().width) else null
             Box(Modifier.fillMaxSize().onSky()) {
                 if (firstStart) {
                     FirstStart(
@@ -479,16 +479,18 @@ fun SkyScreen(locationAllowed: Boolean, scene: ScreenshotScene? = null) {
                     )
                     return@Box
                 }
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Box(Modifier.weight(1f)) {
-                        PlacePill(shortPlaceName(place), { over = Over.PLACE })
-                    }
-                    if (tracker.frame != OrientationFrame.NONE)
-                        CompassButton(asks, error, { over = Over.LINE_UP })
-                }
+                val compass: (@Composable (Modifier) -> Unit)? =
+                    if (tracker.frame == OrientationFrame.NONE) null
+                    else
+                        { modifier ->
+                            CompassButton(asks, error, { over = Over.LINE_UP }, modifier)
+                        }
+                TopBar(
+                    shortPlaceName(place),
+                    { over = Over.PLACE },
+                    { over = Over.SETTINGS },
+                    compass,
+                )
                 val note =
                     message
                         ?: placeMessage
@@ -496,59 +498,66 @@ fun SkyScreen(locationAllowed: Boolean, scene: ScreenshotScene? = null) {
                             .takeIf { tracker.frame == OrientationFrame.NONE }
                 if (note != null)
                     Note(note, null, Modifier.align(Alignment.TopCenter).padding(top = 60.dp))
-                Dock(
-                    Modifier.align(
-                            if (!landscape) Alignment.BottomCenter
-                            else if (dockLeft) Alignment.BottomStart else Alignment.BottomEnd
-                        )
-                        .then(if (landscape) Modifier.widthIn(max = 340.dp) else Modifier),
-                    expandLabel = "show the year",
-                    onExpand = { yearOpen = it },
-                    expanded = yearOpen,
+                Column(
+                    // Below the controls at the top.
+                    Modifier.align(if (landscape) Alignment.BottomStart else Alignment.BottomCenter)
+                        .padding(top = 56.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    DayPanel(
-                        time,
-                        day,
-                        zone,
-                        live,
-                        cameraOn || scene?.over != null,
-                        onMinute = { chosen = chosen.withMinute(it, today) },
-                        onNow = goToNow,
-                        onCamera = { if (cameraOn) cameraOn = false else askForCamera() },
-                    )
-                    if (yearOpen) {
-                        YearStrip(place.observer, today, date, zone) {
-                            chosen = chosen.withDate(it, today)
+                    if (tracker.frame != OrientationFrame.NONE) {
+                        val hidden =
+                            remember(crossing, terrainProfile) {
+                                val sunThere = crossing?.sun
+                                if (sunThere == null || terrainProfile == null) false
+                                else
+                                    sunThere.altitudeDeg <
+                                        terrainAltitudeDeg(terrainProfile, sunThere.azimuthDeg)
+                            }
+                        MarkBar(
+                            barText(
+                                crossing,
+                                mark,
+                                hidden,
+                                zone,
+                                errorDeg.takeIf { asks },
+                                minutesPerDegree,
+                            ),
+                            enabled = mark != null,
+                            Modifier.widthIn(max = sideWidth ?: 480.dp),
+                        ) {
+                            yearMark = mark
+                            over = Over.YEAR
                         }
-                        Text(
-                            listOfNotNull(day.summary, terrainDay?.summary).joinToString("\n"),
-                            Modifier.padding(top = 6.dp, start = 4.dp),
-                            color = LocalSkin.current.soft,
-                            fontSize = 14.sp,
+                    }
+                    Dock(
+                        Modifier.weight(1f, fill = false),
+                        expandLabel = "show the year",
+                        onExpand = { yearOpen = it },
+                        expanded = yearOpen,
+                        sideWidth = sideWidth,
+                        more = {
+                            YearStrip(place.observer, today, date, zone) {
+                                chosen = chosen.withDate(it, today)
+                            }
+                            SunLine(day.summary, Modifier.padding(top = 6.dp))
+                            // The line keeps its space while the app loads or calculates it.
+                            if (settings.terrain.value && scene == null)
+                                SunLine(
+                                    terrainDay?.summary ?: if (terrainProfile == null) "" else "…"
+                                )
+                        },
+                    ) {
+                        DayPanel(
+                            time,
+                            day,
+                            zone,
+                            live,
+                            cameraOn || scene?.over != null,
+                            onMinute = { chosen = chosen.withMinute(it, today) },
+                            onNow = goToNow,
+                            onCamera = { if (cameraOn) cameraOn = false else askForCamera() },
                         )
                     }
-                }
-            }
-            if (!firstStart && mark != null && view != null) {
-                val hidden =
-                    remember(crossing, terrainProfile) {
-                        val sunThere = crossing?.sun
-                        if (sunThere == null || terrainProfile == null) false
-                        else
-                            sunThere.altitudeDeg <
-                                terrainAltitudeDeg(terrainProfile, sunThere.azimuthDeg)
-                    }
-                Bubble(
-                    crossing,
-                    hidden,
-                    mark,
-                    zone,
-                    errorDeg.takeIf { asks },
-                    minutesPerDegree,
-                    Modifier.align(Alignment.Center),
-                ) {
-                    yearMark = mark
-                    over = Over.YEAR
                 }
             }
 
@@ -559,11 +568,15 @@ fun SkyScreen(locationAllowed: Boolean, scene: ScreenshotScene? = null) {
                         deviceZone,
                         listOfNotNull(
                             day.summary,
-                            terrainDay?.summary,
+                            (terrainDay?.summary ?: "").takeIf {
+                                scene == null && settings.terrain.value
+                            },
                             zone
                                 .takeIf { scene == null && it != deviceZone }
                                 ?.let { "Times in ${it.id}" },
-                            terrain.status,
+                            (terrain.status ?: "").takeIf {
+                                scene == null && settings.terrain.value
+                            },
                             "Less exact near the edges of the camera image"
                                 .takeIf {
                                     cameraOn && viewCamera?.source == CalibrationSource.FOCAL_LENGTH
@@ -573,25 +586,17 @@ fun SkyScreen(locationAllowed: Boolean, scene: ScreenshotScene? = null) {
                         onDrop = { at, name, placeZone -> placeState.drop(at, name, placeZone) },
                         onUseDevice = useDeviceLocation,
                         onMap = { over = Over.MAP },
-                        onMore = { over = Over.MORE },
-                        moreText = "Camera lens, privacy, sources",
                         onClose = { over = null },
                         message = placeMessage,
-                    ) {
-                        SheetSwitch(
-                            "Mountains on the horizon",
-                            settings.terrain.value,
-                            { settings.terrain.value = it },
-                            "Loads 2–5 MB of elevation data for each 1° area",
-                        )
-                        SheetSwitch(
-                            "Longest and shortest day",
-                            settings.guides.value,
-                            { settings.guides.value = it },
-                        )
-                    }
-                Over.MORE ->
-                    MoreSheet(lens, { over = Over.LENS }, { over = Over.TAP }) { over = null }
+                    )
+                Over.SETTINGS ->
+                    SettingsSheet(
+                        settings,
+                        lens,
+                        onLens = { over = Over.LENS },
+                        onTap = { over = Over.TAP },
+                        onClose = { over = null },
+                    )
                 Over.YEAR ->
                     fixedMark?.let { at ->
                         YearSheet(
@@ -628,24 +633,24 @@ internal fun identifyBody(tap: Horizontal, bodies: List<TappedObject>): TappedOb
         .minByOrNull { abs((it.truth.azimuthDeg - tap.azimuthDeg + 540).mod(360.0) - 180) }
 
 /** The time at the mark: exact, or "about" to 5 minutes while the compass is rough. */
-internal fun bubbleTime(unixUtc: Double, zone: ZoneId, rough: Boolean): String {
+internal fun markTime(unixUtc: Double, zone: ZoneId, rough: Boolean): String {
     if (!rough) return SkyDay.formatTime(unixUtc, zone)
     val rounded = Math.round(unixUtc / 300) * 300.0
     return "about " + SkyDay.formatTime(rounded, zone)
 }
 
 /**
- * Where the sun is at the mark, or null if it is not there on this day. [rough] is the error of the
- * compass while it is rough.
+ * Where the sun is at the mark, or "on this day" (after "No sun here") if it is not there. [rough]
+ * is the error of the compass while it is rough.
  */
-internal fun bubbleDetail(
+internal fun markDetail(
     sunDeg: Double?,
     markDeg: Double,
     hidden: Boolean,
     rough: String?,
 ): String =
     when {
-        sunDeg == null -> "not on this day"
+        sunDeg == null -> "on this day"
         sunDeg < 0 -> "sun below the horizon"
         hidden -> "sun behind the mountains"
         rough != null -> rough
@@ -654,70 +659,83 @@ internal fun bubbleDetail(
         else -> "sun below your mark"
     }
 
-/** The answer beside the mark. A tap opens the answer for the whole year. */
-@Composable
-private fun Bubble(
+/** The two lines of the bar: when the sun is at the mark, and where it is then. */
+internal fun barText(
     crossing: AzimuthCrossing?,
+    /** The direction of the mark, or null if the phone points too high. */
+    mark: Horizontal?,
     /** True if the mountains hide the sun at the mark. */
     hidden: Boolean,
-    mark: Horizontal,
     zone: ZoneId,
     /** The error of the heading while the compass is rough, else null. */
     roughDeg: Double?,
     minutesPerDegree: Double?,
-    modifier: Modifier,
-    onClick: () -> Unit,
-) {
-    val skin = LocalSkin.current
-    val shape = RoundedCornerShape(20.dp)
-    val title = crossing?.let { bubbleTime(it.unixUtc, zone, roughDeg != null) } ?: "No sun here"
+): Pair<String, String> {
+    if (mark == null) return "Aim at the sky" to "to see when the sun gets there"
     val detail =
-        bubbleDetail(
+        markDetail(
             crossing?.sun?.altitudeDeg,
             mark.altitudeDeg,
             hidden,
             roughDeg?.let { errorText(it, minutesPerDegree) },
         )
+    return (crossing?.let { markTime(it.unixUtc, zone, roughDeg != null) } ?: "No sun here") to
+        detail
+}
+
+/**
+ * The bar above the dock: the answer at the mark. Its size and its place never change. A tap opens
+ * the answer for the whole year.
+ */
+@Composable
+private fun MarkBar(
+    text: Pair<String, String>,
+    enabled: Boolean,
+    modifier: Modifier,
+    onClick: () -> Unit,
+) {
+    val skin = LocalSkin.current
+    val shape = RoundedCornerShape(24.dp)
     Row(
         modifier
-            // Beside the mark and the line to the path, so it covers neither.
-            .layout { measurable, constraints ->
-                val screen = constraints.maxWidth / density
-                val span = bubbleSpan(screen)
-                val p =
-                    measurable.measure(
-                        constraints.copy(
-                            minWidth = span.minWidth.dp.roundToPx(),
-                            maxWidth = span.maxWidth.dp.roundToPx(),
-                            minHeight = 0,
-                        )
-                    )
-                layout(constraints.maxWidth, p.height) {
-                    p.place(
-                        bubbleSpan(screen, p.width / density).left.dp.roundToPx(),
-                        (-64).dp.roundToPx(),
-                    )
-                }
-            }
-            .heightIn(min = 56.dp)
+            .fillMaxWidth()
             .clip(shape)
             .background(skin.glass, shape)
             .border(1.dp, Color(0x1FFFFFFF), shape)
-            .clickable(role = Role.Button, onClickLabel = "see the whole year", onClick = onClick)
-            .padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f, fill = false)) {
-            Text(
-                title,
-                color = skin.ink,
-                fontSize = if (title.length > 5) 18.sp else 27.sp,
-                fontWeight = FontWeight.Bold,
+            .clickable(
+                enabled = enabled,
+                role = Role.Button,
+                onClickLabel = "see the whole year",
+                onClick = onClick,
             )
-            Text(detail, color = skin.soft, fontSize = 13.sp, lineHeight = 16.sp)
+            .padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        // The symbol of the mark in the center of the screen.
+        Canvas(Modifier.size(24.dp)) {
+            drawCircle(skin.ink, 10.dp.toPx(), style = Stroke(2.dp.toPx()))
+            drawCircle(skin.ink, 2.4f.dp.toPx())
+        }
+        Column(Modifier.weight(1f)) {
+            SlotText(text.first, 18.sp, 23.sp, fontWeight = FontWeight.Bold, smallest = 13.sp)
+            SlotText(text.second, 13.5.sp, 18.sp, color = skin.soft, smallest = 11.sp)
         }
         Glyph(GlyphKind.GO, null, tint = skin.soft)
     }
+}
+
+/** A line of the open dock with the times of the sun. */
+@Composable
+private fun SunLine(text: String, modifier: Modifier = Modifier) {
+    SlotText(
+        text,
+        14.sp,
+        19.sp,
+        modifier.padding(start = 4.dp).fillMaxWidth(),
+        color = LocalSkin.current.soft,
+        smallest = 9.sp,
+    )
 }
 
 private fun dockDate() = DateTimeFormatter.ofPattern("EEE d MMM", Locale.getDefault())
@@ -735,44 +753,55 @@ private fun DayPanel(
     onCamera: () -> Unit,
 ) {
     val skin = LocalSkin.current
+    val cramped = isDockCramped()
+    val hill = if (cramped) 24.dp else 48.dp
     val at = Instant.ofEpochSecond(time.toLong()).atZone(zone)
-    Row(
-        Modifier.fillMaxWidth().padding(start = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Text(
-            SkyDay.formatTime(time - time % 60, zone),
-            color = skin.ink,
-            fontSize = 30.sp,
-            fontWeight = FontWeight.Bold,
-        )
-        Text(
-            dockDate().format(at),
-            Modifier.weight(1f),
-            color = skin.soft,
-            fontSize = 15.sp,
-        )
-        if (!live) {
-            Text(
-                "Now",
-                Modifier.clip(RoundedCornerShape(20.dp))
-                    .background(skin.accent)
-                    .clickable(role = Role.Button, onClickLabel = "go back to now") { onNow() }
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
-                color = skin.onAccent,
-                fontSize = 15.sp,
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(start = 4.dp)) {
+        // In a narrow dock or with large text, the date is below the time.
+        val narrow = maxWidth / LocalDensity.current.fontScale < 310.dp
+        val clock: @Composable (Modifier) -> Unit = {
+            SlotText(
+                SkyDay.formatTime(time - time % 60, zone),
+                30.sp,
+                if (cramped) 31.sp else 36.sp,
+                it,
                 fontWeight = FontWeight.Bold,
             )
         }
-        RoundButton(
-            GlyphKind.CAMERA,
-            "Camera",
-            onCamera,
-            Modifier.semantics { stateDescription = if (cameraOn) "on" else "off" },
-            filled = cameraOn,
-            onSky = false,
-        )
+        val date: @Composable (Modifier) -> Unit = {
+            SlotText(
+                dockDate().format(at),
+                15.sp,
+                19.sp,
+                it,
+                color = skin.soft,
+                smallest = 11.sp,
+            )
+        }
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            if (narrow)
+                Column(Modifier.weight(1f)) {
+                    clock(Modifier)
+                    date(Modifier)
+                }
+            else {
+                clock(Modifier)
+                date(Modifier.weight(1f))
+            }
+            NowButton(!live, onNow)
+            RoundButton(
+                GlyphKind.CAMERA,
+                "Camera",
+                onCamera,
+                Modifier.semantics { stateDescription = if (cameraOn) "on" else "off" },
+                filled = cameraOn,
+                onSky = false,
+            )
+        }
     }
     val heights =
         remember(day) { FloatArray(day.path.size) { day.path[it].position.altitudeDeg.toFloat() } }
@@ -784,7 +813,7 @@ private fun DayPanel(
         "Time of the day",
         SkyDay.formatTime(time - time % 60, zone),
         step = 5f / 1439,
-        Modifier.padding(top = 4.dp).height(62.dp + text),
+        Modifier.padding(top = if (cramped) 0.dp else 4.dp).height(hill + 14.dp + text),
         steps =
             listOf(
                 StripStep("One hour later", 60f / 1439),
@@ -792,11 +821,11 @@ private fun DayPanel(
                 StripStep("One minute later", 1f / 1439),
                 StripStep("One minute earlier", -1f / 1439),
             ),
-        handleEnd = 58.dp,
+        handleEnd = hill + 10.dp,
     ) {
         // The highest sun of the year is a full strip, so a winter day looks short and low.
         val top = (113.5f - abs(day.observer.latitudeDeg).toFloat()).coerceIn(25f, 90f)
-        drawHill(heights, top, it, skin.accent, skin.accent.copy(alpha = 0.3f), 48.dp.toPx(), true)
+        drawHill(heights, top, it, skin.accent, skin.accent.copy(alpha = 0.3f), hill.toPx(), true)
         for (event in day.events) {
             drawStripLabel(
                 event.first,

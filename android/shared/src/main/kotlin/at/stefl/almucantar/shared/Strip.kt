@@ -86,10 +86,13 @@ fun Strip(
     steps: List<StripStep> = emptyList(),
     /** The y of the lower end of the handle, or null without a handle. */
     handleEnd: Dp? = Dp.Unspecified,
+    /** True when the user starts to drag the strip, and false at the end. */
+    onDrag: (Boolean) -> Unit = {},
     draw: DrawScope.(Float) -> Unit,
 ) {
     val current by rememberUpdatedState(value)
     val change by rememberUpdatedState(onValue)
+    val drag by rememberUpdatedState(onDrag)
     var focused by remember { mutableStateOf(false) }
     fun move(by: Float): Boolean {
         change((current + by).coerceIn(0f, 1f))
@@ -143,8 +146,13 @@ fun Strip(
                         when (stripTouch(moved.x, moved.y, viewConfiguration.touchSlop)) {
                             StripTouch.OTHER -> break
                             StripTouch.DRAG -> {
-                                set(at)
-                                horizontalDrag(down.id) { set(it) }
+                                drag(true)
+                                try {
+                                    set(at)
+                                    horizontalDrag(down.id) { set(it) }
+                                } finally {
+                                    drag(false)
+                                }
                                 break
                             }
                             StripTouch.TAP ->

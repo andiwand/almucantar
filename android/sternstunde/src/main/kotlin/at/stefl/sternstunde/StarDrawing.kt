@@ -4,6 +4,7 @@ import android.graphics.Paint
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PointMode
@@ -68,19 +69,27 @@ private fun skyColor(sunAltitudeDeg: Double): Color {
     return stops.last().second
 }
 
+/** An object of this magnitude or fainter shows its name only in the ring. */
+private const val OBJECT_NAME_MAG = 4.5
+
 private val constellationColor = Color(0x617FAAFF)
 private val brightConstellationColor = Color(0xE69DB8FF)
+private val objectColor = Color(200, 215, 255)
 private val selectionColor = Color(0xFF7FD8FF)
+
+/** The stars fade out to the limit of the sky. */
+private fun fade(limit: Double, mag: Double): Float =
+    (0.35 + (limit - mag) / 1.5).coerceIn(0.0, 1.0).toFloat()
 
 /** A copy of the shared label paint with another color. */
 private fun tintedPaint(sizePx: Float, bold: Boolean, color: Color): Paint =
     Paint(labelPaint(sizePx, bold)).apply { this.color = color.toArgb() }
 
 /**
- * Draws the sky: the Milky Way, the constellation lines, the stars, the names, the path of the
- * selected body, the planets, the moon, the sun, the horizon, the terrain, and the selection.
- * Objects below the horizon or behind the terrain are dim, so the user can still find them. Each
- * drawn object goes into [hits].
+ * Draws the sky: the Milky Way, the constellation lines, the galaxies and the clusters, the stars,
+ * the names, the path of the selected body, the planets, the moon, the sun, the horizon, the
+ * terrain, and the selection. Objects below the horizon or behind the terrain are dim, so the user
+ * can still find them. Each drawn object goes into [hits].
  */
 fun DrawScope.drawStarSky(
     view: View,
@@ -161,6 +170,25 @@ fun DrawScope.drawStarSky(
         drawPath(one, brightConstellationColor, style = Stroke(width = 1.8f * dp))
     }
 
+    // The galaxies, nebulae, and clusters: a soft glow as wide as the real one, behind the stars.
+    stars.objects.forEachIndexed { i, o ->
+        if (o.mag > limit) return@forEachIndexed
+        val d = sky.skyObject(i)
+        val at = screenPoint(view, d) ?: return@forEachIndexed
+        val alpha = 0.35f * fade(limit, o.mag) * (if (hidden(d)) 0.22f else 1f)
+        val r = (view.camera.fx * Math.toRadians(o.sizeDeg / 2)).toFloat().coerceIn(7 * dp, 60 * dp)
+        drawCircle(
+            Brush.radialGradient(
+                listOf(objectColor.copy(alpha = alpha), objectColor.copy(alpha = 0f)),
+                center = at,
+                radius = r,
+            ),
+            radius = r,
+            center = at,
+        )
+        hits += Hit(Target.ObjectTarget(i), at, o.mag)
+    }
+
     // The stars, the faintest first.
     var count = 0
     while (count < stars.size && stars.mag[count] <= limit) count++
@@ -169,8 +197,8 @@ fun DrawScope.drawStarSky(
         if (x.isNaN()) continue
         val at = Offset(x.toFloat(), points[2 * i + 1].toFloat())
         val mag = stars.mag[i]
-        val fade = (0.35 + (limit - mag) / 1.5).coerceIn(0.0, 1.0).toFloat()
-        val alpha = if (hidden(sky.star(i))) 0.22f * fade else fade
+        val full = fade(limit, mag.toDouble())
+        val alpha = if (hidden(sky.star(i))) 0.22f * full else full
         val color = StarLook.color(stars.bv[i])
         val r = StarLook.radiusDp(mag) * dp
         if (mag < 1.5f)
@@ -179,7 +207,7 @@ fun DrawScope.drawStarSky(
         hits += Hit(Target.Star(i), at, mag.toDouble())
     }
 
-    // The names of the brightest stars, and of the constellations.
+    // The names of the brightest stars, of the objects, and of the constellations.
     val starPaint = tintedPaint(12 * dp, false, Color(0xD9DCE4FF))
     val starPaintDim = tintedPaint(12 * dp, false, Color(0x4DDCE4FF))
     for (i in 0 until count) {
@@ -194,6 +222,15 @@ fun DrawScope.drawStarSky(
             8 * dp,
             if (hidden(d)) starPaintDim else starPaint,
         )
+    }
+    stars.objects.forEachIndexed { i, o ->
+        val shown = selected == Target.ObjectTarget(i)
+        if (!shown && (o.mag >= OBJECT_NAME_MAG || o.mag > limit - 1)) return@forEachIndexed
+        val d = sky.skyObject(i)
+        val at = screenPoint(view, d) ?: return@forEachIndexed
+        val paint = if (hidden(d)) starPaintDim else starPaint
+        // Below the object: the names of the stars beside it are above them.
+        drawUprightText(o.name, at, upAt(view, d, at), -20 * dp, paint)
     }
     if (linesOn && limit > 1) {
         val paint = tintedPaint(12 * dp, false, Color(0xBF7FAAFF)).apply { textSkewX = -0.2f }

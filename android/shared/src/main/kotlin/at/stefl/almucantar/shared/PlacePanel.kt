@@ -74,10 +74,12 @@ import java.time.ZoneId
 import java.time.format.TextStyle
 import java.util.Locale
 import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.ln
 import kotlin.math.pow
 import kotlin.math.roundToInt
+import kotlin.math.sin
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -469,6 +471,7 @@ enum class GlyphKind {
     BOOKMARK_FILLED,
     NAVIGATE,
     SHARE,
+    GEAR,
 }
 
 /** A small line icon of 24 dp. The app draws its few icons itself, so it needs no icon library. */
@@ -587,6 +590,26 @@ fun Glyph(kind: GlyphKind, description: String?, tint: Color = PanelColors.text)
                 line(5f, 13f, 5f, 20f)
                 line(5f, 20f, 19f, 20f)
                 line(19f, 20f, 19f, 13f)
+            }
+            GlyphKind.GEAR -> {
+                // Eight teeth: the border goes between two radii.
+                val gear = Path()
+                for (i in 0 until 8) {
+                    for ((part, r) in
+                        listOf(-0.29f to 6.9f, -0.19f to 9.4f, 0.19f to 9.4f, 0.29f to 6.9f)) {
+                        val a = (i + part) * (Math.PI / 4)
+                        val x = (12 + r * cos(a).toFloat()) * u
+                        val y = (12 + r * sin(a).toFloat()) * u
+                        if (gear.isEmpty) gear.moveTo(x, y) else gear.lineTo(x, y)
+                    }
+                }
+                gear.close()
+                drawPath(
+                    gear,
+                    tint,
+                    style = Stroke(1.8f * u, cap = StrokeCap.Round, join = StrokeJoin.Round),
+                )
+                drawCircle(tint, 2.9f * u, Offset(12f * u, 12f * u), style = Stroke(1.8f * u))
             }
             GlyphKind.PIN -> {
                 drawPath(pinPath(Offset(12f * u, 21f * u), 6.5f * u), tint, style = stroke)

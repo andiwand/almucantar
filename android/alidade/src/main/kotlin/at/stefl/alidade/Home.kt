@@ -57,10 +57,13 @@ import androidx.compose.ui.unit.sp
 import at.stefl.almucantar.core.SightOptions
 import at.stefl.almucantar.core.lineOfSight
 import at.stefl.almucantar.core.sight
+import at.stefl.almucantar.shared.AboutGroup
 import at.stefl.almucantar.shared.FirstStart
 import at.stefl.almucantar.shared.GlyphKind
-import at.stefl.almucantar.shared.PrivacyLink
 import at.stefl.almucantar.shared.RoundButton
+import at.stefl.almucantar.shared.Sheet
+import at.stefl.almucantar.shared.SheetTitle
+import at.stefl.almucantar.shared.TERRAIN_SOURCE
 import at.stefl.almucantar.shared.WideButton
 import at.stefl.almucantar.shared.onSky
 import at.stefl.almucantar.shared.wallClockTime
@@ -145,16 +148,24 @@ fun HomeScreen(model: Model, here: Here) {
             top = insets.calculateTopPadding() + 10.dp,
             bottom = insets.calculateBottomPadding() + 24.dp,
         )
+    var settings by remember { mutableStateOf(false) }
+    val buttons: @Composable () -> Unit = {
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+        ) {
+            RoundButton(
+                GlyphKind.BOOKMARK,
+                "Your kept shots and places",
+                { model.go(Screen.Kept) },
+                onSky = false,
+            )
+            RoundButton(GlyphKind.GEAR, "Settings", { settings = true }, onSky = false)
+        }
+    }
     val head: @Composable () -> Unit = {
         Column(Modifier.padding(bottom = 6.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                RoundButton(
-                    GlyphKind.BOOKMARK,
-                    "Your kept shots and places",
-                    { model.go(Screen.Kept) },
-                    onSky = false,
-                )
-            }
+            if (!landscape) buttons()
             Sentence(
                 sentence(model.plan, model.landmarkWord, model.spotWord, daysWord(model)),
                 Modifier.padding(start = 6.dp, end = 6.dp, top = 2.dp, bottom = 8.dp),
@@ -198,6 +209,8 @@ fun HomeScreen(model: Model, here: Here) {
                     ),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                // The buttons are at the top right of the screen.
+                item(key = "buttons") { buttons() }
                 foundItems(model, found, zone)
             }
         }
@@ -213,6 +226,22 @@ fun HomeScreen(model: Model, here: Here) {
         }
     }
     model.word?.let { WordSheet(model, it, here) { model.word = null } }
+    if (settings) SettingsSheet(model) { settings = false }
+}
+
+/** The settings: the privacy policy and the sources of the data. */
+@Composable
+private fun SettingsSheet(model: Model, onClose: () -> Unit) {
+    Sheet("Settings", onClose) {
+        SheetTitle("Settings")
+        AboutGroup(
+            listOfNotNull(
+                "Maps: © OpenStreetMap contributors, Natural Earth (public domain)",
+                TERRAIN_SOURCE.attribution,
+                model.sky?.stars?.attribution,
+            )
+        )
+    }
 }
 
 /** The plan as a sentence. Each word of the plan has a dotted line and opens its choices. */
@@ -520,7 +549,6 @@ private fun LazyListScope.foundItems(model: Model, found: Found, zone: ZoneId) {
         is Found.Moments -> momentItems(model, found.list, zone)
         is Found.Eclipses -> eclipseItems(model, found, zone)
     }
-    item(key = "privacy") { Box(Wide) { PrivacyLink(color = Shade.muted) } }
 }
 
 private fun LazyListScope.shotItems(model: Model, found: Found.Shots, zone: ZoneId) {

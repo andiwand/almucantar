@@ -210,6 +210,11 @@ fun ringThings(sky: SkyAt, stars: StarData, profile: HorizonProfile?): List<Ring
         val d = sky.star(i)
         if (up(d)) add(RingThing(Target.Star(i), d, stars.mag[i].toDouble()))
     }
+    // A galaxy or a cluster is there as soon as the eye sees it: it is not one of many.
+    stars.objects.forEachIndexed { i, o ->
+        val d = sky.skyObject(i)
+        if (o.mag <= limit && up(d)) add(RingThing(Target.ObjectTarget(i), d, o.mag))
+    }
     for (p in sky.planets) {
         if (p.mag <= limit && up(p.direction))
             add(RingThing(Target.PlanetTarget(p.planet), p.direction, p.mag))
@@ -226,11 +231,16 @@ fun ringThings(sky: SkyAt, stars: StarData, profile: HorizonProfile?): List<Ring
 fun StarData.constellationOf(star: Int): Int? =
     constellations.indexOfFirst { c -> c.lines.any { star in it } }.takeIf { it >= 0 }
 
+/** The index of the constellation of an object. */
+fun StarData.constellationOf(o: SkyObject): Int? =
+    constellations.indexOfFirst { it.id == o.constellation }.takeIf { it >= 0 }
+
 /** The constellation that the view brightens for a thing. */
 fun Target.constellation(data: StarData): Int? =
     when (this) {
         is Target.Star -> data.constellationOf(index)
         is Target.ConstellationTarget -> index
+        is Target.ObjectTarget -> data.constellationOf(data.objects[index])
         else -> null
     }
 
@@ -244,8 +254,8 @@ internal fun starColorWord(bv: Double): String =
         else -> "Red"
     }
 
-/** A planet of this magnitude or fainter needs binoculars. */
-private const val BINOCULARS_MAG = 5.3
+/** A planet or an object of this magnitude or fainter needs binoculars. */
+internal const val BINOCULARS_MAG = 5.3
 
 /** What a thing is, in a few words: "Red star in Orion". */
 fun Target.kind(data: StarData, sky: SkyAt): String =
@@ -259,6 +269,10 @@ fun Target.kind(data: StarData, sky: SkyAt): String =
             val mag = sky.planets.first { it.planet == planet }.mag
             if (mag >= BINOCULARS_MAG) "Planet, for binoculars" else "Planet"
         }
+        is Target.ObjectTarget -> {
+            val o = data.objects[index]
+            o.kind + (data.constellationOf(o)?.let { " in ${data.constellations[it].name}" } ?: "")
+        }
         Target.Moon -> MoonPhase.litText(sky.moon.fraction)
         Target.Sun -> "Our star"
         is Target.ConstellationTarget -> "Constellation"
@@ -266,10 +280,10 @@ fun Target.kind(data: StarData, sky: SkyAt): String =
     }
 
 /** The detail of a row of the search: where the thing is, and what helps to find it. */
-internal fun rowText(where: String, planetMag: Double?, moonFraction: Double?): String =
+internal fun rowText(where: String, mag: Double?, moonFraction: Double?): String =
     when {
         moonFraction != null -> "$where, ${MoonPhase.litText(moonFraction)}"
-        planetMag != null && planetMag >= BINOCULARS_MAG -> "$where, for binoculars"
+        mag != null && mag >= BINOCULARS_MAG -> "$where, for binoculars"
         else -> where
     }
 
@@ -278,16 +292,21 @@ fun Target.magnitude(data: StarData, sky: SkyAt): Double? =
     when (this) {
         is Target.Star -> data.mag[index].toDouble()
         is Target.PlanetTarget -> sky.planets.first { it.planet == planet }.mag
+        is Target.ObjectTarget -> data.objects[index].mag
         else -> null
     }
 
-/** Until when a thing is up, or when it comes: "up until 06:36", "rises 19:20". */
+/** True if the thing is over the horizon, or over the terrain if there is a profile. */
+fun Target.isUp(sky: SkyAt, profile: HorizonProfile?): Boolean =
+    direction(sky).let { it.altitudeDeg > horizonAt(profile, it.azimuthDeg) }
+
+/** Until when a thing is up, or when it comes: "Up until 06:36", "Rises 19:20". */
 fun RiseSet.text(up: Boolean, local: (Double) -> String): String =
     when {
-        always == true -> "never sets"
-        always == false -> "does not rise today"
-        up -> set?.let { "up until ${local(it)}" } ?: "up"
-        else -> rise?.let { "rises ${local(it)}" } ?: "down"
+        always == true -> "Never sets"
+        always == false -> "Does not rise today"
+        up -> set?.let { "Up until ${local(it)}" } ?: "Up"
+        else -> rise?.let { "Rises ${local(it)}" } ?: "Down"
     }
 
 /** The direction in words: "Southeast, almost four fists up". */

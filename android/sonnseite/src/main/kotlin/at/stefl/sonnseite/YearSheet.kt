@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -16,6 +17,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -138,24 +140,23 @@ fun YearSheet(
                         { format.format(LocalDate.ofYearDay(today.year, it)) },
                     )
             }
-        if (h != null) {
-            val textPx = with(LocalDensity.current) { 12.sp.toPx() }
-            val months = monthName()
-            val names = listOf(1, 3, 5, 7, 9, 11).map { months.format(LocalDate.of(2026, it, 1)) }
-            val marks =
-                dates.orEmpty().map {
-                    date(it.unixUtc).let { d -> (d.dayOfYear - 1) / 365f to shortDate().format(d) }
-                }
-            Canvas(
-                Modifier.padding(top = 18.dp, bottom = 12.dp)
-                    .fillMaxWidth()
-                    .height(190.dp)
-                    .semantics { contentDescription = season }
-            ) {
-                drawYear(h, mark.altitudeDeg.toFloat(), marks, names, skin.accent, textPx)
+        // Each part has its space from the start, so nothing moves when the answer comes.
+        val textPx = with(LocalDensity.current) { 12.sp.toPx() }
+        val months = monthName()
+        val names = listOf(1, 3, 5, 7, 9, 11).map { months.format(LocalDate.of(2026, it, 1)) }
+        val marks =
+            dates.orEmpty().map {
+                date(it.unixUtc).let { d -> (d.dayOfYear - 1) / 365f to shortDate().format(d) }
             }
+        Canvas(
+            Modifier.padding(top = 18.dp, bottom = 12.dp).fillMaxWidth().height(190.dp).semantics {
+                contentDescription = season
+            }
+        ) {
+            if (h != null)
+                drawYear(h, mark.altitudeDeg.toFloat(), marks, names, skin.accent, textPx)
         }
-        Text(season, color = skin.ink, fontSize = 17.sp)
+        Text(season, color = skin.ink, fontSize = 17.sp, minLines = 2)
         // The next date first: it is the one that the user waits for.
         dates
             .orEmpty()
@@ -167,6 +168,20 @@ fun YearSheet(
                     { onShow(match.unixUtc) },
                     Modifier.padding(top = if (i == 0) 18.dp else 10.dp).fillMaxWidth(),
                     primary = i == 0,
+                )
+            }
+        // Without a date, and while the app looks for them, the two buttons keep their space.
+        if (mark.altitudeDeg >= 0)
+            for (i in dates.orEmpty().size..1) {
+                WideButton(
+                    "…",
+                    {},
+                    Modifier.padding(top = if (i == 0) 18.dp else 10.dp)
+                        .fillMaxWidth()
+                        .alpha(if (dates == null) 1f else 0f)
+                        .clearAndSetSemantics {},
+                    primary = i == 0,
+                    enabled = false,
                 )
             }
     }

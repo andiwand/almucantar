@@ -154,9 +154,9 @@ class NightTest {
     @Test
     fun theTextTellsUntilWhen() {
         val clock = { t: Double -> "t${t.toInt()}" }
-        assertEquals("up until t2", RiseSet(1.0, 2.0, null).text(true, clock))
-        assertEquals("rises t1", RiseSet(1.0, 2.0, null).text(false, clock))
-        assertEquals("never sets", RiseSet(null, null, true).text(true, clock))
-        assertEquals("does not rise today", RiseSet(null, null, false).text(false, clock))
+        assertEquals("Up until t2", RiseSet(1.0, 2.0, null).text(true, clock))
+        assertEquals("Rises t1", RiseSet(1.0, 2.0, null).text(false, clock))
+        assertEquals("Never sets", RiseSet(null, null, true).text(true, clock))
+        assertEquals("Does not rise today", RiseSet(null, null, false).text(false, clock))
     }
 }

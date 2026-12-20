@@ -1,5 +1,6 @@
 package at.stefl.sonnseite
 
+import at.stefl.almucantar.core.AzimuthCrossing
 import at.stefl.almucantar.core.Horizontal
 import at.stefl.almucantar.shared.TappedObject
 import java.time.ZoneId
@@ -13,8 +14,8 @@ class AnswerTest {
     @Test
     fun aRoughTimeIsRoundedToFiveMinutes() {
         val t = 16 * 3600.0 + 56 * 60 + 20
-        assertEquals("16:56", bubbleTime(t, utc, rough = false))
-        assertEquals("about 16:55", bubbleTime(t, utc, rough = true))
+        assertEquals("16:56", markTime(t, utc, rough = false))
+        assertEquals("about 16:55", markTime(t, utc, rough = true))
     }
 
     @Test
@@ -55,13 +56,29 @@ class AnswerTest {
     }
 
     @Test
-    fun theBubbleTellsWhereTheSunIs() {
-        assertEquals("sun at your mark", bubbleDetail(20.5, 20.0, hidden = false, rough = null))
-        assertEquals("sun above your mark", bubbleDetail(20.6, 20.0, hidden = false, rough = null))
-        assertEquals("sun below your mark", bubbleDetail(19.0, 20.0, hidden = false, rough = null))
-        assertEquals("sun behind the mountains", bubbleDetail(5.0, 20.0, true, "±20°"))
-        assertEquals("sun below the horizon", bubbleDetail(-1.0, 20.0, true, null))
-        assertEquals("±20°", bubbleDetail(20.0, 20.0, false, "±20°"))
-        assertEquals("not on this day", bubbleDetail(null, 20.0, false, null))
+    fun theBarTellsWhereTheSunIs() {
+        assertEquals("sun at your mark", markDetail(20.5, 20.0, hidden = false, rough = null))
+        assertEquals("sun above your mark", markDetail(20.6, 20.0, hidden = false, rough = null))
+        assertEquals("sun below your mark", markDetail(19.0, 20.0, hidden = false, rough = null))
+        assertEquals("sun behind the mountains", markDetail(5.0, 20.0, true, "±20°"))
+        assertEquals("sun below the horizon", markDetail(-1.0, 20.0, true, null))
+        assertEquals("±20°", markDetail(20.0, 20.0, false, "±20°"))
+        assertEquals("on this day", markDetail(null, 20.0, false, null))
+    }
+
+    @Test
+    fun theBarHasTwoLinesInEachState() {
+        val mark = Horizontal(200.0, 20.0)
+        val crossing = AzimuthCrossing(16 * 3600.0 + 56 * 60, Horizontal(200.0, 25.0))
+        assertEquals(
+            "16:56" to "sun above your mark",
+            barText(crossing, mark, false, utc, null, 4.0),
+        )
+        assertEquals("about 16:55" to "±40 min", barText(crossing, mark, false, utc, 10.0, 4.0))
+        assertEquals("No sun here" to "on this day", barText(null, mark, false, utc, null, 4.0))
+        assertEquals(
+            "Aim at the sky" to "to see when the sun gets there",
+            barText(crossing, null, false, utc, null, 4.0),
+        )
     }
 }

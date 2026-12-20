@@ -5,6 +5,19 @@ The changes in the Android app Sternstunde that a user notices. Each release has
 
 ## Unreleased
 
+- The panel at the bottom keeps its size. It does not grow or shrink when you turn the phone, change the
+  day or the time, or find another star. In landscape, the details open beside it.
+- The name in the panel is calm: another star must stay in the ring for a moment. While the panel is
+  open, or while you look at another time, the panel stays with its star until you tap the cross.
+- Facts about the stars, the planets, the sun, and the moon: how far away they are, when their light
+  left, how bright they really are, and for the well-known ones the age or the size. Pull the panel
+  up and tap "About".
+- 15 galaxies, nebulae, and star clusters, for example the Andromeda Galaxy, the Orion Nebula, and the
+  Pleiades. The search also finds them by their number, for example "M31".
+- The settings have their own button at the top right, the gear. The panel of the place has only the
+  place.
+- A star behind the mountains now shows when it rises, not until when it is up.
+
 ## 0.6.0 - 2026-12-20
 
 - A new look: the sky has the whole screen. The place is at the top left, the compass at the top

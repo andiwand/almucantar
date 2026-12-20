@@ -1,6 +1,7 @@
 package at.stefl.almucantar.shared
 
 import android.Manifest
+import android.content.res.Configuration
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -13,6 +14,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -28,12 +30,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -52,7 +58,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
@@ -61,12 +70,18 @@ import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.toSize
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 
@@ -140,6 +155,102 @@ fun RoundButton(
     }
 }
 
+/**
+ * A text in a slot: one line with the height [lineHeight], also while the text is empty, so nothing
+ * moves when the text changes. The digits have one width. A text that is too long gets smaller down
+ * to [smallest], and then it ends with an ellipsis.
+ */
+@Composable
+fun SlotText(
+    text: String,
+    fontSize: TextUnit,
+    lineHeight: TextUnit,
+    modifier: Modifier = Modifier,
+    color: Color = LocalSkin.current.ink,
+    fontWeight: FontWeight = FontWeight.Normal,
+    smallest: TextUnit = fontSize,
+) {
+    Box(
+        modifier.height(with(LocalDensity.current) { lineHeight.toDp() }),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        BasicText(
+            text,
+            // The text measures its size only with the width. The slot has the height.
+            Modifier.wrapContentHeight(unbounded = true),
+            style =
+                TextStyle(
+                    color = color,
+                    fontSize = fontSize,
+                    fontWeight = fontWeight,
+                    lineHeight = lineHeight,
+                    lineHeightStyle =
+                        LineHeightStyle(
+                            LineHeightStyle.Alignment.Center,
+                            LineHeightStyle.Trim.None,
+                        ),
+                    fontFeatureSettings = "tnum",
+                ),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            autoSize =
+                if (smallest == fontSize) null
+                else TextAutoSize.StepBased(smallest, fontSize, 0.5.sp),
+        )
+    }
+}
+
+/**
+ * The way back to now. It keeps its space while the app shows the time now ([visible] is false).
+ */
+@Composable
+fun NowButton(visible: Boolean, onNow: () -> Unit) {
+    val skin = LocalSkin.current
+    Text(
+        "Now",
+        if (visible)
+            Modifier.clip(CircleShape)
+                .background(skin.accent)
+                .clickable(role = Role.Button, onClickLabel = "go back to now") { onNow() }
+                .padding(horizontal = 16.dp, vertical = 10.dp)
+        else
+            Modifier.graphicsLayer { alpha = 0f }
+                .clearAndSetSemantics {}
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+        color = skin.onAccent,
+        fontSize = 15.sp,
+        lineHeight = 20.sp,
+        fontWeight = FontWeight.Bold,
+        maxLines = 1,
+    )
+}
+
+/**
+ * The controls at the top of a sky view: the place, the compass, and the settings at the border.
+ * The [compass] gets the largest width that leaves room for the other two.
+ */
+@Composable
+fun TopBar(
+    place: String,
+    onPlace: () -> Unit,
+    onSettings: () -> Unit,
+    compass: (@Composable (Modifier) -> Unit)? = null,
+) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        // The place always has room for some letters: the text of the compass gets smaller first.
+        val room = maxWidth - 48.dp - 108.dp - 16.dp
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Box(Modifier.weight(1f)) { PlacePill(place, onPlace) }
+            compass?.invoke(Modifier.widthIn(max = room))
+            RoundButton(GlyphKind.GEAR, "Settings", onSettings)
+        }
+    }
+}
+
 /** The name of the place, top left. A tap opens the place sheet. */
 @Composable
 fun PlacePill(name: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
@@ -150,7 +261,7 @@ fun PlacePill(name: String, onClick: () -> Unit, modifier: Modifier = Modifier) 
             .clip(CircleShape)
             .background(skin.glass, CircleShape)
             .border(1.dp, glassBorder, CircleShape)
-            .clickable(role = Role.Button, onClickLabel = "change the place and the view") {
+            .clickable(role = Role.Button, onClickLabel = "change the place") {
                 onClick()
             }
             .padding(start = 12.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
@@ -217,9 +328,26 @@ fun GripBar(modifier: Modifier = Modifier) {
     )
 }
 
+/** The size of the window. A size from the configuration can be without the system bars. */
+@Composable
+fun windowSize(): DpSize =
+    with(LocalDensity.current) { LocalWindowInfo.current.containerSize.toSize().toDpSize() }
+
+/** True in landscape with little room, for example with large text: the strips are lower then. */
+@Composable
+fun isDockCramped(): Boolean {
+    val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    return landscape && windowSize().height / LocalDensity.current.fontScale < 340.dp
+}
+
+/** The width of a dock in landscape on a screen of the width [screen]: the center stays free. */
+fun sideDockWidth(screen: Dp): Dp = (screen / 2 - 90.dp).coerceIn(280.dp, 340.dp)
+
 /**
  * The dock at the bottom of a sky view. A pull up or down on it calls [onExpand]; [expandLabel]
- * gives the same action to the screen reader.
+ * gives the same action to the screen reader. The open dock also has [more], which scrolls if there
+ * is no room for it, or always in the height [moreHeight]. With a [sideWidth] (landscape), the
+ * closed dock has this width, and [more] opens beside the content and not below it.
  */
 @Composable
 fun Dock(
@@ -227,14 +355,18 @@ fun Dock(
     expandLabel: String? = null,
     onExpand: ((Boolean) -> Unit)? = null,
     expanded: Boolean = false,
+    sideWidth: Dp? = null,
+    moreHeight: Dp? = null,
+    more: (@Composable ColumnScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val skin = LocalSkin.current
+    val open = expanded && more != null
     val expand by rememberUpdatedState(onExpand)
     val shape = RoundedCornerShape(30.dp)
     Column(
         modifier
-            .widthIn(max = 480.dp)
+            .widthIn(max = sideWidth?.let { if (open) it * 2 else it } ?: 480.dp)
             .fillMaxWidth()
             .clip(shape)
             .background(skin.glass, shape)
@@ -250,7 +382,7 @@ fun Dock(
                     if (moved > 24.dp.toPx()) expand?.invoke(false)
                 }
             }
-            .padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
+            .padding(start = 16.dp, end = 16.dp, bottom = if (isDockCramped()) 6.dp else 12.dp)
     ) {
         if (onExpand != null) {
             Box(
@@ -271,7 +403,29 @@ fun Dock(
         } else {
             Spacer(Modifier.height(12.dp))
         }
-        content()
+        if (sideWidth == null) {
+            content()
+            if (open)
+                Column(
+                    Modifier.weight(1f, fill = false)
+                        .then(if (moreHeight != null) Modifier.height(moreHeight) else Modifier)
+                        .verticalScroll(rememberScrollState()),
+                    content = more,
+                )
+        } else {
+            val inner = sideWidth - 32.dp
+            Box(if (open) Modifier.fillMaxWidth() else Modifier) {
+                Column(Modifier.width(inner), content = content)
+                // The height is the one of the closed dock.
+                if (open)
+                    Column(
+                        Modifier.matchParentSize()
+                            .padding(start = inner + 20.dp)
+                            .verticalScroll(rememberScrollState()),
+                        content = more,
+                    )
+            }
+        }
     }
 }
 
@@ -339,7 +493,7 @@ fun SheetTitle(text: String, detail: String? = null) {
     val skin = LocalSkin.current
     Text(
         text,
-        Modifier.semantics { heading() },
+        Modifier.padding(bottom = 4.dp).semantics { heading() },
         color = skin.ink,
         fontSize = 25.sp,
         lineHeight = 30.sp,

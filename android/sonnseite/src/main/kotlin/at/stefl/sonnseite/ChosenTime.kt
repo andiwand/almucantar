@@ -34,21 +34,3 @@ internal fun yearPart(day: Int): Float = ((day - YEAR_DAYS.first) / YEAR_SPAN).c
 
 /** The day at a place of the year strip. */
 internal fun yearDay(part: Float): Int = (part * YEAR_SPAN).roundToInt() + YEAR_DAYS.first
-
-/** The place of the bubble beside the mark, in dp. [left] is from the left border. */
-internal class BubbleSpan(val left: Float, val minWidth: Float, val maxWidth: Float)
-
-private const val BUBBLE_GAP_DP = 20f
-private const val BUBBLE_BORDER_DP = 12f
-
-/**
- * Where the bubble is on a screen of the width [screenDp]: to the right of the mark, which is in
- * the center. On a narrow screen it is narrower, and it never goes over the border. [widthDp] is
- * its width, when it is known.
- */
-internal fun bubbleSpan(screenDp: Float, widthDp: Float? = null): BubbleSpan {
-    val start = screenDp / 2 + BUBBLE_GAP_DP
-    val max = (screenDp - BUBBLE_BORDER_DP - start).coerceIn(140f, 188f)
-    val left = minOf(start, screenDp - BUBBLE_BORDER_DP - (widthDp ?: max))
-    return BubbleSpan(left.coerceAtLeast(0f), minOf(170f, max), max)
-}

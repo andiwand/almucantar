@@ -103,11 +103,15 @@ fun alignCandidates(sky: SkyAt, stars: StarData): List<AlignCandidate> = buildLi
     add(AlignCandidate(Target.Sun, sky.sun, -26.0))
 }
 
-/** The selected object as a candidate, if the user can tap it: not a constellation or a region. */
+/**
+ * The selected object as a candidate, if the user can tap it: not a constellation, a galaxy, or a
+ * region.
+ */
 fun alignSelected(selected: Target?, sky: SkyAt): AlignCandidate? =
     when (selected) {
         null,
         is Target.ConstellationTarget,
+        is Target.ObjectTarget,
         Target.GalacticCenter -> null
         else -> AlignCandidate(selected, selected.direction(sky), 0.0)
     }

@@ -48,19 +48,4 @@ class ChosenTimeTest {
         assertNull(answer.datesFor(Horizontal(120.0, 30.0)))
         assertNull(null.datesFor(mark))
     }
-
-    @Test
-    fun theBubbleStaysOnTheScreen() {
-        for (screen in listOf(320f, 360f, 393f, 411f, 480f, 900f)) {
-            val span = bubbleSpan(screen)
-            assertTrue(span.minWidth <= span.maxWidth)
-            for (width in listOf(span.minWidth, span.maxWidth)) {
-                val left = bubbleSpan(screen, width).left
-                assertTrue("$screen", left + width <= screen - 12f)
-                assertTrue("$screen", left >= screen / 2)
-            }
-        }
-        assertEquals(188f, bubbleSpan(480f).maxWidth, 0f)
-        assertEquals(148f, bubbleSpan(360f).maxWidth, 0f)
-    }
 }

@@ -46,6 +46,9 @@ import kotlinx.coroutines.withContext
 /** The list of what is up has the stars to this magnitude. */
 private const val UP_STAR_MAG = 1.3f
 
+/** These objects are in the list too: everybody looks for them. */
+private val UP_OBJECTS = setOf("M45", "M31", "M42")
+
 /** A thing lower than this is in the haze, so the list does not have it. */
 private const val UP_MIN_DEG = 5.0
 
@@ -56,17 +59,50 @@ private fun fold(text: String) =
     Normalizer.normalize(text, Normalizer.Form.NFD).replace(MARKS, "").lowercase()
 
 /** An entry of the search: the name, the kind, the target, and the folded name. */
-private class FindEntry(val name: String, val kind: String, val target: Target) {
-    val key = fold(name)
+internal class FindEntry(
+    val name: String,
+    val kind: String,
+    val target: Target,
+    /** The name in a catalogue, for example "M31". */
+    val id: String? = null,
+) {
+    private val key = fold(name)
+    private val idKey = id?.let { fold(it).replace(" ", "") }
+
+    /** How well the folded text [q] fits: 0 is the best, and null is not at all. */
+    fun rank(q: String): Int? {
+        val short = q.replace(" ", "")
+        return when {
+            idKey == short -> 0
+            key.startsWith(q) -> 1
+            idKey != null && idKey.startsWith(short) -> 1
+            q in key -> 2
+            else -> null
+        }
+    }
 }
 
-private fun entries(stars: StarData): List<FindEntry> =
+/** The entries that fit to a text, the best first. */
+internal fun findEntries(entries: List<FindEntry>, text: String): List<FindEntry> {
+    val q = fold(text.trim())
+    return entries
+        .mapNotNull { e -> e.rank(q)?.let { it to e } }
+        .sortedBy { it.first }
+        .map { it.second }
+        .take(20)
+}
+
+internal fun entries(stars: StarData): List<FindEntry> =
     PLANETS.map { FindEntry(it.second.first, "Planet", Target.PlanetTarget(it.first)) } +
         listOf(
             FindEntry("Moon", "Moon", Target.Moon),
             FindEntry("Sun", "Star", Target.Sun),
             FindEntry("Milky Way center", "Milky Way", Target.GalacticCenter),
         ) +
+        stars.objects.mapIndexed { i, o ->
+            val kind = if (o.mag >= BINOCULARS_MAG) "${o.kind}, for binoculars" else o.kind
+            FindEntry(o.name, kind, Target.ObjectTarget(i), o.id)
+        } +
         stars.constellations.mapIndexed { i, c ->
             FindEntry(c.name, "Constellation", Target.ConstellationTarget(i))
         } +
@@ -91,6 +127,10 @@ private fun upThings(
         for (i in 0 until stars.size) {
             if (stars.mag[i] > UP_STAR_MAG) break
             if (i in stars.names) add(Target.Star(i) to StarLook.color(stars.bv[i]))
+        }
+        stars.objects.forEachIndexed { i, o ->
+            if (o.mag <= UP_STAR_MAG || o.id in UP_OBJECTS)
+                add(Target.ObjectTarget(i) to Color(200, 215, 255))
         }
     }
     return targets
@@ -140,7 +180,7 @@ fun FindPage(
             Modifier.align(Alignment.TopCenter).widthIn(max = 560.dp).fillMaxSize(),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            SearchField(query, { query = it }, "Star, planet, constellation") {
+            SearchField(query, { query = it }, "Star, planet, galaxy") {
                 RoundButton(GlyphKind.CLEAR, "Close the search", onClose, onSky = false)
             }
             LazyColumn(Modifier.fillMaxSize()) {
@@ -167,11 +207,7 @@ fun FindPage(
                         }
                     }
                 } else {
-                    val found =
-                        entries
-                            .filter { q in it.key }
-                            .sortedBy { if (it.key.startsWith(q)) 0 else 1 }
-                            .take(20)
+                    val found = findEntries(entries, query)
                     if (found.isEmpty()) {
                         item {
                             Text(
@@ -196,7 +232,12 @@ fun FindPage(
                                 fontSize = 17.sp,
                                 fontWeight = FontWeight.Medium,
                             )
-                            Text(entry.kind, color = skin.soft, fontSize = 14.sp)
+                            Text(
+                                entry.kind,
+                                Modifier.padding(start = 12.dp),
+                                color = skin.soft,
+                                fontSize = 14.sp,
+                            )
                         }
                     }
                 }
@@ -242,7 +283,7 @@ private fun UpRow(
                 Text(
                     rowText(
                         whereText(direction),
-                        (thing.target as? Target.PlanetTarget)?.magnitude(stars, sky),
+                        thing.target.magnitude(stars, sky),
                         sky.moon.fraction.takeIf { thing.target == Target.Moon },
                     ),
                     color = skin.soft,

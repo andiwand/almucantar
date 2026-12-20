@@ -1,24 +1,19 @@
 package at.stefl.sternstunde
 
 import android.content.Context
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.content.edit
+import at.stefl.almucantar.shared.AboutGroup
 import at.stefl.almucantar.shared.LensCorrectionRow
 import at.stefl.almucantar.shared.LensStore
-import at.stefl.almucantar.shared.LocalSkin
-import at.stefl.almucantar.shared.PrivacyLink
 import at.stefl.almucantar.shared.Sheet
 import at.stefl.almucantar.shared.SheetGroup
 import at.stefl.almucantar.shared.SheetRow
+import at.stefl.almucantar.shared.SheetSwitch
 import at.stefl.almucantar.shared.SheetTitle
 import at.stefl.almucantar.shared.TERRAIN_SOURCE
 
@@ -48,6 +43,8 @@ class Settings(
     val red: BooleanSetting,
     /** True after the app offered the red light, so it does that only once. */
     val redOffered: BooleanSetting,
+    /** The facts of the thing are folded out in the open dock. */
+    val facts: BooleanSetting,
 )
 
 @Composable
@@ -64,30 +61,51 @@ fun rememberSettings(): Settings {
             setting("terrain", true),
             setting("red", false),
             setting("red_offered", false),
+            setting("facts", false),
         )
     }
 }
 
 /**
  * The settings of the demo mode of the store screenshots: the constellation lines, no terrain (the
- * demo mode downloads nothing), and the red light of [scene]. A change is never stored.
+ * demo mode downloads nothing), and the red light and the facts of [scene]. A change is never
+ * stored.
  */
 fun demoSettings(scene: ScreenshotScene): Settings {
     fun fixed(value: Boolean) = BooleanSetting(mutableStateOf(value)) {}
-    return Settings(fixed(true), fixed(false), fixed(scene.red), fixed(true))
+    return Settings(fixed(true), fixed(false), fixed(scene.red), fixed(true), fixed(scene.facts))
 }
 
-/** The camera lens, the privacy policy, and the sources of the data. */
+/**
+ * The settings: the red light (always first, so no row moves), what the view shows, the camera
+ * lens, the privacy policy, and the sources of the data.
+ */
 @Composable
-fun MoreSheet(
+fun SettingsSheet(
+    settings: Settings,
     lens: LensStore,
     stars: String,
     onLens: () -> Unit,
     onTap: () -> Unit,
     onClose: () -> Unit,
 ) {
-    Sheet("Camera lens, privacy, sources", onClose) {
-        SheetTitle("Camera lens")
+    Sheet("Settings", onClose) {
+        SheetTitle("Settings")
+        SheetSwitch(
+            "Red light",
+            settings.red.value,
+            { settings.red.value = it },
+            "Keeps your eyes used to the dark",
+        )
+        SheetGroup("This view")
+        SheetSwitch("Constellation lines", settings.lines.value, { settings.lines.value = it })
+        SheetSwitch(
+            "Mountains on the horizon",
+            settings.terrain.value,
+            { settings.terrain.value = it },
+            "Loads 2–5 MB of elevation data for each 1° area",
+        )
+        SheetGroup("Camera lens")
         SheetRow(
             "Check the lens",
             detail = "Tap bright stars at several places of the camera image",
@@ -99,18 +117,12 @@ fun MoreSheet(
             detail = "Tap a bright star, a planet, or the moon in the camera image",
             onClick = onTap,
         )
-        SheetGroup("Privacy")
-        PrivacyLink()
-        SheetGroup("Sources")
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            for (line in
-                listOf(
-                    stars,
-                    TERRAIN_SOURCE.attribution,
-                    "Maps: Natural Earth (public domain), © OpenStreetMap contributors",
-                )) {
-                Text(line, color = LocalSkin.current.soft, fontSize = 14.sp)
-            }
-        }
+        AboutGroup(
+            listOf(
+                stars,
+                TERRAIN_SOURCE.attribution,
+                "Maps: Natural Earth (public domain), © OpenStreetMap contributors",
+            )
+        )
     }
 }

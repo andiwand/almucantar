@@ -2,6 +2,7 @@ package at.stefl.sternstunde
 
 import android.Manifest
 import android.content.res.Configuration
+import android.os.SystemClock
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -16,12 +17,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
@@ -38,11 +37,12 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
@@ -57,6 +57,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import at.stefl.almucantar.core.HorizonProfile
 import at.stefl.almucantar.core.ScreenRotation
 import at.stefl.almucantar.core.View
 import at.stefl.almucantar.core.cameraFromFov
@@ -66,6 +70,7 @@ import at.stefl.almucantar.shared.CompassButton
 import at.stefl.almucantar.shared.Dock
 import at.stefl.almucantar.shared.FirstStart
 import at.stefl.almucantar.shared.FixedHeading
+import at.stefl.almucantar.shared.Glyph
 import at.stefl.almucantar.shared.GlyphKind
 import at.stefl.almucantar.shared.LensScreen
 import at.stefl.almucantar.shared.LineUp
@@ -74,17 +79,18 @@ import at.stefl.almucantar.shared.MilkyWay
 import at.stefl.almucantar.shared.MoonPhase
 import at.stefl.almucantar.shared.NightObject
 import at.stefl.almucantar.shared.Note
+import at.stefl.almucantar.shared.NowButton
 import at.stefl.almucantar.shared.OrientationFrame
 import at.stefl.almucantar.shared.PlacePanel
-import at.stefl.almucantar.shared.PlacePill
 import at.stefl.almucantar.shared.PlaceSheet
 import at.stefl.almucantar.shared.RoundButton
-import at.stefl.almucantar.shared.SheetSwitch
 import at.stefl.almucantar.shared.Skin
+import at.stefl.almucantar.shared.SlotText
 import at.stefl.almucantar.shared.Strip
 import at.stefl.almucantar.shared.StripStep
 import at.stefl.almucantar.shared.TappedObject
 import at.stefl.almucantar.shared.TerrainLines
+import at.stefl.almucantar.shared.TopBar
 import at.stefl.almucantar.shared.ViewCamera
 import at.stefl.almucantar.shared.WideButton
 import at.stefl.almucantar.shared.centerDirection
@@ -92,6 +98,7 @@ import at.stefl.almucantar.shared.corrected
 import at.stefl.almucantar.shared.drawHill
 import at.stefl.almucantar.shared.drawStripLabel
 import at.stefl.almucantar.shared.errorText
+import at.stefl.almucantar.shared.isDockCramped
 import at.stefl.almucantar.shared.onSky
 import at.stefl.almucantar.shared.rememberCompassAsks
 import at.stefl.almucantar.shared.rememberDisplayRotation
@@ -103,6 +110,8 @@ import at.stefl.almucantar.shared.rememberPlace
 import at.stefl.almucantar.shared.rememberTerrain
 import at.stefl.almucantar.shared.rememberTimeZone
 import at.stefl.almucantar.shared.shortPlaceName
+import at.stefl.almucantar.shared.sideDockWidth
+import at.stefl.almucantar.shared.windowSize
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -133,6 +142,9 @@ private const val MESSAGE_MS = 8000L
 /** The app offers the red light when the sky is fully dark. */
 private const val RED_LIGHT_SUN_DEG = -18.0
 
+/** The app looks again at the ring after this time. */
+private const val RING_STEP_MS = 50L
+
 /** The dates of the strip of the year, from today. */
 private val YEAR_DAYS = -60..365
 private const val YEAR_STEP_DAYS = 5
@@ -150,7 +162,7 @@ val StarSkin =
 enum class Over {
     PLACE,
     MAP,
-    MORE,
+    SETTINGS,
     FIND,
     LINE_UP,
     LENS,
@@ -287,7 +299,17 @@ private fun StarView(
     // The zoom of the sky view: a pinch changes it, a double tap resets it. The camera view has the
     // field of view of the lens, so the zoom does not change it.
     var zoom by remember { mutableDoubleStateOf(1.0) }
+    val hold = remember { RingHold() }
+    // The thing in the ring, and true while the dock stays with it.
     var inRing by remember { mutableStateOf<Target?>(null) }
+    var following by remember { mutableStateOf(false) }
+    // The user drags a strip, or changed the time in another way since the last look at the ring.
+    var dragging by remember { mutableStateOf(false) }
+    var changed by remember { mutableStateOf(false) }
+    val show = { t: Double ->
+        chosen = t
+        changed = true
+    }
     val compassAsks = rememberCompassAsks(tracker)
 
     when (over) {
@@ -439,22 +461,44 @@ private fun StarView(
             if (cameraOn && viewCamera != null) base.corrected(lens.correction) else base
         }
 
-    // The thing in the ring. The name has a hysteresis, so it needs the last one.
-    val center = view?.centerDirection()
+    // The thing in the ring. The hold keeps it calm, and it needs the time also if nothing moves.
     val things = remember(sky, profile) { ringThings(sky, stars, profile) }
-    val centerKey = center?.let { (it.azimuthDeg * 5).roundToInt() to (it.altitudeDeg * 5).toInt() }
-    val ringDeg =
-        view?.camera?.let {
-            val half = minOf(size.width / it.fx, size.height / it.fy) / 2
-            ringRadiusDeg(2 * Math.toDegrees(atan(half)))
-        } ?: 0.0
-    // The camera changes its focal length a little with each focus.
-    LaunchedEffect(centerKey, things, (ringDeg * 20).roundToInt()) {
-        inRing = center?.takeIf { ringDeg > 0 }?.let { pickInRing(inRing, things, it, ringDeg) }
+    val look by rememberUpdatedState {
+        val center = view?.centerDirection()
+        val camera = view?.camera
+        val picked =
+            if (center == null || camera == null) null
+            else {
+                val half = minOf(size.width / camera.fx, size.height / camera.fy) / 2
+                val radius = ringRadiusDeg(2 * Math.toDegrees(atan(half)))
+                pickInRing(hold.shown, things, center, radius)
+            }
+        hold.update(
+            SystemClock.elapsedRealtime() / 1000.0,
+            picked,
+            open = expanded,
+            otherTime = chosen != null,
+            dragging = dragging || changed,
+        )
+        changed = false
+        inRing = hold.shown
+        following = hold.following
+    }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(hold, lifecycle) {
+        // Not in the background.
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                look()
+                delay(RING_STEP_MS)
+            }
+        }
     }
     val shown = held ?: inRing
 
-    // The height of the thing over the night, and its rise and set, in the background.
+    // The height of the thing over the night, and its rise and set, in the background. The old
+    // values stay until the new ones are there, so the strip does not go flat and the text does not
+    // flicker.
     val thingNight by
         produceState<ThingNight?>(null, shown, night, profile) {
             value = shown?.let {
@@ -487,7 +531,15 @@ private fun StarView(
     // The objects of the last frame, for a tap.
     val hits = remember { mutableListOf<Hit>() }
     val density = LocalDensity.current.density
-    val onTap = { at: Offset -> if (!pinched) held = nearest(hits, at, 32 * density)?.target }
+    val release = {
+        held = null
+        hold.release()
+        inRing = null
+        following = false
+    }
+    val onTap = { at: Offset ->
+        if (!pinched) nearest(hits, at, 32 * density)?.let { held = it.target } ?: release()
+    }
     val currentOnTap by rememberUpdatedState(onTap)
     val currentFullFov by rememberUpdatedState(fullFov)
 
@@ -569,15 +621,19 @@ private fun StarView(
                 )
                 return@Box
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box(Modifier.weight(1f)) {
-                    PlacePill(shortPlaceName(place), { over = Over.PLACE })
-                }
-                if (tracker.frame != OrientationFrame.NONE) {
-                    val error = errorText(sqrt(tracker.estimate.varianceDeg2), null)
-                    CompassButton(compassAsks, error, { over = Over.LINE_UP })
-                }
-            }
+            val compass: (@Composable (Modifier) -> Unit)? =
+                if (tracker.frame == OrientationFrame.NONE) null
+                else
+                    { modifier ->
+                        val error = errorText(sqrt(tracker.estimate.varianceDeg2), null)
+                        CompassButton(compassAsks, error, { over = Over.LINE_UP }, modifier)
+                    }
+            TopBar(
+                shortPlaceName(place),
+                { over = Over.PLACE },
+                { over = Over.SETTINGS },
+                compass,
+            )
             val note =
                 message
                     ?: placeMessage
@@ -602,48 +658,49 @@ private fun StarView(
                     onNo = { settings.redOffered.value = true },
                 )
             }
+            val window = windowSize()
+            val overNight = thingNight?.takeIf { it.target == shown }
+            val rises = riseSet?.takeIf { it.first == shown }?.second
             Dock(
+                // Below the controls at the top.
                 Modifier.align(if (landscape) Alignment.BottomStart else Alignment.BottomCenter)
-                    .then(if (landscape) Modifier.widthIn(max = 340.dp) else Modifier),
+                    .padding(top = 56.dp),
                 expandLabel = "show more",
                 onExpand = { expanded = it },
                 expanded = expanded,
-            ) {
-                DockHeader(
-                    shown,
-                    held != null,
-                    riseSet?.takeIf { it.first == shown }?.second,
-                    stars,
-                    sky,
-                    zone,
-                    cameraOn,
-                    onRelease = { held = null },
-                    onFind = { over = Over.FIND },
-                    onCamera = { if (cameraOn) cameraOn = false else askForCamera() },
-                )
-                if (chosen != null) {
-                    ChosenTime(time, zone) { chosen = null }
-                }
-                val over1 = thingNight?.takeIf { it.target == shown }
-                NightStrip(night, over1, time, zone) { chosen = it }
-                if (expanded) {
-                    Column(
-                        Modifier.heightIn(max = if (landscape) 120.dp else 420.dp)
-                            .verticalScroll(rememberScrollState())
-                    ) {
+                sideWidth = if (landscape) sideDockWidth(window.width) else null,
+                // The height does not depend on the thing.
+                moreHeight = (window.height * 0.4f).coerceAtMost(420.dp),
+                more = {
+                    if (shown == null) {
+                        Text(
+                            "Put a star in the ring, or tap one.",
+                            Modifier.padding(horizontal = 4.dp, vertical = 14.dp),
+                            color = LocalSkin.current.soft,
+                            fontSize = 16.sp,
+                        )
+                    } else {
                         Details(
                             shown,
-                            over1,
-                            riseSet?.takeIf { it.first == shown }?.second,
+                            overNight,
+                            rises,
                             stars,
                             sky,
-                            profile != null,
+                            profile,
                             zone,
-                        ) {
-                            chosen = it
-                        }
-                        DateStrip(shown, stars, sky, tonight, date, zone) { day ->
-                            chosen =
+                            settings.facts,
+                            show,
+                        )
+                        DateStrip(
+                            shown,
+                            stars,
+                            sky,
+                            tonight,
+                            date,
+                            zone,
+                            onDrag = { dragging = it },
+                        ) { day ->
+                            show(
                                 timeOnNight(
                                     time,
                                     date,
@@ -652,23 +709,39 @@ private fun StarView(
                                     { Night.at(it, place.observer, zone).first },
                                     { Night.of(it, place.observer, zone).endUtc },
                                 )
+                            )
                         }
                     }
-                }
+                },
+            ) {
+                DockHeader(
+                    shown,
+                    held != null || following,
+                    rises,
+                    stars,
+                    sky,
+                    profile,
+                    zone,
+                    cameraOn,
+                    onRelease = release,
+                    onFind = { over = Over.FIND },
+                    onCamera = { if (cameraOn) cameraOn = false else askForCamera() },
+                )
+                ShownTime(time, zone, chosen != null) { chosen = null }
+                NightStrip(
+                    night,
+                    thingNight?.takeIf { shown != null },
+                    time,
+                    zone,
+                    low = landscape,
+                    onDrag = { dragging = it },
+                    onTime = show,
+                )
             }
         }
 
         when (over) {
-            Over.PLACE -> {
-                val dark = sky.sun.altitudeDeg < 0
-                val redSwitch: @Composable () -> Unit = {
-                    SheetSwitch(
-                        "Red light",
-                        settings.red.value,
-                        { settings.red.value = it },
-                        "Keeps your eyes used to the dark",
-                    )
-                }
+            Over.PLACE ->
                 PlaceSheet(
                     place,
                     deviceZone,
@@ -680,36 +753,24 @@ private fun StarView(
                         zone
                             .takeIf { scene == null && it != deviceZone }
                             ?.let { "Times in ${it.id}" },
-                        terrain.status,
+                        (terrain.status ?: "").takeIf { scene == null && settings.terrain.value },
                     ),
                     offline = scene == null,
                     onDrop = { at, name, placeZone -> placeState.drop(at, name, placeZone) },
                     onUseDevice = useDeviceLocation,
                     onMap = { over = Over.MAP },
-                    onMore = { over = Over.MORE },
-                    moreText = "Camera lens, privacy, sources",
                     onClose = { over = null },
                     message = placeMessage,
-                    first = { if (dark) redSwitch() },
-                ) {
-                    SheetSwitch(
-                        "Constellation lines",
-                        settings.lines.value,
-                        { settings.lines.value = it },
-                    )
-                    SheetSwitch(
-                        "Mountains on the horizon",
-                        settings.terrain.value,
-                        { settings.terrain.value = it },
-                        "Loads 2–5 MB of elevation data for each 1° area",
-                    )
-                    if (!dark) redSwitch()
-                }
-            }
-            Over.MORE ->
-                MoreSheet(lens, stars.attribution, { over = Over.LENS }, { over = Over.TAP }) {
-                    over = null
-                }
+                )
+            Over.SETTINGS ->
+                SettingsSheet(
+                    settings,
+                    lens,
+                    stars.attribution,
+                    onLens = { over = Over.LENS },
+                    onTap = { over = Over.TAP },
+                    onClose = { over = null },
+                )
             else -> {}
         }
     }
@@ -776,7 +837,10 @@ private fun RedOffer(modifier: Modifier, onYes: () -> Unit, onNo: () -> Unit) {
     }
 }
 
-/** The name of the thing, what it is, and until when it is up. */
+/**
+ * The name of the thing, what it is, and until when it is up: three lines with a fixed height. The
+ * second and the third line have the whole width, because the buttons need much of it.
+ */
 @Composable
 private fun DockHeader(
     target: Target?,
@@ -784,6 +848,7 @@ private fun DockHeader(
     riseSet: RiseSet?,
     stars: StarData,
     sky: SkyAt,
+    profile: HorizonProfile?,
     zone: ZoneId,
     cameraOn: Boolean,
     onRelease: () -> Unit,
@@ -791,36 +856,40 @@ private fun DockHeader(
     onCamera: () -> Unit,
 ) {
     val skin = LocalSkin.current
+    val day = sky.sun.altitudeDeg > 0
+    val moon =
+        if (sky.moon.direction.altitudeDeg > 0)
+            "The moon is up, ${MoonPhase.litText(sky.moon.fraction)}"
+        else "The moon is down"
+    val (name, what, until) =
+        when {
+            target != null ->
+                Triple(
+                    target.name(stars),
+                    target.kind(stars, sky),
+                    riseSet?.text(target.isUp(sky, profile)) { localTime(it, zone) } ?: "",
+                )
+            day -> Triple("Day", "Drag the strip to the night", moon)
+            else ->
+                Triple(
+                    StarLook.darkness(sky.sun.altitudeDeg),
+                    moon,
+                    "Put a star in the ring to see its name",
+                )
+        }
     Row(
         Modifier.fillMaxWidth().padding(start = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Column(Modifier.weight(1f)) {
-            Text(
-                target?.name(stars) ?: if (sky.sun.altitudeDeg > 0) "Day" else "Night",
-                color = skin.ink,
-                fontSize = 24.sp,
-                lineHeight = 28.sp,
-                fontWeight = FontWeight.Bold,
-            )
-            val detail =
-                if (target == null) {
-                    val moon =
-                        if (sky.moon.direction.altitudeDeg > 0)
-                            "The moon is up, ${MoonPhase.litText(sky.moon.fraction)}"
-                        else "The moon is down"
-                    if (sky.sun.altitudeDeg > 0) "Drag the strip to the night" else moon
-                } else {
-                    val up = target.direction(sky).altitudeDeg > 0
-                    listOfNotNull(
-                            target.kind(stars, sky),
-                            riseSet?.text(up) { localTime(it, zone) },
-                        )
-                        .joinToString(", ")
-                }
-            Text(detail, color = skin.soft, fontSize = 14.5.sp, lineHeight = 19.sp)
-        }
+        SlotText(
+            name,
+            24.sp,
+            30.sp,
+            Modifier.weight(1f),
+            fontWeight = FontWeight.Bold,
+            smallest = 12.sp,
+        )
         if (held) RoundButton(GlyphKind.CLEAR, "Back to the ring", onRelease, onSky = false)
         RoundButton(GlyphKind.SEARCH, "Find", onFind, onSky = false)
         RoundButton(
@@ -832,34 +901,36 @@ private fun DockHeader(
             onSky = false,
         )
     }
+    for (line in listOf(what, until)) {
+        SlotText(
+            line,
+            14.5.sp,
+            19.sp,
+            Modifier.padding(start = 4.dp).fillMaxWidth(),
+            color = skin.soft,
+            smallest = 11.sp,
+        )
+    }
 }
 
-/** The chosen time, and the way back to now. */
+/** The shown date and time, and the way back to now. */
 @Composable
-private fun ChosenTime(time: Double, zone: ZoneId, onNow: () -> Unit) {
-    val skin = LocalSkin.current
+private fun ShownTime(time: Double, zone: ZoneId, chosen: Boolean, onNow: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().padding(start = 4.dp, top = 6.dp),
+        Modifier.fillMaxWidth().padding(start = 4.dp, top = if (isDockCramped()) 0.dp else 4.dp),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         val at = Instant.ofEpochSecond(time.toLong()).atZone(zone)
-        Text(
+        SlotText(
             "${dateFormat().format(at)}, ${localTime(time, zone)}",
+            17.sp,
+            22.sp,
             Modifier.weight(1f),
-            color = skin.ink,
-            fontSize = 17.sp,
             fontWeight = FontWeight.SemiBold,
+            smallest = 12.sp,
         )
-        Text(
-            "Now",
-            Modifier.clip(RoundedCornerShape(20.dp))
-                .background(skin.accent)
-                .clickable(role = Role.Button, onClickLabel = "go back to now") { onNow() }
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-            color = skin.onAccent,
-            fontSize = 15.sp,
-            fontWeight = FontWeight.Bold,
-        )
+        NowButton(chosen, onNow)
     }
 }
 
@@ -870,9 +941,14 @@ private fun NightStrip(
     thing: ThingNight?,
     time: Double,
     zone: ZoneId,
+    /** A lower hill, for landscape. */
+    low: Boolean,
+    onDrag: (Boolean) -> Unit,
     onTime: (Double) -> Unit,
 ) {
     val skin = LocalSkin.current
+    val cramped = isDockCramped()
+    val hill = if (cramped) 22.dp else if (low) 34.dp else 50.dp
     val span = night.endUtc - night.startUtc
     val value = night.part(time)
     val text = with(LocalDensity.current) { 12.5.sp.toDp() }
@@ -885,7 +961,7 @@ private fun NightStrip(
         "Time of the night",
         localTime(time, zone),
         step = (300 / span).toFloat(),
-        Modifier.padding(top = 4.dp).height(64.dp + text),
+        Modifier.padding(top = if (cramped) 0.dp else 4.dp).height(hill + 14.dp + text),
         steps =
             listOf(
                 StripStep("One hour later", (3600 / span).toFloat()),
@@ -893,9 +969,10 @@ private fun NightStrip(
                 StripStep("One minute later", (60 / span).toFloat()),
                 StripStep("One minute earlier", (-60 / span).toFloat()),
             ),
-        handleEnd = 60.dp,
+        handleEnd = hill + 10.dp,
+        onDrag = onDrag,
     ) {
-        val base = 50.dp.toPx()
+        val base = hill.toPx()
         val heights = thing?.heights ?: FloatArray(2)
         drawHill(
             heights,
@@ -918,21 +995,23 @@ private fun NightStrip(
 private fun midnight(night: Night, zone: ZoneId): Double =
     nightDate(night.startUtc + 3600, zone).plusDays(1).atStartOfDay(zone).toEpochSecond().toDouble()
 
-/** Where, when, and until when: the answers of the pulled up dock. */
+/**
+ * Where, when, and until when: the answers of the pulled up dock. Each row stays for each thing.
+ */
 @Composable
 private fun Details(
-    target: Target?,
+    target: Target,
     thing: ThingNight?,
     riseSet: RiseSet?,
     stars: StarData,
     sky: SkyAt,
-    terrain: Boolean,
+    profile: HorizonProfile?,
     zone: ZoneId,
+    factsOpen: BooleanSetting,
     onTime: (Double) -> Unit,
 ) {
-    if (target == null) return
     val d = target.direction(sky)
-    val up = d.altitudeDeg > 0
+    val up = target.isUp(sky, profile)
     Column(Modifier.padding(horizontal = 4.dp)) {
         Answer(
             "Where",
@@ -945,31 +1024,84 @@ private fun Details(
             if (best == null) if (thing == null) "…" else "Not in this night"
             else "${localTime(best, zone)}, %.0f° high".format(thing.bestDeg),
         )
-        riseSet?.let {
-            val over = if (terrain) "Over the mountains of this place" else null
-            Answer(
-                if (up) "Until" else "From",
-                when {
-                    it.always == true -> "It never sets here"
-                    it.always == false -> "It does not rise today"
-                    up -> it.set?.let { t -> "${localTime(t, zone)}, then it sets" } ?: "…"
-                    else -> it.rise?.let { t -> "${localTime(t, zone)}, then it rises" } ?: "…"
-                },
-                over,
-            )
-        }
-        target.magnitude(stars, sky)?.let { Answer("Brightness", "Magnitude %.1f".format(it)) }
-        if (best != null) {
-            WideButton(
-                "Go to its best time",
-                { onTime(best) },
-                Modifier.padding(top = 12.dp).fillMaxWidth(),
-                primary = false,
-            )
-        }
+        Answer(
+            if (up) "Until" else "From",
+            when {
+                riseSet == null -> "…"
+                riseSet.always == true -> "It never sets here"
+                riseSet.always == false -> "It does not rise today"
+                up -> riseSet.set?.let { "${localTime(it, zone)}, then it sets" } ?: "…"
+                else -> riseSet.rise?.let { "${localTime(it, zone)}, then it rises" } ?: "…"
+            },
+            if (profile != null) "Over the mountains of this place" else "Over the flat horizon",
+        )
+        Answer(
+            "Brightness",
+            target.magnitude(stars, sky)?.let { "Magnitude %.1f".format(it) } ?: "–",
+        )
+        val year = Instant.ofEpochSecond(sky.unixUtc.toLong()).atZone(zone).year
+        About(target.name(stars), remember(target, year) { target.facts(stars, year) }, factsOpen)
+        WideButton(
+            "Go to its best time",
+            { best?.let(onTime) },
+            Modifier.padding(top = 12.dp).fillMaxWidth(),
+            primary = false,
+            enabled = best != null,
+        )
     }
 }
 
+/** The facts about a thing. A tap folds them out. */
+@Composable
+private fun About(name: String, facts: List<Fact>, open: BooleanSetting) {
+    val skin = LocalSkin.current
+    Row(
+        Modifier.fillMaxWidth()
+            .graphicsLayer { alpha = if (facts.isEmpty()) 0.45f else 1f }
+            .clickable(
+                enabled = facts.isNotEmpty(),
+                role = Role.Button,
+                onClickLabel = if (open.value) "hide the facts" else "show the facts",
+            ) {
+                open.value = !open.value
+            }
+            .semantics {
+                if (facts.isNotEmpty()) stateDescription = if (open.value) "open" else "closed"
+            }
+            .padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Column(Modifier.weight(1f)) {
+            SlotText(
+                "About $name",
+                16.sp,
+                21.sp,
+                fontWeight = FontWeight.Medium,
+                smallest = 12.sp,
+            )
+            SlotText(facts.firstOrNull()?.text ?: "", 13.5.sp, 18.sp, color = skin.soft)
+        }
+        Box(Modifier.rotate(if (open.value && facts.isNotEmpty()) -90f else 90f)) {
+            Glyph(GlyphKind.GO, null, tint = skin.soft)
+        }
+    }
+    if (open.value) {
+        for (fact in facts) {
+            Column(
+                Modifier.fillMaxWidth()
+                    .semantics(mergeDescendants = true) {}
+                    .padding(start = 12.dp, bottom = 10.dp)
+            ) {
+                Text(fact.label, color = skin.soft, fontSize = 13.5.sp, lineHeight = 18.sp)
+                Text(fact.text, color = skin.ink, fontSize = 15.5.sp, lineHeight = 20.sp)
+            }
+        }
+    }
+    Box(Modifier.fillMaxWidth().height(1.dp).background(skin.line))
+}
+
+/** A row of the details: each text has one line, and the height is the same for each thing. */
 @Composable
 private fun Answer(label: String, text: String, detail: String? = null) {
     val skin = LocalSkin.current
@@ -978,10 +1110,18 @@ private fun Answer(label: String, text: String, detail: String? = null) {
             Modifier.fillMaxWidth().padding(vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(label, Modifier.widthIn(min = 76.dp), color = skin.soft, fontSize = 15.sp)
+            SlotText(
+                label,
+                15.sp,
+                21.sp,
+                Modifier.width(with(LocalDensity.current) { 76.sp.toDp() }),
+                color = skin.soft,
+                smallest = 12.sp,
+            )
             Column(Modifier.weight(1f)) {
-                Text(text, color = skin.ink, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-                if (detail != null) Text(detail, color = skin.soft, fontSize = 13.5.sp)
+                SlotText(text, 16.sp, 21.sp, fontWeight = FontWeight.Medium, smallest = 11.sp)
+                if (detail != null)
+                    SlotText(detail, 13.5.sp, 18.sp, color = skin.soft, smallest = 10.sp)
             }
         }
         Box(Modifier.fillMaxWidth().height(1.dp).background(skin.line))
@@ -997,6 +1137,7 @@ private fun DateStrip(
     tonight: LocalDate,
     date: LocalDate,
     zone: ZoneId,
+    onDrag: (Boolean) -> Unit,
     onDate: (LocalDate) -> Unit,
 ) {
     val skin = LocalSkin.current
@@ -1024,11 +1165,12 @@ private fun DateStrip(
                 .map { it.first to monthFormat().format(it.second) }
         }
     val text = with(LocalDensity.current) { 12.5.sp.toDp() }
-    Text(
+    SlotText(
         "At ${localTime(sky.unixUtc, zone)} over the year",
+        14.sp,
+        19.sp,
         Modifier.padding(top = 14.dp, start = 4.dp),
         color = skin.soft,
-        fontSize = 14.sp,
     )
     Strip(
         ((offset - YEAR_DAYS.first) / span).coerceIn(0f, 1f),
@@ -1043,6 +1185,7 @@ private fun DateStrip(
                 StripStep("One month earlier", -30 / span),
             ),
         handleEnd = 50.dp,
+        onDrag = onDrag,
     ) {
         val color = skin.accent.copy(alpha = 0.6f)
         drawHill(heights ?: FloatArray(2), 90f, it, color, color, 40.dp.toPx(), whole = true)

@@ -37,9 +37,9 @@ In each table, `.../` is the Kotlin package directory of the module, for example
 | `.../LensScreen.kt` | The lens check of the settings ("Camera lens"), with the taps on the sun, the moon, or a star. It is also the old alignment. |
 | `.../CompassTrust.kt` | When the compass button is yellow (above 5°, until below 3°), the error in words (minutes of the sun or degrees), and directions in words. Tested in `shared/src/test/`. |
 | `.../CompassButton.kt` | The compass button, yellow with "Line up" and the error, or quiet. |
-| `.../Skin.kt` | The look of the redesign: `Skin` (the colors of an app, in `LocalSkin`), the round buttons, the dock, the sheets with their rows and switches, the message `Note`, and `rememberPermission`, which asks for a permission only after a tap. |
+| `.../Skin.kt` | The look of the redesign: `Skin` (the colors of an app, in `LocalSkin`), the round buttons, the dock, the texts with a fixed slot (`SlotText`, `NowButton`), the controls at the top (`TopBar`: the place, the compass, the gear), the sheets with their rows and switches, the message `Note`, and `rememberPermission`, which asks for a permission only after a tap. |
 | `.../Strip.kt` | An adjustable strip (time, year, focal length): the drag, the keys, and the actions of a screen reader. The app draws its content. |
-| `.../PlaceSheet.kt` | The sheet of the place with the settings of the app in it, and `FirstStart` ("Where are you?"). |
+| `.../PlaceSheet.kt` | The sheet of the place (the settings are behind the gear), and `FirstStart` ("Where are you?"). |
 | `.../OffsetGlide.kt` | The shown heading offset: it glides to each new offset of the filter (0.4 s), so the sky does not jump once per second. Tested in `shared/src/test/`. |
 | `.../SkyDrawing.kt` | Drawing helpers: upright labels, the arrow at the screen border, dashed lines. |
 | `.../MapPicker.kt` | A small OpenStreetMap tile map to pick a landmark. It follows the OSM tile policy: a User-Agent that names the app, the attribution, and tiles in memory only. It needs the network. `OsmTiles` (the tiles in memory of the process) and the Web Mercator functions are public, so the map of alidade uses them too. |
@@ -64,7 +64,7 @@ In each table, `.../` is the Kotlin package directory of the module, for example
 | `.../DeviceState.kt` | The rotation of the display and the time zone of the device, as Compose state. |
 | `.../Upright.kt` | `upright`: the view of a device held upright, as a quaternion, for the demo modes of the store screenshots. |
 | `.../SystemBars.kt` | `drawBehindSystemBars`: the app goes behind the system bars, with light or dark icons. It replaces `enableEdgeToEdge()` of androidx.activity, because that calls the window APIs that Android 15 deprecates (Google Play warns). The theme `AppTheme` of each app (`res/values/themes.xml`) makes the bars transparent and sets the cutout mode before Android 15. Do not call `enableEdgeToEdge()` or `Window.setStatusBarColor`. |
-| `.../Privacy.kt` | `PrivacyLink` and `PRIVACY_POLICY_URL`: the link to the privacy policy that each app shows (Google Play asks for it). |
+| `.../Privacy.kt` | `AboutGroup`, the last group of the settings of each app: the link to the privacy policy (`PRIVACY_POLICY_URL`, Google Play asks for it) and the sources of the data. |
 | `.../UserAgent.kt` | The User-Agent of the HTTP requests. Each app calls `UserAgent.init()` at the start, because the tile policy of OpenStreetMap asks that it names the app. |
 | `shared/src/main/AndroidManifest.xml` | The permissions of the shared code (location, network, camera). The manifest merger gives them to each app. |
 | `shared/src/test/` | JVM unit tests of the shared code. |
@@ -76,14 +76,16 @@ In each table, `.../` is the Kotlin package directory of the module, for example
 | Path | What |
 |---|---|
 | `.../MainActivity.kt` | The activity: the User-Agent and the star data (`assets/stars/stars.json`, an assets directory in `sternstunde/build.gradle.kts`). It asks for no permission. |
-| `.../StarScreen.kt` | The screen: the sky, the place, the compass button, and the dock with the name of the object in the ring and the strip of its height over the night. It also has the pages over the sky: more of the object, the search, the place with the settings, the line-up, the lens check, and the first start. The red light covers all of them. |
-| `.../StarDrawing.kt` | The drawing of the sky: the Milky Way, the constellation lines, the stars, the names, the planets, the moon, the sun, the horizon, and the terrain, with the drawn objects for a tap (`Hit`). |
+| `.../StarScreen.kt` | The screen: the sky, the place, the compass button, and the dock with the name of the object in the ring and the strip of its height over the night. It also has the pages over the sky: the search, the place, the settings, the line-up, the lens check, and the first start. The red light covers all of them. |
+| `.../StarDrawing.kt` | The drawing of the sky: the Milky Way, the constellation lines, the glow of the galaxies and the clusters, the stars, the names, the planets, the moon, the sun, the horizon, and the terrain, with the drawn objects for a tap (`Hit`). |
 | `.../Night.kt` | One night from dusk to dawn (from noon to noon in a polar day and a polar night): the height of an object over it, its best time, what is in the ring (`pickInRing`, with a hysteresis, so the name does not flicker), and the texts about an object. Tested in `sternstunde/src/test/`. |
-| `.../FindPage.kt` | The search, and the list of what is up now or in the coming night. |
+| `.../RingHold.kt` | Keeps the thing in the ring calm: the time that another thing must be there, and when the dock follows its thing (section 8 of `design/2026-12-20-implementation.md`). It has no clock and no sensors. Tested in `sternstunde/src/test/`. |
+| `.../Facts.kt` | The facts about a thing: the calculated ones of a star (`starFacts`, the same rules as `star_facts` of `scripts/stars/build_stars.py`, tested with `assets/stars/facts-cases.json`), and the written ones of `stars.json`. |
+| `.../FindPage.kt` | The search (by the name, and by the id of an object), and the list of what is up now or in the coming night. |
 | `.../Align.kt` | The taps of the lens check: `pickAlignTarget` finds the tapped object from the direction of the tap (a good altitude, an azimuth with the error of the heading), not from the drawn objects. Tested in `sternstunde/src/test/`. |
 | `.../Sky.kt` | `SkyAt`: the sky at one time (`starPositions` for the stars, the names of the constellations, and the Milky Way, once per second), and the targets (`Target`) with their name, direction, and rise and set (samples every 10 minutes). `path` is the path of the sun, the moon, or a planet in the 24 hours around a time, split at the horizon or the terrain (`splitAtHorizon`, tested in `sternstunde/src/test/`). |
-| `.../StarData.kt` | The decoder of `stars.json`, the planets with their colors, and `StarLook` (size, color, limiting magnitude), the same rules as `web/shared/src/stars.ts`. Tested in `sternstunde/src/test/`. |
-| `.../Settings.kt` | The settings (constellation lines, terrain, red light), the sheet "Camera lens, privacy, sources", and the credits of the data. `demoSettings` gives the fixed settings of the demo mode. |
+| `.../StarData.kt` | The decoder of `stars.json` with the distances, the objects that are not stars, and the facts, the planets with their colors, and `StarLook` (size, color, limiting magnitude), the same rules as `web/shared/src/stars.ts`. Tested in `sternstunde/src/test/`. |
+| `.../Settings.kt` | The settings (constellation lines, terrain, red light, the facts folded out), and the sheet "Settings" with the camera lens, the privacy policy, and the credits of the data. `demoSettings` gives the fixed settings of the demo mode. |
 | `.../ScreenshotScene.kt` | A fixed scene of the demo mode for the store screenshots (view, place, time, selection, red light). |
 | `sternstunde/src/debug/.../ScreenshotMode.kt` | The demo mode: the scenes of `screenshots/README.md`, chosen with the intent extra `sternstunde.screenshot`. The release build has a no-op version in `sternstunde/src/release/`. |
 | `sternstunde/src/androidTest/.../ScreenshotTests.kt` | Takes the store screenshots. It runs only with the instrumentation argument `device`. |
@@ -98,7 +100,7 @@ In each table, `.../` is the Kotlin package directory of the module, for example
 | `.../MainActivity.kt` | The activity: the User-Agent and the system bars. It asks for no permission. |
 | `.../App.kt` | `Model`: the time of the app (`now()`, which the demo mode fixes), the sentence (`plan`) in the shared preferences with the migration of the old state, the favorites, the caches of the results, the base map, the stars, the horizons once per place, and the stack of the screens with the back gesture. `AlidadeApp` shows the screen of the stack. |
 | `.../Plan.kt` | The sentence (what, behind what, from where) and what follows from it: the parts with their words, `settle` (which words go together), `nextStep` (keep, navigate, live view), `atSpot` (300 m, or the accuracy of the location if that is larger), and the dial. Pure Kotlin, tested in `alidade/src/test/`. |
-| `.../Home.kt` | The first start and the start page: the sentence with the words to tap, and its results (dates, what rises over the horizon, moments, eclipses). |
+| `.../Home.kt` | The first start and the start page: the sentence with the words to tap, and its results (dates, what rises over the horizon, moments, eclipses). The gear opens the settings (the privacy policy and the sources). |
 | `.../Words.kt` | The sheets that change a word: what, behind what, from where, and how many days. |
 | `.../Kept.kt` | The kept shots and places, the next shot first. |
 | `.../Search.kt` | The subjects and the searches: `datesFor`, `momentsFor`, `peakTargets`, `shotsFromPlace`, `skyFromPlace`, `noMatchReason`, and the eclipses (`upcomingEclipses`, `localEclipse`, `lunarUmbra`, `discCoverage`). The core finds the alignments and the eclipses; this file chooses and sorts. `Home.kt` chooses the search from the sentence. Tested in `alidade/src/test/`. |
@@ -125,12 +127,12 @@ In each table, `.../` is the Kotlin package directory of the module, for example
 | Path | What |
 |---|---|
 | `.../MainActivity.kt` | The activity. It asks for no permission. |
-| `.../SkyScreen.kt` | The screen: the sky, the place, the compass button, the bubble with the time at the mark, and the dock with the strip of the day. It also has the pages over the sky: the year, the place with the settings, the line-up, the lens check, and the first start. |
+| `.../SkyScreen.kt` | The screen: the sky, the place, the compass button, the bar with the time at the mark (above the dock), and the dock with the strip of the day. It also has the pages over the sky: the year, the place, the settings, the line-up, the lens check, and the first start. |
 | `.../SkyDrawing.kt` | The drawing of the sky: the horizon, the terrain, the cardinal points, the path (a soft band while the compass is rough), the hours, the paths of the longest and the shortest day, the sun, and the moon. |
-| `.../ChosenTime.kt` | The day (a date) and the minute that the user chose, the places of the days on the strip of the year, and the place of the bubble beside the mark. Tested in `sonnseite/src/test/`. |
+| `.../ChosenTime.kt` | The day (a date) and the minute that the user chose, and the places of the days on the strip of the year. Tested in `sonnseite/src/test/`. |
 | `.../YearSheet.kt` | The year at the mark: the strip of the year and the dates when the sun goes through the mark. Tested in `sonnseite/src/test/`. |
 | `.../SkyDay.kt` | The data of one local day, calculated once per day and place. |
-| `.../Settings.kt` | The settings in the shared preferences, the sheet "Camera lens, privacy, sources", and the credits of the data (OpenStreetMap, Natural Earth, and the attribution of `TERRAIN_SOURCE`). |
+| `.../Settings.kt` | The settings in the shared preferences, the sheet "Settings" with the camera lens, the privacy policy, and the credits of the data (OpenStreetMap, Natural Earth, and the attribution of `TERRAIN_SOURCE`). |
 | `.../ScreenshotScene.kt` | A fixed scene of the demo mode for the store screenshots (view, place, time, heading). |
 | `.../TerrainDay.kt` | The sun path behind the terrain on one day, and the visible sunrise and sunset. |
 | `.../SkyView.kt` | The sky view without the camera, as `drawSkyView` of the web app: the sky in the colors of the sun altitude (`skyColors`, the table of `web/shared/src/panorama.ts`), the glow around the sun, and the ground. `DemoSky` uses the same table. |
@@ -175,6 +177,8 @@ with Conan, unless `ALMUCANTAR_ABIS` is empty.
 - The alignment, the compass button, and the first start follow
   `design/2026-12-20-implementation.md`. Change that file and all platforms together.
 - Ask for a permission only after a tap that needs it, with `rememberPermission`.
+- A dock and a bar never change their size or their place by themselves. A text that changes is a
+  `SlotText`, and a part that can be away keeps its space (`NowButton`).
 - Each strip is a `Strip` with a name and steps, so it works with a screen reader and the keyboard.
 - The apps call the core only through the Kotlin API of the AAR.
 - `shared/` never depends on an app module. Data that only an app knows (for example the scene of

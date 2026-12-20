@@ -5,6 +5,9 @@ The changes in the Android app Alidade that a user notices. Each release has the
 
 ## Unreleased
 
+- The settings have a button at the top right, the gear. They have the privacy policy, and now also the
+  sources of the data.
+
 ## 0.5.0 - 2026-12-20
 
 - The start page is one sentence: "The moon behind Großglockner from where I am." A tap on an

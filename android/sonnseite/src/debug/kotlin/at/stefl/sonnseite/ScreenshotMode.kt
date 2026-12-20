@@ -95,6 +95,14 @@ object ScreenshotMode {
                     over = Over.YEAR,
                 ),
                 ScreenshotScene(
+                    "settings",
+                    at(2026, 8, 20, 19, 0),
+                    VIENNA_ZONE,
+                    255.0,
+                    20.0,
+                    over = Over.SETTINGS,
+                ),
+                ScreenshotScene(
                     "place",
                     at(2026, 8, 20, 19, 0),
                     VIENNA_ZONE,

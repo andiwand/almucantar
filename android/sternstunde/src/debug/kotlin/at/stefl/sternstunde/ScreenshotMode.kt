@@ -60,7 +60,22 @@ object ScreenshotMode {
                 listOf(
                     night.copy(name = "first", firstStart = true),
                     night.copy(name = "more", selected = "Betelgeuse", expanded = true),
+                    night.copy(
+                        name = "facts",
+                        selected = "Betelgeuse",
+                        expanded = true,
+                        facts = true,
+                    ),
+                    night.copy(
+                        name = "galaxy",
+                        azimuthDeg = 270.0,
+                        pitchDeg = 62.0,
+                        selected = "Andromeda Galaxy",
+                        expanded = true,
+                        facts = true,
+                    ),
                     night.copy(name = "find", over = Over.FIND),
+                    night.copy(name = "settings", over = Over.SETTINGS),
                     night.copy(name = "place", over = Over.PLACE),
                     night.copy(name = "rough", headingSigmaDeg = 14.0),
                     night.copy(
