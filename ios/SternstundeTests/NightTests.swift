@@ -70,7 +70,8 @@ final class NightTests: XCTestCase {
     func testTheNightGoesFromDuskToDawn() throws {
         let night = Night.around(evening, observer: vienna, timeZone: zone)
         XCTAssertEqual(night.start, night.dusk)
-        XCTAssertEqual(PlaceTime.time(night.start, zone), "16:01")
+        // The evening is 21:30, and the dusk is at 16:01. A text of the time depends on the region of the simulator.
+        XCTAssertEqual(night.start, evening - (5 * 60 + 29) * 60, accuracy: 60)
         XCTAssertEqual(try XCTUnwrap(night.dawn), evening + 10.18 * 3600, accuracy: 300)
         XCTAssertEqual(night.midnight, evening + 2.5 * 3600, accuracy: 1)
     }

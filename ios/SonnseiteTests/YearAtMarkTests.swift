@@ -58,11 +58,16 @@ final class YearAtMarkTests: XCTestCase {
                 sun, mark: Horizontal(azimuthDeg: 180, altitudeDeg: 15), timeZone: zone, roughMinutes: nil, terrainDeg: terrain)
             XCTAssertEqual(mark.detail, detail)
         }
-        XCTAssertEqual(text(sun, 15, 41), "about 11:50|41 min either way")
-        XCTAssertEqual(text(sun, 15, 200), "about 11:50|the compass is too rough")
+        // The text of 11:50 depends on the region of the simulator.
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = zone
+        let midnight = calendar.startOfDay(for: Date(timeIntervalSince1970: sun.unixUtc)).timeIntervalSince1970
+        let about = "about " + PlaceTime.time(midnight + (11 * 60 + 50) * 60, zone)
+        XCTAssertEqual(text(sun, 15, 41), about + "|41 min either way")
+        XCTAssertEqual(text(sun, 15, 200), about + "|the compass is too rough")
         // Behind the mountains, the error of the time says nothing.
         let hidden = MarkText(sun, mark: Horizontal(azimuthDeg: 180, altitudeDeg: 15), timeZone: zone, roughMinutes: 41, terrainDeg: 25)
-        XCTAssertEqual(hidden.title + "|" + hidden.detail, "about 11:50|sun behind the mountains")
+        XCTAssertEqual(hidden.title + "|" + hidden.detail, about + "|sun behind the mountains")
         XCTAssertEqual(text(nil, 15), "No sun here|on this day")
         XCTAssertEqual(text(nil, nil), "Aim lower|at a place that the sun can reach")
     }
