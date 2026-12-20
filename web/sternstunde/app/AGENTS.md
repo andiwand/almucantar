@@ -10,13 +10,15 @@ workspace `web/` (see [`../../AGENTS.md`](../../AGENTS.md)). GitHub Pages serves
 
 | Path | What |
 |---|---|
-| `src/main.ts` | The app: the star data, the sky at the selected time (`computeSky`, again once per second), the frame (projection and drawing), the tap and the info card (with the rise and set over the terrain, and the button of the path), Find, the alignment with a bright object, sensors, location, camera, and the settings. |
-| `src/path.ts` | The path of the selected sun, moon, or planet in the 24 hours around the selected time: the samples every 10 minutes, the split at the visible horizon (`splitAtHorizon`), and the full hours in the time zone of the place. The functions are pure, so `test/path.test.ts` tests them without the core. |
-| `src/align.ts` | The alignment: `pickAlignTarget` finds the tapped object from the direction of the tap (a good altitude, an azimuth with the error of the heading), not from the drawn objects; a selected object comes first. Pure, tested in `test/align.test.ts`. |
-| `src/style.css` | The layout, the Find panel, the info card, and the red light (`#night`). |
+| `src/main.ts` | The app: the markup of the screens, the star data, the sky at the selected time (`computeSky`, again once per second), the frame (projection and drawing), the object in the ring and its details, the strip of the night, the search, "Line up", and the settings. |
+| `src/focus.ts` | The object in the ring: its radius from the field of view, and `pickFocus` with a hysteresis, so the name does not flicker. The rule is in section 7 of the design. Pure, tested in `test/focus.test.ts`. |
+| `src/words.ts`, `src/night.ts` | Pure functions: the words for a star and a planet; the dusk and the dawn of the strip of the night. |
+| `src/path.ts` | The path of the sun, the moon, or the planet in the ring, in the 24 hours around the selected time: the samples every 10 minutes, the split at the visible horizon (`splitAtHorizon`), and the full hours in the time zone of the place. The functions are pure, so `test/path.test.ts` tests them without the core. |
+| `src/align.ts` | The old alignment with a tap ("Camera lens"): `pickAlignTarget` finds the tapped object from the direction of the tap (a good altitude, an azimuth with the error of the heading), not from the drawn objects; a selected object comes first. Pure, tested in `test/align.test.ts`. |
+| `src/style.css` | The colors of the night, the search, and the red light (`#night`). The frame is `@almucantar/web-shared/frame.css`. |
 | `public/` | The manifest, the icon (`assets/sternstunde-logo.svg`), and the service worker (cache prefix `sternstunde:`). |
-| `index.html` | The page, with the markup of the shared place panel. |
-| `test/` | The start of the app with a mock of the core, the offline cache of the service worker, and the path of a body. |
+| `index.html` | The page: the video, the sky, and a `#ui` that `main.ts` fills. |
+| `test/` | The start of the app with a mock of the core, the offline cache of the service worker, the object in the ring, and the path of a body. |
 
 The star data is `assets/stars/stars.json` (see `assets/stars/README.md`). `@almucantar/web-shared/stars`
 decodes it, and gives the size, the color, and the faintest magnitude of the sky.
@@ -46,4 +48,6 @@ npm run format:check -w sternstunde/app
   names (`sternstunde-terrain`), because the apps of the site share localStorage.
 - The path of a body has 145 samples and about 24 hours, so the app calculates it again only for
   a new target, place, terrain, time zone, or step of 10 minutes. A frame only projects it.
+- A tapped object stays in the panel until the view turns away. An object from the search stays until
+  it is in the ring, and an arrow leads to it.
 - The alignment takes only objects to magnitude 2.5, because the user must see them in the sky.

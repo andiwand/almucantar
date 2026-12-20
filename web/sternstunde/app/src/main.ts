@@ -1,30 +1,48 @@
 // The Sternstunde PWA: the stars, the constellations, the planets, the moon, and the Milky Way in the
-// direction of the phone, over the real horizon of the terrain. The core comes from
-// @almucantar/core (WebAssembly); the place, the terrain, and the orientation come from
-// @almucantar/web-shared.
+// direction of the phone, over the real horizon of the terrain. The object in the ring gets its
+// name without a tap. The core comes from @almucantar/core (WebAssembly); the frame of the screen,
+// the place, the terrain, and the orientation come from @almucantar/web-shared.
 
 import { GALACTIC_CENTER, load } from "@almucantar/core";
-import type { Planet } from "@almucantar/core";
-import type {
-  HeadingEstimate,
-  HorizonProfile,
-  Horizontal,
-  Quaternion,
-  View,
-} from "@almucantar/core";
+import type { HorizonProfile, Horizontal, Planet, View } from "@almucantar/core";
+import { angleBetweenDeg, compassWord, fistsUp } from "@almucantar/web-shared/angles";
+import { Clock } from "@almucantar/web-shared/clock";
+import { COMPASS_HTML, setupCompassButton } from "@almucantar/web-shared/compassButton";
+import {
+  firstStartHtml,
+  locate,
+  locationAllowed,
+  setupFirstStart,
+} from "@almucantar/web-shared/firstStart";
+import { Heading } from "@almucantar/web-shared/heading";
+import { icon } from "@almucantar/web-shared/icons";
+import { LINE_UP_HTML, setupLineUp } from "@almucantar/web-shared/lineUp";
+import { offText } from "@almucantar/web-shared/aimText";
+import { showMessage } from "@almucantar/web-shared/message";
 import { litOutline, towardSun } from "@almucantar/web-shared/moon";
 import type { MoonAt } from "@almucantar/web-shared/moon";
+import { screenRotation, upright } from "@almucantar/web-shared/orientation";
 import {
-  fromDeviceOrientation,
-  screenRotation,
-  upright,
-  withCompass,
-} from "@almucantar/web-shared/orientation";
-import { gpsPlace, loadPlace } from "@almucantar/web-shared/place";
-import { ALIGN_MAX_MAG, pickAlignTarget } from "./align";
-import type { AlignCandidate } from "./align";
+  gpsPlace,
+  loadPlace,
+  placeErrorM,
+  placeLabel,
+  withTown,
+} from "@almucantar/web-shared/place";
 import type { StoredPlace } from "@almucantar/web-shared/place";
-import { setupPlacePanel } from "@almucantar/web-shared/placePanel";
+import { PLACE_PANEL_HTML, setupPlacePanel } from "@almucantar/web-shared/placePanel";
+import type { PanelStart } from "@almucantar/web-shared/placePanel";
+import {
+  TERRAIN_SWITCH,
+  lensSheetHtml,
+  placeSheetHtml,
+  placeSource,
+  setupPlaceSheet,
+  setupSwitch,
+  switchRow,
+} from "@almucantar/web-shared/placeSheet";
+import { CameraView, Sensors } from "@almucantar/web-shared/sensors";
+import { onDockPull, onPull, setupSheet } from "@almucantar/web-shared/sheet";
 import {
   PLANETS,
   darkness,
@@ -34,6 +52,7 @@ import {
   starRadius,
 } from "@almucantar/web-shared/stars";
 import type { StarsJson } from "@almucantar/web-shared/stars";
+import { Strip, drawCurve, drawHandle } from "@almucantar/web-shared/strip";
 import {
   Terrain,
   TileCache,
@@ -41,45 +60,21 @@ import {
   decodePng,
   localStorageIndex,
 } from "@almucantar/web-shared/terrain";
-import type { TerrainState } from "@almucantar/web-shared/terrain";
-import { fromWallTime, wallTime } from "@almucantar/web-shared/zone";
-import { PATH_STEP_S, bodyPath } from "./path";
-import type { BodyPath } from "./path";
+import { terrainLine } from "@almucantar/web-shared/terrainLine";
+import { townAt } from "@almucantar/web-shared/towns";
+import { setupYearStrip } from "@almucantar/web-shared/yearStrip";
 import baseMapUrl from "../../../../assets/basemap/basemap.json?url";
 import zoneTab from "../../../../assets/tzdata/zone.tab?raw";
 import starsUrl from "../../../../assets/stars/stars.json?url";
+import { ALIGN_MAX_MAG, pickAlignTarget } from "./align";
+import type { AlignCandidate } from "./align";
+import { pickFocus, ringDeg } from "./focus";
+import { planetKind, starColorWord } from "./words";
+import { SUNSET_DEG, between, crossings } from "./night";
+import { PATH_STEP_S, bodyPath } from "./path";
+import type { BodyPath } from "./path";
 
 const almucantar = await load();
-
-// --- Elements -----------------------------------------------------------------------------------
-
-const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-const canvas = $<HTMLCanvasElement>("sky");
-const video = $<HTMLVideoElement>("camera");
-const status = $("status");
-const message = $("message");
-const info = $("info");
-const ctx = canvas.getContext("2d")!;
-
-// The frame writes the texts 60 times a second. A write only on a change saves the work of the
-// layout. The browser serializes innerHTML in its own way, so the last HTML stays in a map.
-const lastHtml = new WeakMap<HTMLElement, string>();
-function setHtml(element: HTMLElement, html: string) {
-  if (lastHtml.get(element) === html) return;
-  lastHtml.set(element, html);
-  element.innerHTML = html;
-}
-function setText(element: HTMLElement, text: string) {
-  if (element.textContent !== text) element.textContent = text;
-}
-
-function showMessage(text: string | null) {
-  message.textContent = text ?? "";
-  message.classList.toggle("hidden", text === null);
-}
-
-// --- The star data ------------------------------------------------------------------------------
-
 const stars = decodeStars((await (await fetch(starsUrl)).json()) as StarsJson);
 const starCount = stars.catalog.raDeg.length;
 // The labels of the constellations as a small catalogue, so the core moves them with the stars.
@@ -87,41 +82,103 @@ const labelCatalog = {
   raDeg: stars.constellations.map((c) => c.labelRaDeg),
   decDeg: stars.constellations.map((c) => c.labelDecDeg),
 };
+/** The constellation of a star that is on its lines. */
+const constellationOf = new Map<number, number>();
+stars.constellations.forEach((c, i) => {
+  for (const star of c.lines.flat()) if (!constellationOf.has(star)) constellationOf.set(star, i);
+});
+
+// --- The page -----------------------------------------------------------------------------------
+
+const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+
+$("ui").innerHTML = `
+<div class="top-bar frame">
+  <button id="place" class="pill">${icon("pin")}<span id="place-name"></span></button>
+  ${COMPASS_HTML}
+</div>
+<div id="dock" class="glass">
+  <button id="pull" class="grip" aria-label="Details and date"></button>
+  <div class="dock-head">
+    <div class="grow"><button id="name"><b id="object-name"></b><span id="object-text" class="soft"></span></button></div>
+    <button id="find-button" class="round" aria-label="Search">${icon("search")}</button>
+    <button id="camera-button" class="round" aria-label="Camera" aria-pressed="false">${icon("camera")}</button>
+  </div>
+  <div id="time-row" class="time-row"><span><b id="time"></b> <span id="date" class="soft"></span></span><button id="now" class="now hidden">Now</button></div>
+  <canvas id="night-strip" class="strip"></canvas>
+</div>
+${LINE_UP_HTML}
+${firstStartHtml("Every place has its own sky.")}
+<div id="scrim" class="hidden"></div>
+<section id="object-sheet" class="sheet hidden" role="dialog" aria-label="Details" tabindex="-1">
+  <button class="grip" aria-label="Close"></button>
+  <h2 id="sheet-name"></h2>
+  <p id="sheet-text" class="soft"></p>
+  <canvas id="object-curve" role="img" aria-label="The height over the night"></canvas>
+  <dl id="facts" class="facts"></dl>
+  <button id="best" class="wide">Go to its best time</button>
+  <h3 id="sheet-date"></h3>
+  <canvas id="year-strip" class="strip"></canvas>
+</section>
+<section id="search" class="sheet hidden" role="dialog" aria-label="Search" tabindex="-1">
+  <div class="search-head">
+    <input id="find-input" class="field" type="search" placeholder="Star, planet, constellation" autocomplete="off" aria-label="Search a star, a planet, or a constellation" />
+    <button id="search-close" class="round" aria-label="Close">${icon("close")}</button>
+  </div>
+  <div id="find-results"></div>
+  <div id="up-list"><h2 id="up-title"></h2><div id="up-now"></div><p id="up-note" class="soft"></p></div>
+</section>
+${placeSheetHtml(
+  switchRow(
+    "night-on",
+    "Red light",
+    '<small class="soft">Keeps your eyes used to the dark</small>',
+  ) +
+    switchRow("lines-on", "Constellation lines") +
+    TERRAIN_SWITCH,
+)}
+${lensSheetHtml("a bright star", '<span id="credits"></span>')}
+${PLACE_PANEL_HTML}
+<div id="message" class="glass hidden" role="status"></div>`;
+
+const canvas = $<HTMLCanvasElement>("sky");
+const ctx = canvas.getContext("2d")!;
+
+/** A write only on a change saves the work of the layout, because the frame runs 60 times a second. */
+function setText(id: string, text: string) {
+  const element = $(id);
+  if (element.textContent !== text) element.textContent = text;
+}
 
 // --- State --------------------------------------------------------------------------------------
 
 const PLACE_KEY = "sternstunde-place";
 let place = loadPlace(PLACE_KEY, zoneTab);
 let observer = place.observer;
-let placeText = place.name;
-let zone = place.timeZone;
+let hasPlace = !place.probable;
+const clock = new Clock(place.timeZone);
 
-let deviceToEnu: Quaternion | null = null;
-let sensorsActive = false;
 // The view without sensors: the user drags it, and the wheel zooms.
 let dragAzimuth = 180;
 let dragPitch = 30;
 let skyFovDeg = 0; // 0: the default for the shape of the screen
 
-// The browser gives a magnetic heading, so the offset starts at the declination. An alignment
-// with a bright star corrects it.
-let heading: HeadingEstimate = { offsetDeg: 0, varianceDeg2: 15 * 15 };
+const heading = new Heading(almucantar);
+const sensors = new Sensors((source) => heading.start(source, observer, Date.now() / 1000));
+const camera = new CameraView($<HTMLVideoElement>("camera"), () => {
+  $("camera-button").setAttribute("aria-pressed", String(camera.on));
+});
 
-let dayOffset = 0;
-let minuteOfDay: number | null = null; // null: now
-let cameraOn = false;
-let cameraStarting = false;
-let aligning = false;
-let fovDeg = 65;
+/** The old alignment, in the sheet of the lens: the next tap on the image is a bright object. */
+let tapping = false;
 
 const LINES_SETTING = "sternstunde-lines-on";
 const TERRAIN_SETTING = "sternstunde-terrain-on";
 const NIGHT_SETTING = "sternstunde-night";
-const PATHS_SETTING = "sternstunde-paths-on";
+const NIGHT_OFFERED = "sternstunde-night-offered";
 let linesOn = localStorage.getItem(LINES_SETTING) !== "false";
 let terrainOn = localStorage.getItem(TERRAIN_SETTING) !== "false";
 let nightOn = localStorage.getItem(NIGHT_SETTING) === "true";
-let pathsOn = localStorage.getItem(PATHS_SETTING) === "true";
 
 const tileCache = new TileCache({
   store: cacheStorageStore("sternstunde-terrain-v1"),
@@ -133,9 +190,8 @@ const terrain = new Terrain({
   almucantar,
   cache: tileCache,
   decode: decodePng,
-  onChange: (_state: TerrainState) => {},
+  onChange: () => {},
 });
-let hasLocation = false;
 
 const terrainProfile = (): HorizonProfile | null =>
   terrainOn && terrain.state.kind === "ready" ? terrain.state.profile : null;
@@ -150,44 +206,18 @@ function horizonAt(profile: HorizonProfile | null, azimuthDeg: number): number {
 function terrainStatus(): string {
   const s = terrain.state;
   if (!terrainOn) return "";
-  if (!hasLocation) return "Terrain: needs the location";
+  if (!hasPlace) return "It needs your place";
   switch (s.kind) {
     case "loading":
-      return `Terrain: loading ${s.done}/${s.total}`;
+      return `Loading ${s.done} of ${s.total}`;
     case "failed":
-      return `Terrain: ${s.message}`;
+      return `Not loaded yet: ${s.message}`;
     case "ready":
-      return s.missing ? `Terrain: ${s.missing} tiles missing` : "";
+      return s.missing ? `${s.missing} tiles are missing` : "";
     default:
       return "";
   }
 }
-
-// --- Time ---------------------------------------------------------------------------------------
-
-function selectedTime(): number {
-  if (minuteOfDay === null && dayOffset === 0) return Date.now() / 1000;
-  const now = wallTime(zone, Date.now());
-  const minute = minuteOfDay ?? now.hour * 60 + now.minute;
-  // The wall clock time, not midnight + minutes, because a day with a DST change has 23 or 25 h.
-  return (
-    fromWallTime(
-      zone,
-      now.year,
-      now.month,
-      now.day + dayOffset,
-      Math.floor(minute / 60),
-      minute % 60,
-    ) / 1000
-  );
-}
-
-const hhmm = (unix: number) =>
-  new Date(unix * 1000).toLocaleTimeString([], {
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone: zone,
-  });
 
 // --- The sky at the selected time (calculated again when the time or the place changes) ----------
 
@@ -250,8 +280,6 @@ type Target =
   | { kind: "sun" }
   | { kind: "constellation"; index: number }
   | { kind: "galactic-center" };
-
-let selected: Target | null = null;
 
 function targetName(t: Target): string {
   switch (t.kind) {
@@ -358,23 +386,23 @@ function riseAndSet(
 /** True for the sun, the moon, and the planets: the objects with a path among the stars. */
 const hasPath = (t: Target) => t.kind === "sun" || t.kind === "moon" || t.kind === "planet";
 
-// The path of the selected body takes some milliseconds, so a frame only projects it. The app
+// The path of the body in the ring takes some milliseconds, so a frame only projects it. The app
 // calculates it again for a new target, a new place, a new terrain, a new time zone, or a new
 // step of 10 minutes of the selected time.
 let pathCache: { key: string; profile: HorizonProfile | null; path: BodyPath } | null = null;
 
-function selectedPath(s: Sky): BodyPath | null {
-  if (!pathsOn || !selected || !hasPath(selected)) return null;
-  const target = selected;
+function focusPath(s: Sky): BodyPath | null {
+  if (!focus || !hasPath(focus)) return null;
+  const target = focus;
   const profile = terrainProfile();
   const at = Math.floor(s.time / PATH_STEP_S) * PATH_STEP_S;
-  const key = `${JSON.stringify(target)}:${s.key}:${zone}:${at}`;
+  const key = `${JSON.stringify(target)}:${s.key}:${clock.zone}:${at}`;
   if (pathCache?.key !== key || pathCache.profile !== profile) {
     const path = bodyPath(
       at,
       (time) => directionAt(target, time),
       (azimuthDeg) => horizonAt(profile, azimuthDeg),
-      zone,
+      clock.zone,
     );
     pathCache = { key, profile, path };
   }
@@ -387,108 +415,244 @@ function pathColor(t: Target): string {
   return t.kind === "sun" ? "255, 224, 138" : "224, 230, 240";
 }
 
-let infoKey = "";
+// --- The object in the ring ---------------------------------------------------------------------
 
-function showInfo(s: Sky) {
-  if (!selected) {
-    info.classList.add("hidden");
-    infoKey = "";
-    return;
+/** The object that the dock shows: the one in the ring, or the one that the user tapped or found. */
+let focus: Target | null = null;
+/**
+ * A tapped object stays until the view turns away from `from`. A found one stays until it is in
+ * the ring, and an arrow leads to it.
+ */
+let pinned: Target | null = null;
+let pinnedFrom: Horizontal | null = null;
+
+const keyOf = (t: Target): string =>
+  t.kind === "star" || t.kind === "constellation"
+    ? `${t.kind}:${t.index}`
+    : t.kind === "planet"
+      ? `planet:${t.planet}`
+      : t.kind;
+
+function pin(target: Target | null, from: Horizontal | null) {
+  pinned = target;
+  pinnedFrom = from;
+  focus = target;
+}
+
+function updateFocus(view: View, s: Sky, center: Horizontal) {
+  const radius = ringDeg(view.camera.width, view.camera.height, view.camera.fx);
+  const profile = terrainProfile();
+  const isUp = (d: Horizontal) => d.altitudeDeg >= horizonAt(profile, d.azimuthDeg);
+  if (pinned) {
+    const away = pinnedFrom && angleBetweenDeg(pinnedFrom, center) > 6;
+    const d = targetDirection(pinned, s);
+    const reached = !pinnedFrom && angleBetweenDeg(d, center) < radius / 2;
+    // The ring does not take an object that is down, so a found one keeps its name like a tapped one.
+    if (reached && !isUp(d)) pinnedFrom = center;
+    if (!away && !(reached && isUp(d))) return;
+    focus = away ? null : pinned;
+    pinned = null;
   }
-  // The rise and the set change slowly: calculate them again only for a new target, a new place,
-  // or another hour.
-  const key = `${JSON.stringify(selected)}:${s.key}:${Math.floor(s.time / 3600)}:${terrainProfile() ? 1 : 0}`;
-  const d = targetDirection(selected, s);
-  const position = `${d.altitudeDeg.toFixed(0)}° high, azimuth ${d.azimuthDeg.toFixed(0)}°`;
-  if (key !== infoKey) {
-    infoKey = key;
-    const { rise, set, always } = riseAndSet(selected, s.time);
-    const over = terrainProfile() ? " over the terrain" : "";
-    const times =
-      always === true
-        ? `Up all day${over}`
-        : always === false
-          ? `Below the horizon all day${over}`
-          : [
-              ...(rise !== null ? [{ time: rise, text: `rises ${hhmm(rise)}` }] : []),
-              ...(set !== null ? [{ time: set, text: `sets ${hhmm(set)}` }] : []),
-            ]
-              .sort((a, b) => a.time - b.time)
-              .map((e) => e.text)
-              .join(" · ")
-              .replace(/^./, (c) => c.toUpperCase()) + over;
-    let kind = "";
-    switch (selected.kind) {
-      case "star":
-        kind = `Star · magnitude ${stars.mag[selected.index].toFixed(1)}`;
-        break;
-      case "planet": {
-        const p = selected.planet;
-        kind = `Planet · magnitude ${s.planets.find((x) => x.planet === p)!.mag.toFixed(1)}`;
-        break;
-      }
-      case "moon":
-        kind = `Moon · ${Math.round(s.moon.fraction * 100)}% lit`;
-        break;
-      case "sun":
-        kind = "Sun";
-        break;
-      case "constellation":
-        kind = "Constellation";
-        break;
-      case "galactic-center":
-        kind = "Milky Way · Sagittarius A*";
-        break;
+  const current = focus && keyOf(focus);
+  const candidates = hits
+    .filter(
+      ({ target: t, mag }) =>
+        keyOf(t) === current ||
+        (t.kind === "star" ? mag <= 4.5 && stars.names.has(t.index) : t.kind !== "constellation"),
+    )
+    .flatMap((h) => {
+      const d = targetDirection(h.target, s);
+      if (!isUp(d)) return [];
+      const distanceDeg = angleBetweenDeg(d, center);
+      return [{ key: keyOf(h.target), target: h.target, distanceDeg, mag: h.mag }];
+    });
+  focus = pickFocus(candidates, current, radius)?.target ?? null;
+}
+
+// --- The night: from noon to noon ---------------------------------------------------------------
+
+const NOON = 720;
+/** The day (as an offset to today) when the night of the selected time starts. */
+const nightOf = () => clock.dayOffset - (clock.minute < NOON ? 1 : 0);
+/** The minutes of the selected time after noon. */
+const nightMinute = () => (clock.minute + 1440 - NOON) % 1440;
+
+interface Night {
+  key: string;
+  start: number;
+  /** The altitude of the sun over the minutes after noon. */
+  sun: [number, number][];
+  /** The start and the end of the dark time (the sun below −6°), or null. */
+  dusk: number | null;
+  dawn: number | null;
+  /** The sunset and the sunrise, or the whole range in a polar day or a polar night: the strip. */
+  from: number;
+  to: number;
+}
+
+const NIGHT_STEP_MIN = 15;
+let night: Night | null = null;
+
+function curveOf(at: (time: number) => Horizontal, start: number): [number, number][] {
+  const points: [number, number][] = [];
+  for (let m = 0; m <= 1440; m += NIGHT_STEP_MIN) points.push([m, at(start + m * 60).altitudeDeg]);
+  return points;
+}
+
+function computeNight(): Night {
+  const start = clock.at(nightOf(), NOON);
+  const key = `${start}:${observer.latitudeDeg}:${observer.longitudeDeg}`;
+  if (night?.key === key) return night;
+  const sun = curveOf((t) => almucantar.sunPosition(t, observer), start);
+  const night6 = crossings(sun, -6);
+  const night0 = crossings(sun, SUNSET_DEG);
+  const whole = night0.down === null || night0.up === null || night0.up <= night0.down;
+  night = {
+    key,
+    start,
+    sun,
+    dusk: night6.down,
+    dawn: night6.up,
+    from: whole ? 0 : night0.down!,
+    to: whole ? 1439 : night0.up!,
+  };
+  return night;
+}
+
+const curves = new Map<string, [number, number][]>();
+/** The altitude of an object over the night. */
+function objectCurve(t: Target): [number, number][] {
+  const n = computeNight();
+  const key = `${n.key}:${keyOf(t)}`;
+  let curve = curves.get(key);
+  if (!curve) {
+    if (curves.size > 60) curves.clear();
+    curve = curveOf((time) => directionAt(t, time), n.start);
+    curves.set(key, curve);
+  }
+  return curve;
+}
+
+/** The time when an object is highest in the dark part of the night, or null. */
+function bestTime(t: Target): { time: number; altitudeDeg: number } | null {
+  const n = computeNight();
+  const limit = t.kind === "sun" ? 90 : t.kind === "moon" ? 0 : -6;
+  let best: [number, number] | null = null;
+  objectCurve(t).forEach(([m, altitude], i) => {
+    if (n.sun[i][1] < limit && altitude > 0 && (!best || altitude > best[1])) best = [m, altitude];
+  });
+  return best && { time: n.start + best[0] * 60, altitudeDeg: best[1] };
+}
+
+// --- The words ----------------------------------------------------------------------------------
+
+function kindText(t: Target, s: Sky): string {
+  switch (t.kind) {
+    case "star": {
+      const c = constellationOf.get(t.index);
+      const where = c === undefined ? "" : ` in ${stars.constellations[c].name}`;
+      return `${starColorWord(stars.bv[t.index])} star${where}`;
     }
-    info.dataset.static = `<div class="name">${targetName(selected)}</div><div class="muted">${kind}</div><div>${times}</div>`;
+    case "planet": {
+      const { mag } = s.planets.find((p) => p.planet === t.planet)!;
+      return planetKind(mag);
+    }
+    case "moon":
+      return `${Math.round(s.moon.fraction * 100)}% lit`;
+    case "sun":
+      return "Our star";
+    case "constellation":
+      return "Constellation";
+    case "galactic-center":
+      return "In Sagittarius";
   }
-  const pathButton = hasPath(selected)
-    ? `<button class="path-button" data-action="path">${pathsOn ? "Hide path" : "Show path (24 h)"}</button>`
-    : "";
-  setHtml(info, `${info.dataset.static}<div class="muted">${position}</div>${pathButton}`);
-  info.classList.remove("hidden");
+}
+
+let upCache = { key: "", now: "", until: "" };
+
+/** When the object sets or rises: for the dock, and as a sentence for the sheet. */
+function upText(t: Target, s: Sky) {
+  // They change slowly: again only for a new target, a new place, or another 10 minutes.
+  const key = `${keyOf(t)}:${s.key}:${clock.zone}:${Math.floor(s.time / 600)}:${terrainProfile() ? 1 : 0}`;
+  if (upCache.key === key) return upCache;
+  const { rise, set, always } = riseAndSet(t, s.time);
+  const d = targetDirection(t, s);
+  const up = d.altitudeDeg > horizonAt(terrainProfile(), d.azimuthDeg);
+  const texts =
+    always === true
+      ? ["never sets here", "It never sets here"]
+      : always === false
+        ? ["does not rise today", "It does not rise today"]
+        : up && set !== null
+          ? [`up until ${clock.hhmm(set)}`, `${clock.hhmm(set)}, then it sets`]
+          : rise !== null
+            ? [`rises at ${clock.hhmm(rise)}`, `It is down until ${clock.hhmm(rise)}`]
+            : ["", ""];
+  upCache = { key, now: texts[0], until: texts[1] };
+  return upCache;
+}
+
+function whereText(d: Horizontal): string {
+  const direction = `${compassWord(d.azimuthDeg)} (${Math.round(d.azimuthDeg)}°)`;
+  const text =
+    d.altitudeDeg < 0
+      ? `below the horizon, ${direction}`
+      : `${direction}, ${fistsUp(d.altitudeDeg)} (${Math.round(d.altitudeDeg)}°)`;
+  return text[0].toUpperCase() + text.slice(1);
+}
+
+/** The color of an object as "r, g, b". */
+function colorOf(t: Target): string {
+  if (t.kind === "star") return starColor(stars.bv[t.index]);
+  if (t.kind === "constellation" || t.kind === "galactic-center") return "150, 180, 255";
+  return pathColor(t);
 }
 
 // --- The view -----------------------------------------------------------------------------------
 
+const defaultFov = () => (canvas.clientWidth < canvas.clientHeight ? 70 : 100);
+
 function currentView(): View {
   const width = canvas.clientWidth;
   const height = canvas.clientHeight;
-  const fov = cameraOn ? fovDeg : skyFovDeg || (width < height ? 70 : 100);
-  const q = sensorsActive && deviceToEnu ? deviceToEnu : upright(dragAzimuth, dragPitch);
+  const fov = camera.on ? placeSheet.fovDeg : skyFovDeg || defaultFov();
+  const q = sensors.deviceToEnu;
   return {
-    deviceToEnu: q,
-    screenRotation: sensorsActive
+    deviceToEnu: q ?? upright(dragAzimuth, dragPitch),
+    screenRotation: q
       ? screenRotation(
           screen.orientation?.angle ?? (window as { orientation?: number }).orientation ?? 0,
         )
       : 0,
-    headingOffsetDeg: sensorsActive ? heading.offsetDeg : 0,
+    headingOffsetDeg: q ? heading.estimate.offsetDeg + lineUp.extraOffsetDeg : 0,
     camera: almucantar.cameraFromFov(width, height, fov),
   };
 }
 
 // --- Drawing ------------------------------------------------------------------------------------
 
-/** The color of the sky without the camera: day blue, twilight, and night. */
-function skyColor(sunAltitudeDeg: number): string {
-  const stops: [number, [number, number, number]][] = [
-    [-18, [5, 9, 22]],
-    [-12, [10, 18, 42]],
-    [-6, [24, 40, 82]],
-    [0, [44, 74, 130]],
-    [10, [52, 104, 170]],
+type Rgb = [number, number, number];
+
+/** The color of the sky without the camera at its top and its bottom: day, twilight, and night. */
+function skyColors(sunAltitudeDeg: number): [string, string] {
+  const stops: [number, Rgb, Rgb][] = [
+    [-18, [3, 6, 15], [17, 27, 62]],
+    [-12, [6, 12, 32], [30, 46, 94]],
+    [-6, [16, 32, 76], [84, 92, 138]],
+    [0, [36, 72, 134], [150, 150, 172]],
+    [10, [42, 103, 172], [140, 182, 214]],
   ];
   const a = Math.max(-18, Math.min(10, sunAltitudeDeg));
-  for (let i = 1; i < stops.length; i++) {
-    if (a <= stops[i][0]) {
-      const [a0, c0] = stops[i - 1];
-      const [a1, c1] = stops[i];
-      const t = (a - a0) / (a1 - a0);
-      return `rgb(${c0.map((c, k) => Math.round(c + (c1[k] - c) * t)).join(", ")})`;
-    }
-  }
-  return "rgb(52, 104, 170)";
+  const i = Math.max(
+    1,
+    stops.findIndex(([altitude]) => a <= altitude),
+  );
+  const [a0, ...from] = stops[i - 1];
+  const [a1, ...to] = stops[i];
+  const t = (a - a0) / (a1 - a0);
+  const color = (k: 0 | 1) =>
+    `rgb(${from[k].map((c, n) => Math.round(c + (to[k][n] - c) * t)).join(", ")})`;
+  return [color(0), color(1)];
 }
 
 /** Draws a label upright relative to the horizon: its top points to a point higher in the sky. */
@@ -559,12 +723,9 @@ function drawMoon(view: View, moon: MoonAt, sun: Horizontal, x: number, y: numbe
 
 /** The terrain: a line, and without the camera a dark fill below it, so the ground hides the sky. */
 function drawTerrain(view: View, profile: HorizonProfile) {
-  const line: Horizontal[] = [];
-  for (let az = 0; az <= 360; az++) {
-    line.push({ azimuthDeg: az % 360, altitudeDeg: horizonAt(profile, az % 360) });
-  }
-  if (!cameraOn) {
-    ctx.fillStyle = "rgba(14, 22, 20, 0.72)";
+  const line = terrainLine(almucantar, profile, 1);
+  if (!camera.on) {
+    ctx.fillStyle = "rgba(6, 10, 18, 0.9)";
     ctx.beginPath();
     for (let i = 0; i < 360; i++) {
       const corners = [
@@ -584,7 +745,7 @@ function drawTerrain(view: View, profile: HorizonProfile) {
     }
     ctx.fill("nonzero");
   }
-  strokeProjected(view, line, "rgba(170, 210, 160, 0.85)", 1.5);
+  strokeProjected(view, line, "rgba(150, 170, 215, 0.7)", 1.3);
 }
 
 /** The screen positions of the drawn objects, for a tap. */
@@ -598,50 +759,68 @@ interface Hit {
 
 let hits: Hit[] = [];
 
+function strokeConstellation(points: ArrayLike<number>, index: number) {
+  for (const line of stars.constellations[index].lines) {
+    for (let k = 1; k < line.length; k++) {
+      const [a, b] = [line[k - 1], line[k]];
+      // A segment needs both ends on the screen.
+      if (Number.isNaN(points[2 * a]) || Number.isNaN(points[2 * b])) continue;
+      ctx.moveTo(points[2 * a], points[2 * a + 1]);
+      ctx.lineTo(points[2 * b], points[2 * b + 1]);
+    }
+  }
+}
+
 function draw(view: View, s: Sky) {
   const w = canvas.clientWidth;
   const h = canvas.clientHeight;
   hits = [];
+  ctx.shadowBlur = 0;
+  ctx.globalAlpha = 1;
   ctx.clearRect(0, 0, w, h);
-  if (!cameraOn) {
-    ctx.fillStyle = skyColor(s.sun.altitudeDeg);
+  if (!camera.on) {
+    const gradient = ctx.createLinearGradient(0, 0, 0, h);
+    skyColors(s.sun.altitudeDeg).forEach((c, i) => gradient.addColorStop(i, c));
+    ctx.fillStyle = gradient;
     ctx.fillRect(0, 0, w, h);
   }
+  // During the alignment, the real sky is the important one.
+  if (lineUp.active) ctx.globalAlpha = 0.45;
   const profile = terrainProfile();
   const limit = limitingMagnitude(s.sun.altitudeDeg);
   const points = almucantar.projectPoints(view, s.stars);
   // A point below the horizon or the terrain is dim, so the user can still find it.
   const hidden = (d: Horizontal) => d.altitudeDeg < horizonAt(profile, d.azimuthDeg);
 
-  // The Milky Way: a soft band (three wide strokes on top of each other, so the edges fade) and
-  // its center line, only in a dark sky.
+  // The Milky Way: a soft band (wide strokes on top of each other, so the edges fade), only in a
+  // dark sky.
   if (limit >= 3.5) {
     const alpha = Math.min(1, (limit - 3.5) / 2.5);
     const band = [...s.milkyWay, s.milkyWay[0]];
-    for (const width of [64, 40, 20]) {
-      strokeProjected(view, band, `rgba(190, 200, 235, ${0.035 * alpha})`, width);
-    }
-    strokeProjected(view, band, `rgba(190, 200, 235, ${0.18 * alpha})`, 1, [2, 6]);
+    for (let width = 150; width > 20; width -= 10)
+      strokeProjected(view, band, `rgba(190, 196, 225, ${0.0125 * alpha})`, width);
   }
 
-  // The constellation lines between projected stars. A segment needs both ends on the screen.
+  // The constellation lines. The constellation of the object in the ring is brighter.
+  const inRing = lineUp.active
+    ? undefined
+    : focus?.kind === "constellation"
+      ? focus.index
+      : focus?.kind === "star"
+        ? constellationOf.get(focus.index)
+        : undefined;
   if (linesOn) {
-    ctx.strokeStyle = "rgba(127, 170, 255, 0.38)";
+    ctx.strokeStyle = `rgba(127, 170, 255, ${inRing === undefined ? 0.36 : 0.24})`;
     ctx.lineWidth = 1;
     ctx.beginPath();
-    for (const c of stars.constellations) {
-      for (const line of c.lines) {
-        for (let k = 1; k < line.length; k++) {
-          const a = line[k - 1];
-          const b = line[k];
-          const ax = points[2 * a];
-          const bx = points[2 * b];
-          if (Number.isNaN(ax) || Number.isNaN(bx)) continue;
-          ctx.moveTo(ax, points[2 * a + 1]);
-          ctx.lineTo(bx, points[2 * b + 1]);
-        }
-      }
-    }
+    stars.constellations.forEach((_, i) => i !== inRing && strokeConstellation(points, i));
+    ctx.stroke();
+  }
+  if (inRing !== undefined && limit > 0) {
+    ctx.strokeStyle = "rgba(160, 194, 255, 0.95)";
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    strokeConstellation(points, inRing);
     ctx.stroke();
   }
 
@@ -660,10 +839,13 @@ function draw(view: View, s: Sky) {
     const alpha = hidden(starAt(s, i)) ? 0.22 * fade : fade;
     const color = starColor(stars.bv[i]);
     const r = starRadius(mag);
-    if (mag < 1.5) {
-      ctx.fillStyle = `rgba(${color}, ${0.18 * alpha})`;
+    if (mag < 1.7) {
+      const glow = ctx.createRadialGradient(x, y, r * 0.5, x, y, r * 5);
+      glow.addColorStop(0, `rgba(${color}, ${0.42 * alpha})`);
+      glow.addColorStop(1, `rgba(${color}, 0)`);
+      ctx.fillStyle = glow;
       ctx.beginPath();
-      ctx.arc(x, y, r * 2.6, 0, 2 * Math.PI);
+      ctx.arc(x, y, r * 5, 0, 2 * Math.PI);
       ctx.fill();
     }
     ctx.fillStyle = `rgba(${color}, ${alpha})`;
@@ -672,36 +854,47 @@ function draw(view: View, s: Sky) {
     ctx.fill();
     hits.push({ target: { kind: "star", index: i }, x, y, mag });
   }
+  // A star that the user looks for shows also while the sky is too bright for it.
+  if (focus?.kind === "star" && !shown.includes(focus.index)) {
+    const [x, y] = [points[2 * focus.index], points[2 * focus.index + 1]];
+    if (!Number.isNaN(x)) {
+      ctx.fillStyle = `rgb(${starColor(stars.bv[focus.index])})`;
+      ctx.beginPath();
+      ctx.arc(x, y, starRadius(stars.mag[focus.index]), 0, 2 * Math.PI);
+      ctx.fill();
+      hits.push({ target: focus, x, y, mag: stars.mag[focus.index] });
+    }
+  }
 
   ctx.textAlign = "center";
   ctx.shadowColor = "black";
   ctx.shadowBlur = 3;
 
   // The names of the brightest stars and of the constellations.
-  ctx.font = "12px system-ui";
+  ctx.font = "13px system-ui";
   for (const i of shown) {
     if (stars.mag[i] > Math.min(limit - 1, 1.6)) break;
     const name = stars.names.get(i);
     if (!name) continue;
-    ctx.fillStyle = hidden(starAt(s, i)) ? "rgba(220, 228, 255, 0.3)" : "rgba(220, 228, 255, 0.85)";
-    uprightLabel(view, starAt(s, i), name, 8);
+    ctx.fillStyle = hidden(starAt(s, i)) ? "rgba(220, 228, 255, 0.3)" : "rgba(214, 224, 255, 0.92)";
+    uprightLabel(view, starAt(s, i), name, 10);
   }
-  if (linesOn) {
-    ctx.font = "italic 12px system-ui";
-    ctx.fillStyle = "rgba(127, 170, 255, 0.75)";
-    stars.constellations.forEach((c, i) => {
-      const d = { azimuthDeg: s.labels[2 * i], altitudeDeg: s.labels[2 * i + 1] };
-      const p = almucantar.project(view, d);
-      if (!p.valid) return;
+  stars.constellations.forEach((c, i) => {
+    const d = { azimuthDeg: s.labels[2 * i], altitudeDeg: s.labels[2 * i + 1] };
+    const p = almucantar.project(view, d);
+    if (!p.valid) return;
+    if (linesOn) {
+      ctx.font = "italic 12px system-ui";
+      ctx.fillStyle = `rgba(140, 178, 255, ${i === inRing ? 1 : 0.62})`;
       uprightLabel(view, d, c.name, 0);
-      hits.push({
-        target: { kind: "constellation", index: i },
-        x: p.point.x,
-        y: p.point.y,
-        mag: 7,
-      });
+    } else if (focus?.kind !== "constellation" || focus.index !== i) return;
+    hits.push({
+      target: { kind: "constellation", index: i },
+      x: p.point.x,
+      y: p.point.y,
+      mag: 7,
     });
-  }
+  });
   if (limit >= 3.5) {
     const p = almucantar.project(view, s.galacticCenter);
     if (p.valid) {
@@ -712,14 +905,15 @@ function draw(view: View, s: Sky) {
     }
   }
 
-  // The path of the selected body, under the bodies.
-  const path = selected ? selectedPath(s) : null;
-  if (selected && path) drawBodyPath(view, path, pathColor(selected));
+  // The path of the body in the ring, under the bodies.
+  const path = focus && !lineUp.active ? focusPath(s) : null;
+  if (focus && path) drawBodyPath(view, path, pathColor(focus));
 
-  // The planets that the eye sees now.
+  // The planets that the eye sees now, and the one that the user looks for.
   ctx.font = "bold 13px system-ui";
   for (const planet of s.planets) {
-    if (planet.mag > limit + 0.5) continue;
+    const wanted = focus?.kind === "planet" && focus.planet === planet.planet;
+    if (planet.mag > limit + 0.5 && !wanted) continue;
     const p = almucantar.project(view, planet.direction);
     if (!p.valid) continue;
     const alpha = hidden(planet.direction) ? 0.3 : 1;
@@ -728,7 +922,7 @@ function draw(view: View, s: Sky) {
     ctx.arc(p.point.x, p.point.y, starRadius(planet.mag) + 1, 0, 2 * Math.PI);
     ctx.fill();
     ctx.fillStyle = `rgba(255, 220, 160, ${alpha})`;
-    uprightLabel(view, planet.direction, planet.name, 9);
+    uprightLabel(view, planet.direction, planet.name, 10);
     hits.push({
       target: { kind: "planet", planet: planet.planet },
       x: p.point.x,
@@ -741,7 +935,7 @@ function draw(view: View, s: Sky) {
   const m = almucantar.project(view, s.moon.direction);
   if (m.valid && s.moon.fraction >= 0.01) {
     drawMoon(view, s.moon, s.sun, m.point.x, m.point.y, 11);
-    ctx.font = "12px system-ui";
+    ctx.font = "13px system-ui";
     ctx.fillStyle = "white";
     uprightLabel(view, s.moon.direction, "Moon", 16);
     hits.push({ target: { kind: "moon" }, x: m.point.x, y: m.point.y, mag: -12 });
@@ -752,7 +946,7 @@ function draw(view: View, s: Sky) {
     ctx.beginPath();
     ctx.arc(sun.point.x, sun.point.y, 13, 0, 2 * Math.PI);
     ctx.fill();
-    ctx.font = "12px system-ui";
+    ctx.font = "13px system-ui";
     ctx.fillStyle = "white";
     uprightLabel(view, s.sun, "Sun", 18);
     hits.push({ target: { kind: "sun" }, x: sun.point.x, y: sun.point.y, mag: -26 });
@@ -763,10 +957,10 @@ function draw(view: View, s: Sky) {
   strokeProjected(
     view,
     Array.from({ length: 73 }, (_, i) => ({ azimuthDeg: (i * 5) % 360, altitudeDeg: 0 })),
-    profile ? "rgba(255,255,255,0.3)" : "rgba(255,255,255,0.7)",
+    profile ? "rgba(255,255,255,0.2)" : "rgba(255,255,255,0.6)",
     1,
   );
-  if (profile) drawTerrain(view, profile);
+  if (profile && !(lineUp.active && lineUp.target === "ridge")) drawTerrain(view, profile);
   ctx.shadowBlur = 3;
   ctx.font = "bold 14px system-ui";
   ctx.fillStyle = "white";
@@ -778,9 +972,9 @@ function draw(view: View, s: Sky) {
   ] as const) {
     uprightLabel(view, { azimuthDeg: az, altitudeDeg: 0 }, label, 12);
   }
-
-  if (selected) drawSelection(view, targetDirection(selected, s), w, h);
   ctx.shadowBlur = 0;
+  ctx.globalAlpha = 1;
+  if (!lineUp.active && hasPlace) drawRing(view, s, w, h);
 }
 
 /**
@@ -810,59 +1004,109 @@ function drawBodyPath(view: View, path: BodyPath, color: string) {
   ctx.restore();
 }
 
-/** A ring around the selected object, or an arrow at the border of the screen that leads to it. */
-function drawSelection(view: View, target: Horizontal, w: number, h: number) {
-  const p = almucantar.project(view, target);
-  const margin = 28;
-  ctx.strokeStyle = "#7fd8ff";
-  ctx.fillStyle = "#7fd8ff";
-  ctx.lineWidth = 2;
-  if (
-    p.valid &&
-    p.point.x > margin &&
-    p.point.x < w - margin &&
-    p.point.y > margin &&
-    p.point.y < h - margin
-  ) {
-    ctx.beginPath();
-    ctx.arc(p.point.x, p.point.y, 16, 0, 2 * Math.PI);
-    ctx.stroke();
-    return;
-  }
-  // The direction on the screen: from the center, a few degrees toward the target on the great
-  // circle, so it works also when the target is behind the camera.
-  const center = almucantar.unproject(view, { x: view.camera.cx, y: view.camera.cy });
+/** The place of the ring: it glides between the center of the screen and the object. */
+let ring: { x: number; y: number } | null = null;
+
+/** The ring with the object, and an arrow at the ring that leads to an object outside of the screen. */
+function drawRing(view: View, s: Sky, w: number, h: number) {
+  const { cx, cy } = view.camera;
+  const target = focus && targetDirection(focus, s);
+  const p = target ? almucantar.project(view, target) : null;
+  const inside = !!p?.valid && p.point.x > 0 && p.point.x < w && p.point.y > 0 && p.point.y < h;
+  const goal = inside ? p!.point : { x: cx, y: cy };
+  const t = reducedMotion?.matches ? 1 : 0.22;
+  ring = ring
+    ? { x: ring.x + (goal.x - ring.x) * t, y: ring.y + (goal.y - ring.y) * t }
+    : { ...goal };
+  ctx.strokeStyle = focus ? "#7fd8ff" : "rgba(255, 255, 255, 0.55)";
+  ctx.lineWidth = focus ? 2.4 : 1.6;
+  ctx.beginPath();
+  ctx.arc(ring.x, ring.y, 26, 0, 2 * Math.PI);
+  ctx.stroke();
+  if (!target || inside) return;
+  // From the center, a few degrees toward the target on the great circle, so it works also when the
+  // target is behind the camera.
+  const center = almucantar.unproject(view, { x: cx, y: cy });
   const step = almucantar.project(view, towardSun(center, target, 3));
   if (!step.valid) return;
-  const dx = step.point.x - view.camera.cx;
-  const dy = step.point.y - view.camera.cy;
-  const length = Math.hypot(dx, dy);
-  if (length < 1e-6) return;
-  const ux = dx / length;
-  const uy = dy / length;
-  // The point where the ray from the center meets the border, inside the margin.
-  const tx =
-    ux > 0
-      ? (w - margin - view.camera.cx) / ux
-      : ux < 0
-        ? (margin - view.camera.cx) / ux
-        : Infinity;
-  const ty =
-    uy > 0
-      ? (h - margin - view.camera.cy) / uy
-      : uy < 0
-        ? (margin - view.camera.cy) / uy
-        : Infinity;
-  const t = Math.min(tx, ty);
-  const x = view.camera.cx + ux * t;
-  const y = view.camera.cy + uy * t;
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(Math.atan2(step.point.y - cy, step.point.x - cx));
+  ctx.fillStyle = "#7fd8ff";
   ctx.beginPath();
-  ctx.moveTo(x + ux * 14, y + uy * 14);
-  ctx.lineTo(x - ux * 4 - uy * 9, y - uy * 4 + ux * 9);
-  ctx.lineTo(x - ux * 4 + uy * 9, y - uy * 4 - ux * 9);
+  ctx.moveTo(38, -9);
+  ctx.lineTo(58, 0);
+  ctx.lineTo(38, 9);
   ctx.closePath();
   ctx.fill();
+  ctx.restore();
 }
+const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+
+// --- The strips ---------------------------------------------------------------------------------
+
+/** The labels of the night: dusk, midnight, and dawn. */
+const nightLabels = (n: Night) => [
+  ...(n.from === 0 ? [] : [{ at: n.from, text: "dusk" }]),
+  ...(n.to === 1439 ? [] : [{ at: n.to, text: "dawn" }]),
+  { at: NOON, text: "midnight" },
+];
+
+const FLAT: [number, number][] = [
+  [0, 0],
+  [1440, 0],
+];
+
+const nightStrip = new Strip(
+  $<HTMLCanvasElement>("night-strip"),
+  {
+    label: "Time",
+    min: 0,
+    max: 1439,
+    step: 1,
+    bigStep: 60,
+    text: () => clock.hhmm(clock.time),
+    draw: (c, w, h, x, value) => {
+      const n = computeNight();
+      // The day is lighter, so the dark time shows.
+      if (n.dusk !== null && n.dawn !== null) {
+        for (const [light, dark] of [
+          [x(n.from), x(n.dusk)],
+          [x(n.to), x(n.dawn)],
+        ]) {
+          const gradient = c.createLinearGradient(light, 0, dark, 0);
+          gradient.addColorStop(0, "rgba(140, 170, 230, 0.26)");
+          gradient.addColorStop(1, "rgba(140, 170, 230, 0)");
+          c.fillStyle = gradient;
+          c.fillRect(Math.min(light, dark), 4, Math.abs(dark - light), h - 28);
+        }
+      }
+      const color = focus ? colorOf(focus) : "150, 180, 255";
+      const points = between(focus ? objectCurve(focus) : FLAT, n.from, n.to);
+      // By day, the selected time is not on the strip, so there is no handle.
+      const inside = nightMinute() >= n.from && nightMinute() <= n.to;
+      drawCurve(c, w, h, x, inside ? value : null, points, nightLabels(n), {
+        past: `rgba(${color}, 0.85)`,
+        future: `rgba(${color}, 0.3)`,
+      });
+    },
+    onInput: (value) => {
+      const n = nightOf();
+      clock.dayOffset = value < NOON ? n : n + 1;
+      clock.minuteOfDay = (value + NOON) % 1440;
+    },
+  },
+  nightMinute(),
+);
+
+const yearStrip = setupYearStrip({
+  almucantar,
+  canvas: $<HTMLCanvasElement>("year-strip"),
+  clock,
+  observer: () => observer,
+  night: true,
+  color: "rgba(127, 170, 255, 0.5)",
+});
 
 // --- The frame ----------------------------------------------------------------------------------
 
@@ -876,273 +1120,157 @@ function frame() {
     [canvas.width, canvas.height] = [width, height];
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-  const time = selectedTime();
+  heading.predict(Date.now() / 1000);
+  compass.update(null);
   const view = currentView();
-  const s = computeSky(time);
+  const s = computeSky(clock.time);
   lastView = view;
   lastSky = s;
   draw(view, s);
-  showInfo(s);
-
-  const sigma = Math.sqrt(heading.varianceDeg2);
-  const headingText = !sensorsActive
-    ? `<span class="heading-fair">No sensors: drag to look around</span>`
-    : sigma > 10
-      ? `<span class="heading-poor">Heading ±${sigma.toFixed(0)}° (align with a bright star)</span>`
-      : sigma > 3
-        ? `<span class="heading-fair">Heading ±${sigma.toFixed(0)}°</span>`
-        : `<span class="heading-good">Heading ±${sigma.toFixed(1)}°</span>`;
-  const moonText =
-    s.moon.direction.altitudeDeg > 0
-      ? `Moon up, ${Math.round(s.moon.fraction * 100)}% lit`
-      : `Moon down (${Math.round(s.moon.fraction * 100)}% lit)`;
-  const terrainText = terrainStatus();
-  setHtml(
-    status,
-    `<b>${placeText}</b><br>${headingText}<br>${darkness(s.sun.altitudeDeg)} · ${moonText}` +
-      (terrainText ? `<br><span class="heading-fair">${terrainText}</span>` : ""),
-  );
-
-  setText(
-    $("date-label"),
-    new Date(time * 1000).toLocaleDateString([], {
-      weekday: "short",
-      day: "numeric",
-      month: "short",
-      year: "numeric",
-      timeZone: zone,
-    }),
-  );
-  setText(
-    $("time-label"),
-    minuteOfDay === null && dayOffset === 0 ? `${hhmm(time)} (now)` : hhmm(time),
-  );
-  setText($("fov-label"), `${fovDeg}°`);
+  lineUp.frame(view);
+  if (!lineUp.active) {
+    const center = almucantar.unproject(view, { x: view.camera.cx, y: view.camera.cy });
+    if (hasPlace) updateFocus(view, s, center);
+    showDock(s);
+    offerRedLight(s);
+  }
+  if (placeSheet.sheet.open) showPlaceSheet(s);
+  if (objectSheet.open) showObjectSheet(s);
   requestAnimationFrame(frame);
 }
 
-// --- Sensors, location, camera ------------------------------------------------------------------
-
-function onOrientation(event: DeviceOrientationEvent & { webkitCompassHeading?: number }) {
-  if (event.alpha === null || event.beta === null || event.gamma === null) return;
-  const compass = event.webkitCompassHeading;
-  // iOS gives -1 while the compass is not calibrated.
-  const hasCompass = compass !== undefined && Number.isFinite(compass) && compass >= 0;
-  const q = fromDeviceOrientation(event.alpha, event.beta, event.gamma);
-  deviceToEnu = hasCompass ? withCompass(q, compass) : q;
-  sensorsActive = true;
+function moonText(s: Sky): string {
+  return s.moon.direction.altitudeDeg > 0
+    ? `The moon is up, ${Math.round(s.moon.fraction * 100)}% lit`
+    : "The moon is down";
 }
 
-async function startSensors() {
-  if ("DeviceOrientationEvent" in window) {
-    const request = (
-      DeviceOrientationEvent as unknown as { requestPermission?: () => Promise<string> }
-    ).requestPermission;
-    if (
-      request &&
-      (await request.call(DeviceOrientationEvent).catch(() => "denied")) !== "granted"
-    ) {
-      showMessage("The orientation sensors are not allowed.");
-    } else {
-      const hasAbsolute = "ondeviceorientationabsolute" in (window as object);
-      window.addEventListener(
-        hasAbsolute ? "deviceorientationabsolute" : "deviceorientation",
-        onOrientation as EventListener,
-      );
-    }
-  }
-  navigator.geolocation?.getCurrentPosition(
-    (position) => {
-      // A place that the user dropped stays, until the user asks for the location in the panel.
-      if (place.manual) return;
-      setPlace(gpsPlace(position));
-    },
-    () => {
-      if (!place.manual) showMessage(`No location: the app uses the last place (${placeText}).`);
-    },
-    { enableHighAccuracy: false, timeout: 20000 },
-  );
-  resetHeading();
-  $("start").classList.add("hidden");
-}
+let nightStripKey = "";
 
-/** Changes the place: the sky, the terrain, and the declination follow. */
-function setPlace(next: StoredPlace) {
-  place = next;
-  observer = next.observer;
-  placeText = next.name;
-  zone = next.timeZone;
-  localStorage.setItem(PLACE_KEY, JSON.stringify(next));
-  hasLocation = true;
-  if (terrainOn) terrain.update(observer);
-  placePanel.refresh();
-  // Only the declination changes, so an alignment before stays.
-  const old = declination;
-  declination = almucantar.magneticDeclinationDeg(observer, Date.now() / 1000);
-  heading = { ...heading, offsetDeg: heading.offsetDeg + declination - old };
-}
-
-let declination = 0;
-function resetHeading() {
-  declination = almucantar.magneticDeclinationDeg(observer, Date.now() / 1000);
-  heading = { offsetDeg: declination, varianceDeg2: 15 * 15 };
-}
-
-async function toggleCamera() {
-  if (cameraStarting) return;
-  if (cameraOn) {
-    (video.srcObject as MediaStream | null)?.getTracks().forEach((t) => t.stop());
-    video.srcObject = null;
-    cameraOn = false;
+function showDock(s: Sky) {
+  if (focus) {
+    setText("object-name", targetName(focus));
+    setText("object-text", [kindText(focus, s), upText(focus, s).now].filter(Boolean).join(", "));
   } else {
-    cameraStarting = true;
-    try {
-      video.srcObject = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: "environment" },
-        audio: false,
-      });
-      await video.play();
-      cameraOn = true;
-    } catch {
-      (video.srcObject as MediaStream | null)?.getTracks().forEach((t) => t.stop());
-      video.srcObject = null;
-      showMessage("The camera is not available.");
-    } finally {
-      cameraStarting = false;
-    }
+    setText("object-name", darkness(s.sun.altitudeDeg));
+    setText("object-text", moonText(s));
   }
-  video.style.display = cameraOn ? "block" : "none";
-  $("camera-button").textContent = cameraOn ? "Sky" : "Camera";
-  $("fov-row").classList.toggle("hidden", !cameraOn);
+  setText("time", clock.hhmm(s.time));
+  setText("date", clock.date(s.time));
+  // The time is there only if it is not now.
+  $("now").classList.toggle("hidden", clock.isNow);
+  $("time-row").classList.toggle("hidden", clock.isNow);
+  const key = `${computeNight().key}:${focus ? keyOf(focus) : ""}`;
+  if (key !== nightStripKey) {
+    nightStripKey = key;
+    const { from, to } = computeNight();
+    nightStrip.configure({ min: from, max: to });
+  }
+  nightStrip.render(nightMinute(), key);
 }
 
-// --- Input --------------------------------------------------------------------------------------
+// --- The details --------------------------------------------------------------------------------
 
-/** The object nearest to a screen point, within `radius` pixels. A brighter object wins a tie. */
-function hitAt(
-  x: number,
-  y: number,
-  radius: number,
-  accept: (h: Hit) => boolean = () => true,
-): Hit | null {
-  let best: Hit | null = null;
-  let bestScore = Infinity;
-  for (const hit of hits) {
-    if (!accept(hit)) continue;
-    const distance = Math.hypot(hit.x - x, hit.y - y);
-    if (distance > radius) continue;
-    const score = distance + hit.mag * 3;
-    if (score < bestScore) {
-      best = hit;
-      bestScore = score;
-    }
-  }
-  return best;
-}
+const objectSheet = setupSheet($("object-sheet"));
+let sheetKey = "";
 
-let pointer: { x: number; y: number; moved: boolean } | null = null;
-canvas.addEventListener("pointerdown", (e) => {
-  pointer = { x: e.clientX, y: e.clientY, moved: false };
-});
-window.addEventListener("pointermove", (e) => {
-  if (!pointer) return;
-  const dx = e.clientX - pointer.x;
-  const dy = e.clientY - pointer.y;
-  if (!pointer.moved && Math.hypot(dx, dy) < 6) return;
-  pointer.moved = true;
-  if (sensorsActive) return;
-  const fov = skyFovDeg || (canvas.clientWidth < canvas.clientHeight ? 70 : 100);
-  const scale = fov / canvas.clientWidth;
-  dragAzimuth = (dragAzimuth - dx * scale + 360) % 360;
-  dragPitch = Math.max(-80, Math.min(89, dragPitch + dy * scale));
-  pointer.x = e.clientX;
-  pointer.y = e.clientY;
-});
-window.addEventListener("pointerup", (e) => {
-  const tap = pointer && !pointer.moved;
-  pointer = null;
-  if (!tap || e.target !== canvas) return;
-  if (aligning) {
-    if (lastView && lastSky) alignWith(lastView, lastSky, e.clientX, e.clientY);
-    else showMessage("The view is not ready yet. Tap again in a moment.");
+function showObjectSheet(s: Sky) {
+  setText("sheet-date", clock.date(s.time, { weekday: "long", month: "long", year: "numeric" }));
+  yearStrip.render();
+  const n = computeNight();
+  const minute = nightMinute();
+  const key = `${focus ? keyOf(focus) : ""}:${n.key}:${minute}:${terrainProfile() ? 1 : 0}`;
+  if (key === sheetKey) return;
+  sheetKey = key;
+  for (const id of ["object-curve", "facts"]) $(id).classList.toggle("hidden", !focus);
+  const best = focus && bestTime(focus);
+  $("best").classList.toggle("hidden", !best);
+  if (!focus) {
+    setText("sheet-name", darkness(s.sun.altitudeDeg));
+    setText("sheet-text", moonText(s));
     return;
   }
-  const hit = hitAt(e.clientX, e.clientY, 32);
-  selected = hit?.target ?? null;
-});
-window.addEventListener("pointercancel", () => (pointer = null));
-canvas.addEventListener(
-  "wheel",
-  (e) => {
-    e.preventDefault();
-    if (cameraOn) return;
-    const fov = skyFovDeg || (canvas.clientWidth < canvas.clientHeight ? 70 : 100);
-    skyFovDeg = Math.max(20, Math.min(120, fov * Math.exp(e.deltaY * 0.001)));
-  },
-  { passive: false },
-);
-
-/** The bright objects of the sky: the stars to magnitude 2.5, the planets, the moon, the sun. */
-function alignCandidates(s: Sky): AlignCandidate<Target>[] {
-  const list: AlignCandidate<Target>[] = [];
-  for (let i = 0; i < stars.mag.length && stars.mag[i] <= ALIGN_MAX_MAG; i++)
-    list.push({ target: { kind: "star", index: i }, direction: starAt(s, i), mag: stars.mag[i] });
-  for (const p of s.planets)
-    list.push({ target: { kind: "planet", planet: p.planet }, direction: p.direction, mag: p.mag });
-  list.push({ target: { kind: "moon" }, direction: s.moon.direction, mag: -12 });
-  list.push({ target: { kind: "sun" }, direction: s.sun, mag: -26 });
-  return list;
-}
-
-/** The selected object for the alignment, if the user can tap it: not a constellation or a region. */
-function alignSelected(s: Sky): AlignCandidate<Target> | null {
-  if (!selected || selected.kind === "constellation" || selected.kind === "galactic-center")
-    return null;
-  return { target: selected, direction: targetDirection(selected, s), mag: 0 };
-}
-
-/**
- * An alignment with the object that the user tapped in the camera image. The drawn objects are off
- * by the error of the heading, so `pickAlignTarget` finds the object from the direction of the
- * tap, not from the drawn objects near it. A selected object comes first.
- */
-function alignWith(view: View, s: Sky, x: number, y: number) {
-  aligning = false;
-  $("align-button").textContent = "Align";
-  const pick = pickAlignTarget(
-    almucantar.unproject(view, { x, y }),
-    Math.sqrt(heading.varianceDeg2),
-    alignCandidates(s),
-    alignSelected(s),
+  setText("sheet-name", targetName(focus));
+  setText("sheet-text", kindText(focus, s));
+  const facts: [string, string][] = [
+    ["Where", whereText(targetDirection(focus, s))],
+    [
+      "Best",
+      best
+        ? `${clock.hhmm(best.time)}, ${Math.round(best.altitudeDeg)}° high`
+        : "It isn't up in the dark part of this night",
+    ],
+    ["Until", upText(focus, s).until + (terrainProfile() ? " (over the mountains)" : "")],
+  ];
+  const mag =
+    focus.kind === "star"
+      ? stars.mag[focus.index]
+      : focus.kind === "planet"
+        ? s.planets[focus.planet].mag
+        : null;
+  if (mag !== null) facts.push(["Brightness", `Magnitude ${mag.toFixed(1)}`]);
+  $("facts").replaceChildren(
+    ...facts.map(([name, text]) => {
+      const row = document.createElement("div");
+      const dt = document.createElement("dt");
+      const dd = document.createElement("dd");
+      dt.textContent = name;
+      dd.textContent = text;
+      row.append(dt, dd);
+      return row;
+    }),
   );
-  if (pick.kind === "selected-elsewhere") {
-    showMessage(
-      `${targetName(pick.target)} is at ${pick.altitudeDeg.toFixed(0)}° altitude, not at the tap. Close its card to align with another object.`,
-    );
-    return;
-  }
-  if (pick.kind === "not-found") {
-    showMessage("Tap a bright star, a planet, or the moon.");
-    return;
-  }
-  const truth = pick.direction;
-  let measurement;
-  try {
-    measurement = almucantar.headingFromDirection(view, { x, y }, truth.azimuthDeg, 0.3);
-  } catch (e) {
-    // The core rejects a direction that gives no heading (for example near the zenith).
-    if (!(e instanceof RangeError)) throw e;
-    showMessage(`No alignment: ${e.message}.`);
-    return;
-  }
-  heading = almucantar.headingUpdate(heading, measurement);
-  selected = pick.target;
-  showMessage(
-    `Heading aligned with ${targetName(pick.target)} (±${Math.sqrt(heading.varianceDeg2).toFixed(1)}°).`,
-  );
+
+  // The height over the night, with a dot at the selected time.
+  const c = scaled($<HTMLCanvasElement>("object-curve"));
+  const x = (m: number) => 8 + (m / 1440) * (c.width - 16);
+  const points = objectCurve(focus);
+  const color = colorOf(focus);
+  drawCurve(c.ctx, c.width, c.height, x, null, points, nightLabels(n), {
+    past: "",
+    future: `rgba(${color}, 0.34)`,
+  });
+  c.ctx.save();
+  drawHandle(c.ctx, x(minute), 4, c.height - 24);
+  c.ctx.restore();
 }
 
-// --- Find ---------------------------------------------------------------------------------------
+/** A canvas for one drawing, with the pixels of the screen. */
+function scaled(element: HTMLCanvasElement) {
+  const dpr = window.devicePixelRatio || 1;
+  const [width, height] = [element.clientWidth, element.clientHeight];
+  [element.width, element.height] = [Math.round(width * dpr), Math.round(height * dpr)];
+  const ctx = element.getContext("2d")!;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return { ctx, width, height };
+}
+
+const openObject = () => {
+  sheetKey = "";
+  objectSheet.show();
+};
+$("name").addEventListener("click", openObject);
+onDockPull($("dock"), (up) => up && openObject());
+onPull($("pull"), (up) => up && openObject(), openObject);
+$("best").addEventListener("click", () => {
+  const best = focus && bestTime(focus);
+  if (!focus || !best) return;
+  clock.select(best.time);
+  // Its place in the sky is another one then, so the view or the arrow goes there.
+  goTo(focus);
+  objectSheet.hide();
+});
+
+/** Leads the user to an object: an arrow with the sensors, and a turn of the view without them. */
+function goTo(target: Target) {
+  pin(target, null);
+  if (sensors.active) return;
+  const d = directionAt(target, clock.time);
+  dragAzimuth = d.azimuthDeg;
+  dragPitch = Math.max(-80, Math.min(89, d.altitudeDeg));
+}
+
+// --- The search ---------------------------------------------------------------------------------
 
 interface Entry {
   name: string;
@@ -1174,146 +1302,461 @@ const entries: Entry[] = [
 /** Without accents and in lower case, so "Alnilam" also finds "alnilam". */
 const fold = (text: string) => text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
+const searchSheet = setupSheet($("search"));
 const findInput = $<HTMLInputElement>("find-input");
-const findResults = $("find-results");
+
+function resultRow(target: Target, name: string, text: string): HTMLButtonElement {
+  const row = document.createElement("button");
+  const dot = document.createElement("span");
+  dot.className = "dot";
+  dot.style.setProperty("--dot", colorOf(target));
+  const words = document.createElement("span");
+  const title = document.createElement("b");
+  title.textContent = name;
+  const note = document.createElement("span");
+  note.className = "soft";
+  note.textContent = text;
+  words.append(title, note);
+  row.append(dot, words);
+  row.addEventListener("click", () => {
+    goTo(target);
+    searchSheet.hide();
+  });
+  return row;
+}
 
 function showFindResults() {
   const query = fold(findInput.value.trim());
-  findResults.replaceChildren();
-  if (!query) return;
-  const found = entries
-    .filter((e) => fold(e.name).includes(query))
-    .sort(
-      (a, b) => Number(!fold(a.name).startsWith(query)) - Number(!fold(b.name).startsWith(query)),
-    )
-    .slice(0, 12);
-  for (const entry of found) {
-    const item = document.createElement("button");
-    const name = document.createElement("span");
-    name.textContent = entry.name;
-    const kind = document.createElement("span");
-    kind.className = "kind";
-    kind.textContent = entry.kind;
-    item.append(name, kind);
-    item.addEventListener("click", () => {
-      selected = entry.target;
-      findInput.value = "";
-      findResults.replaceChildren();
-      $("find-panel").classList.add("hidden");
-      // Without sensors, the view turns to the target.
-      if (!sensorsActive && lastSky) {
-        const d = targetDirection(entry.target, lastSky);
-        dragAzimuth = d.azimuthDeg;
-        dragPitch = Math.max(-80, Math.min(89, d.altitudeDeg));
-      }
+  $("up-list").classList.toggle("hidden", !!query);
+  const found = !query
+    ? []
+    : entries
+        .filter((e) => fold(e.name).includes(query))
+        .sort(
+          (a, b) =>
+            Number(!fold(a.name).startsWith(query)) - Number(!fold(b.name).startsWith(query)),
+        )
+        .slice(0, 12);
+  $("find-results").replaceChildren(
+    ...(query && !found.length
+      ? [Object.assign(document.createElement("p"), { textContent: "Nothing has this name" })]
+      : found.map((e) => {
+          const now = computeSky(clock.time);
+          const d = targetDirection(e.target, now);
+          return resultRow(e.target, e.name, rowText(e.target, d, now));
+        })),
+  );
+}
+
+/** Where a thing is, for a row: "Southeast, four fists up". */
+function rowText(target: Target, d: Horizontal, s: Sky): string {
+  const kind = kindText(target, s);
+  const where =
+    d.altitudeDeg < 0
+      ? `below the horizon, ${compassWord(d.azimuthDeg)}`
+      : `${compassWord(d.azimuthDeg)}, ${fistsUp(d.altitudeDeg)}`;
+  return (
+    where[0].toUpperCase() +
+    where.slice(1) +
+    (target.kind === "moon" || kind.includes("binoculars")
+      ? `, ${kind.replace("Planet for ", "for ")}`
+      : "")
+  );
+}
+
+/** What is up now, the highest first. In the light of the day, what is up at dusk. */
+function showUpNow() {
+  const n = computeNight();
+  const minute = nightMinute();
+  const dark = almucantar.sunPosition(clock.time, observer).altitudeDeg < -6;
+  const dusk = !dark && n.dusk !== null ? n.start + (n.dusk + 30) * 60 : null;
+  const time = dusk ?? clock.time;
+  setText("up-title", dusk === null ? "Up now" : `Up tonight at ${clock.hhmm(time)}`);
+  const bright: Target[] = [
+    { kind: "moon" },
+    ...PLANETS.filter((p) => almucantar.planetMagnitude(p.planet, time) < 6.5).map((p): Target => ({
+      kind: "planet",
+      planet: p.planet,
+    })),
+    ...[...stars.names.keys()]
+      .filter((i) => stars.mag[i] < 1.3)
+      .map((index): Target => ({ kind: "star", index })),
+  ];
+  if (dusk === null && !dark) bright.unshift({ kind: "sun" });
+  const profile = terrainProfile();
+  const rows = bright
+    .map((target) => ({ target, d: directionAt(target, time) }))
+    .filter(({ d }) => d.altitudeDeg > Math.max(1, horizonAt(profile, d.azimuthDeg)))
+    .sort((a, b) => b.d.altitudeDeg - a.d.altitudeDeg)
+    .slice(0, 9);
+  const [from, to] = [(n.dusk ?? 240) - 60, (n.dawn ?? 1200) + 60];
+  const s = computeSky(time);
+  const list = rows.map(({ target, d }) => {
+    const row = resultRow(target, targetName(target), rowText(target, d, s));
+    // In the light of the day, the object is there only later.
+    if (dusk !== null) row.addEventListener("click", () => clock.select(dusk), { capture: true });
+    const chart = document.createElement("canvas");
+    row.append(chart);
+    return { row, chart, target };
+  });
+  $("up-now").replaceChildren(
+    ...(list.length
+      ? list.map((l) => l.row)
+      : [Object.assign(document.createElement("p"), { textContent: "No bright object is up." })]),
+  );
+  for (const { chart, target } of list) {
+    const c = scaled(chart);
+    const x = (m: number) => ((m - from) / (to - from)) * c.width;
+    drawCurve(c.ctx, c.width, c.height, x, null, objectCurve(target), [], {
+      past: "",
+      future: `rgba(${colorOf(target)}, 0.42)`,
     });
-    findResults.append(item);
+    const at = dusk === null ? minute : n.dusk! + 30;
+    c.ctx.fillStyle = "#fff";
+    c.ctx.fillRect(x(at) - 1, 0, 2, c.height);
+  }
+  const hour = (m: number) => clock.hhmm(n.start + m * 60);
+  setText(
+    "up-note",
+    `The line is ${dusk === null ? "the selected time" : "the first dark hour"}. Each shape shows the height from ${hour(from)} to ${hour(to)}.`,
+  );
+}
+
+$("find-button").addEventListener("click", () => {
+  findInput.value = "";
+  showFindResults();
+  searchSheet.show();
+  showUpNow();
+  // With a mouse there is a keyboard. On a phone, the keyboard would cover the list.
+  if (window.matchMedia?.("(hover: hover)").matches) findInput.focus();
+});
+$("search-close").addEventListener("click", () => searchSheet.hide());
+findInput.addEventListener("input", showFindResults);
+findInput.addEventListener("keydown", (e) => {
+  if (e.key !== "Enter") return;
+  // Else the key also presses the search button, which gets the focus back.
+  e.preventDefault();
+  $("find-results").querySelector("button")?.click();
+});
+
+// --- The place, the sensors, and the camera -----------------------------------------------------
+
+/** Changes the place: the sky, the terrain, and the declination follow. */
+function setPlace(next: StoredPlace) {
+  place = next;
+  observer = next.observer;
+  clock.zone = next.timeZone;
+  localStorage.setItem(PLACE_KEY, JSON.stringify(next));
+  hasPlace = true;
+  if (terrainOn) terrain.update(observer);
+  heading.move(observer, Date.now() / 1000);
+  placePanel.refresh();
+  firstStart.hide();
+  showPlaceName();
+  void nameTown();
+}
+
+function showPlaceName() {
+  setText("place-name", placeLabel(place));
+}
+
+/** A location of the device gets the name of the nearest town. */
+async function nameTown() {
+  const at = place;
+  if (at.manual || at.probable) return;
+  const town = await townAt(baseMapUrl, at.observer);
+  if (!town || place !== at) return;
+  place = withTown(at, town);
+  localStorage.setItem(PLACE_KEY, JSON.stringify(place));
+  placePanel.refresh();
+  showPlaceName();
+}
+
+async function startSensors() {
+  if (!(await sensors.start()))
+    showMessage("The motion sensors are not allowed. Drag to look around.");
+}
+
+async function useLocation() {
+  const position = await locate();
+  if (position) return setPlace(gpsPlace(position));
+  showMessage("No location. Choose your place on the map.");
+  if (!hasPlace) choosePlace("map");
+}
+
+/** The map covers the screen, so the question of the first start goes away until it closes. */
+function choosePlace(first: PanelStart) {
+  firstStart.hide();
+  placePanel.open(first);
+}
+
+const firstStart = setupFirstStart({
+  // Both run in the tap: iOS gives the sensors only then.
+  location: () => void Promise.all([startSensors(), useLocation()]),
+  choose: () => {
+    void startSensors();
+    choosePlace("search");
+  },
+});
+
+$("camera-button").addEventListener("click", async () => {
+  if (camera.on) return camera.stop();
+  if (!(await camera.start())) showMessage("The camera is not available.");
+});
+$("now").addEventListener("click", () => clock.setNow());
+
+const placeSheet = setupPlaceSheet({
+  panel: () => placePanel,
+  useLocation: () => void useLocation(),
+  tapAlign: () => void startTapAlignment(),
+  fovKey: "sternstunde-fov",
+});
+
+function showPlaceSheet(s: Sky) {
+  setText("sheet-place", placeLabel(place));
+  setText("sheet-source", placeSource(place));
+  setText("sheet-day", `${darkness(s.sun.altitudeDeg)}. ${moonText(s)}.`);
+  setText("terrain-status", terrainStatus());
+  // At night, the red light is the first row. The other rows keep their order.
+  const before = $("place-sheet").querySelector(
+    s.sun.altitudeDeg < -6 ? ".place-rows" : ".view-rows h3 + *",
+  );
+  const red = $("night-on").parentElement!;
+  if (before && before !== red && before.previousElementSibling !== red) before.before(red);
+}
+
+setupSwitch("lines-on", LINES_SETTING, linesOn, (on) => (linesOn = on));
+setupSwitch("terrain-on", TERRAIN_SETTING, terrainOn, (on) => {
+  terrainOn = on;
+  if (!on) terrain.stop();
+  else if (hasPlace) terrain.update(observer);
+});
+setupSwitch("night-on", NIGHT_SETTING, nightOn, setNight);
+
+function setNight(on: boolean) {
+  nightOn = on;
+  $<HTMLInputElement>("night-on").checked = on;
+  $("night").classList.toggle("hidden", !on);
+}
+setNight(nightOn);
+
+/** Offers the red light one time, when the sky of now is fully dark. */
+function offerRedLight(s: Sky) {
+  if (s.sun.altitudeDeg > -18 || nightOn || !clock.isNow || !hasPlace) return;
+  if (localStorage.getItem(NIGHT_OFFERED)) return;
+  localStorage.setItem(NIGHT_OFFERED, "true");
+  const on = () => {
+    localStorage.setItem(NIGHT_SETTING, "true");
+    setNight(true);
+  };
+  showMessage("It is fully dark", { label: "Red light", run: on }, 60000, true);
+}
+
+setText("credits", stars.attribution);
+
+// --- Line up ------------------------------------------------------------------------------------
+
+/** The bright objects of the sky: the stars to magnitude 2.5, the planets, the moon, the sun. */
+function alignCandidates(s: Sky): AlignCandidate<Target>[] {
+  const list: AlignCandidate<Target>[] = [];
+  for (let i = 0; i < stars.mag.length && stars.mag[i] <= ALIGN_MAX_MAG; i++)
+    list.push({ target: { kind: "star", index: i }, direction: starAt(s, i), mag: stars.mag[i] });
+  for (const p of s.planets)
+    list.push({ target: { kind: "planet", planet: p.planet }, direction: p.direction, mag: p.mag });
+  list.push({ target: { kind: "moon" }, direction: s.moon.direction, mag: -12 });
+  list.push({ target: { kind: "sun" }, direction: s.sun, mag: -26 });
+  return list;
+}
+
+/** The object that the user looks for, if it can be a target: not a constellation or a region. */
+function alignSelected(s: Sky): AlignCandidate<Target> | null {
+  if (!pinned || pinned.kind === "constellation" || pinned.kind === "galactic-center") return null;
+  return { target: pinned, direction: targetDirection(pinned, s), mag: 0 };
+}
+
+const lineUp = setupLineUp({
+  almucantar,
+  heading,
+  camera,
+  video: $<HTMLVideoElement>("camera"),
+  baseMapUrl,
+  observer: () => observer,
+  hasPlace: () => hasPlace,
+  bright: (t) =>
+    alignCandidates(computeSky(t))
+      .filter((c) => c.target.kind === "star" || c.target.kind === "planet")
+      .map((c) => ({ name: targetName(c.target), mag: c.mag, direction: c.direction })),
+  terrain: terrainProfile,
+  placeErrorM: () => placeErrorM(place),
+  word: "sky",
+  openPlace: () => {
+    showMessage("First choose your place. Every place has its own sky.");
+    choosePlace("search");
+  },
+  onOpen: () => {
+    clock.pause();
+    document.body.classList.add("lining-up");
+  },
+  onClose: () => {
+    clock.resume();
+    document.body.classList.remove("lining-up");
+  },
+});
+const compass = setupCompassButton(sensors, heading, {
+  lineUp: () => void lineUp.open(),
+  start: () => void startSensors(),
+});
+
+async function startTapAlignment() {
+  if (!sensors.active) return showMessage("This needs the motion sensors of a phone.");
+  if (!(await camera.start())) return showMessage("The camera is not available.");
+  clock.setNow();
+  tapping = true;
+  const target = lastSky ? alignSelected(lastSky)?.target : null;
+  showMessage(
+    target
+      ? `Point at ${targetName(target)} and tap it in the image.`
+      : "Point at a bright star, a planet, or the moon, and tap it.",
+  );
+}
+
+/**
+ * The old alignment, with the object that the user tapped in the camera image. The drawn objects
+ * are off by the error of the heading, so `pickAlignTarget` finds the object from the direction of
+ * the tap, not from the drawn objects near it. An object that the user looks for comes first.
+ */
+function alignWith(view: View, s: Sky, x: number, y: number) {
+  tapping = false;
+  const pick = pickAlignTarget(
+    almucantar.unproject(view, { x, y }),
+    heading.sigmaDeg,
+    alignCandidates(s),
+    alignSelected(s),
+  );
+  if (pick.kind === "selected-elsewhere")
+    return showMessage(
+      `${targetName(pick.target)} is at ${pick.altitudeDeg.toFixed(0)}° altitude, not at the tap.`,
+    );
+  if (pick.kind === "not-found") return showMessage("Tap a bright star, a planet, or the moon.");
+  try {
+    const azimuth = pick.direction.azimuthDeg;
+    const measurement = almucantar.headingFromDirection(view, { x, y }, azimuth, 0.3);
+    const before = heading.sigmaDeg;
+    const turned = heading.apply(measurement, Date.now() / 1000);
+    heading.keep();
+    showMessage(`Lined up. ${offText(turned, "sky", null, before)}.`);
+  } catch (e) {
+    // The core rejects a direction that gives no heading (for example near the zenith).
+    if (!(e instanceof RangeError)) throw e;
+    showMessage(`Not lined up: ${e.message}.`);
   }
 }
 
-// --- Buttons and settings -----------------------------------------------------------------------
+// --- Input --------------------------------------------------------------------------------------
 
-$("start").addEventListener("click", () => void startSensors());
-$("camera-button").addEventListener("click", () => void toggleCamera());
-$("time-button").addEventListener("click", () => $("time-panel").classList.toggle("hidden"));
-$("find-button").addEventListener("click", () => {
-  const panel = $("find-panel");
-  panel.classList.toggle("hidden");
-  if (!panel.classList.contains("hidden")) findInput.focus();
-});
-findInput.addEventListener("input", showFindResults);
-$("align-button").addEventListener("click", () => {
-  if (!sensorsActive)
-    return showMessage("The alignment needs the orientation sensors: press Start sensors.");
-  aligning = !aligning;
-  $("align-button").textContent = aligning ? "Cancel" : "Align";
-  const target = lastSky ? alignSelected(lastSky)?.target : null;
-  showMessage(
-    !aligning
-      ? null
-      : target
-        ? `Point at ${targetName(target)} and tap it in the image.`
-        : "Point at a bright star, a planet, or the moon, and tap it.",
-  );
-});
-$<HTMLInputElement>("date-offset").addEventListener("input", (e) => {
-  dayOffset = Number((e.target as HTMLInputElement).value);
-});
-$<HTMLInputElement>("minute").addEventListener("input", (e) => {
-  minuteOfDay = Number((e.target as HTMLInputElement).value);
-});
-$("now").addEventListener("click", () => {
-  minuteOfDay = null;
-  dayOffset = 0;
-  const now = wallTime(zone, Date.now());
-  $<HTMLInputElement>("date-offset").value = "0";
-  $<HTMLInputElement>("minute").value = String(now.hour * 60 + now.minute);
-});
-const linesBox = $<HTMLInputElement>("lines-on");
-linesBox.checked = linesOn;
-linesBox.addEventListener("change", () => {
-  linesOn = linesBox.checked;
-  localStorage.setItem(LINES_SETTING, String(linesOn));
-});
-const terrainBox = $<HTMLInputElement>("terrain-on");
-terrainBox.checked = terrainOn;
-terrainBox.addEventListener("change", () => {
-  terrainOn = terrainBox.checked;
-  localStorage.setItem(TERRAIN_SETTING, String(terrainOn));
-  if (!terrainOn) terrain.stop();
-  else if (hasLocation) terrain.update(observer);
-});
-const nightBox = $<HTMLInputElement>("night-on");
-function applyNight() {
-  $("night").classList.toggle("hidden", !nightOn);
-  nightBox.checked = nightOn;
+/** The object nearest to a screen point, within `radius` pixels. A brighter object wins a tie. */
+function hitAt(x: number, y: number, radius: number): Hit | null {
+  let best: Hit | null = null;
+  let bestScore = Infinity;
+  for (const hit of hits) {
+    const distance = Math.hypot(hit.x - x, hit.y - y);
+    if (distance > radius) continue;
+    const score = distance + hit.mag * 3;
+    if (score < bestScore) {
+      best = hit;
+      bestScore = score;
+    }
+  }
+  return best;
 }
-applyNight();
-nightBox.addEventListener("change", () => {
-  nightOn = nightBox.checked;
-  localStorage.setItem(NIGHT_SETTING, String(nightOn));
-  applyNight();
-});
-const pathsBox = $<HTMLInputElement>("paths-on");
-function setPaths(on: boolean) {
-  pathsOn = on;
-  pathsBox.checked = on;
-  localStorage.setItem(PATHS_SETTING, String(on));
+
+function look(azimuth: number, pitch: number) {
+  dragAzimuth = (dragAzimuth + azimuth + 360) % 360;
+  dragPitch = Math.max(-80, Math.min(89, dragPitch + pitch));
 }
-pathsBox.checked = pathsOn;
-pathsBox.addEventListener("change", () => setPaths(pathsBox.checked));
-// The button of the info card shows or hides the path. The card writes its HTML again on a
-// change, so the listener is on the card and not on the button.
-info.addEventListener("click", (e) => {
-  if ((e.target as HTMLElement | null)?.closest?.("[data-action=path]")) setPaths(!pathsOn);
+function zoom(factor: number) {
+  if (!camera.on) skyFovDeg = Math.max(20, Math.min(120, (skyFovDeg || defaultFov()) * factor));
+}
+
+let pointer: { x: number; y: number; moved: boolean } | null = null;
+canvas.addEventListener("pointerdown", (e) => {
+  pointer = { x: e.clientX, y: e.clientY, moved: false };
 });
-$<HTMLInputElement>("fov").addEventListener("input", (e) => {
-  fovDeg = Number((e.target as HTMLInputElement).value);
+window.addEventListener("pointermove", (e) => {
+  if (!pointer) return;
+  const dx = e.clientX - pointer.x;
+  const dy = e.clientY - pointer.y;
+  if (!pointer.moved && Math.hypot(dx, dy) < 6) return;
+  pointer.moved = true;
+  if (sensors.active) return;
+  const scale = (skyFovDeg || defaultFov()) / canvas.clientWidth;
+  look(-dx * scale, dy * scale);
+  pointer.x = e.clientX;
+  pointer.y = e.clientY;
 });
-$("credits").textContent =
-  `${stars.attribution} Terrain: Terrain Tiles on AWS (Mapzen and its sources).`;
+window.addEventListener("pointerup", (e) => {
+  const tap = pointer && !pointer.moved;
+  pointer = null;
+  if (!tap || e.target !== canvas || !lastView || !lastSky) return;
+  if (tapping) return alignWith(lastView, lastSky, e.clientX, e.clientY);
+  const hit = hitAt(e.clientX, e.clientY, 32);
+  const { cx, cy } = lastView.camera;
+  pin(hit?.target ?? null, almucantar.unproject(lastView, { x: cx, y: cy }));
+});
+window.addEventListener("pointercancel", () => (pointer = null));
+canvas.addEventListener(
+  "wheel",
+  (e) => {
+    e.preventDefault();
+    zoom(Math.exp(e.deltaY * 0.001));
+  },
+  { passive: false },
+);
+canvas.addEventListener("keydown", (e) => {
+  if (e.key === "+" || e.key === "=") return zoom(0.8);
+  if (e.key === "-") return zoom(1.25);
+  if (e.key === "Enter") return openObject();
+  const step = { ArrowLeft: [-5, 0], ArrowRight: [5, 0], ArrowUp: [0, 5], ArrowDown: [0, -5] }[
+    e.key
+  ];
+  if (!step || sensors.active) return;
+  e.preventDefault();
+  look(step[0], step[1]);
+});
+
+// --- Start --------------------------------------------------------------------------------------
 
 if ("serviceWorker" in navigator && location.protocol !== "http:") {
   void navigator.serviceWorker.register("./sw.js");
 }
-if (!("DeviceOrientationEvent" in window)) $("start").textContent = "Use location";
 
-requestAnimationFrame(frame);
-
-// The place panel (@almucantar/web-shared/placePanel).
 const placePanel = setupPlacePanel({
   almucantar,
   tileCache,
   baseMapUrl,
-  current: () => ({ observer, name: placeText, zone }),
-  hasPlace: () => hasLocation,
+  current: () => ({ observer, name: place.name, zone: clock.zone }),
+  hasPlace: () => hasPlace,
   terrainState: () => terrain.state,
   setPlace,
   showMessage,
+  onClose: () => {
+    if (!hasPlace) firstStart.show();
+  },
 });
 
-// The last place starts the terrain also before the location arrives.
-if (!place.probable) {
-  hasLocation = true;
+showPlaceName();
+if (hasPlace) {
+  void nameTown();
   if (terrainOn) terrain.update(observer);
+  // iOS can need a tap for the sensors: then the compass button asks for it.
+  void sensors.start();
+  // The location can be a new one. The app reads it only if the user allowed it before.
+  if (!place.manual)
+    void locationAllowed().then(async (allowed) => {
+      const position = allowed ? await locate() : null;
+      if (position && !place.manual) setPlace(gpsPlace(position));
+    });
+} else {
+  firstStart.show();
 }
+requestAnimationFrame(frame);

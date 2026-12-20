@@ -5,6 +5,30 @@ The changes in the PWA of sternstunde that a user notices. Each release has the 
 
 ## Unreleased
 
+- A new design. The sky fills the screen, and the object in the ring gets its name without a tap: the
+  panel at the bottom shows what it is and until when it is up. Its constellation is brighter.
+- The time is the shape of the night, from dusk to dawn, with the height of the object. The user drags
+  it. A pull up, or a tap on the name, shows the details: where it is (in words and in fists at the
+  arm's length), the best time with one button to go there, and the date.
+- The search opens with what is up now, the highest first. In the day, it shows what is up at dusk.
+- A new alignment, "Line up": put the moon, a bright star, or a planet into the ring and hold the phone
+  still for one and a half seconds. By day it is the sun. Without them, the app offers the line of the
+  mountains or a landmark on the map. "Undo" takes a wrong result back.
+- The compass button is yellow with the error while the direction is not sure.
+- The first start asks one question, "Where are you?", and no permission before the tap.
+- The settings are in the sheet behind the place, at night with the red light first. The app also
+  offers the red light one time when the sky is fully dark. The path of the sun, the moon, or a planet
+  in the ring is now always on. The alignment with a tap is under "Camera lens".
+- All strips work with the keyboard and the screen reader. The arrow keys look around, and plus and
+  minus zoom.
+- "Line up" asks for a tap only where the camera cannot decide: a tap holds for 3 seconds. After
+  "Undo", turn away and aim again. The texts are the same in the three apps and on the phones.
+- "Line up" with a landmark uses the real error of your location, and it refuses a landmark that is too
+  near. With a rough location, it does not offer the line of the mountains.
+- The camera stops at once when you close the alignment early.
+- The search says in words where an object is, and says if nothing has the name.
+- The sheet behind the place has the privacy policy, and "Keep the terrain offline" as a button.
+
 ## 0.3.1 - 2026-11-28
 
 - Align now finds the object that you tap in the camera image, also when the heading is far off.
