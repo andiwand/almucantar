@@ -21,7 +21,12 @@ calculate from them (`star_facts` in the script), for the tests of each platform
 - **Distances:** the parallaxes of the Hipparcos satellite (ESA), in the new reduction of F. van
   Leeuwen (2007, VizieR I/311), with the HD numbers of the Hipparcos catalogue (ESA 1997, VizieR
   I/239), from the mirror of VizieR at the CfA. A distance with an error above 20 % is not used.
-  Open: nobody has checked the terms of ESA and of VizieR for this use yet.
+  **Not for commercial use:** ESA distributes the Hipparcos catalogue under
+  [CC BY-NC 3.0 IGO](https://creativecommons.org/licenses/by-nc/3.0/igo/) with the line "Credit: ESA"
+  ([terms](https://cosmos.esa.int/web/esdc/terms-and-conditions)). The new reduction has no license
+  of its own in VizieR or on the page of ESA, so we use it under the same terms. They apply to the
+  column `ly` of `stars.json` and to the values in `facts-cases.json`. For a commercial use, ask ESA
+  (<data.licences@esa.int>) or set the column to 0: the apps then say "not measured well".
 - **Galaxies, nebulae, star clusters, and ages:** the values of the papers that the English Wikipedia
   cites, read on 2026-12-20. They are single numbers, written as our own texts.
 - **Constellation lines, constellation names, and star names:** d3-celestial, tag `v0.7.32`,
@@ -29,8 +34,9 @@ calculate from them (`star_facts` in the script), for the tests of each platform
   stars of the catalogue, and the names to their HD numbers.
 
 The apps show the attribution of `stars.json`: "Stars: Yale Bright Star Catalogue, 5th ed.
-(Hoffleit & Warren 1991, NASA ADC). Distances: Hipparcos, the new reduction (van Leeuwen 2007,
-ESA). Constellations and star names: d3-celestial (c) 2015 Olaf Frohn, BSD-3."
+(Hoffleit & Warren 1991, NASA ADC). Distances: Hipparcos, the new reduction (van Leeuwen 2007).
+Credit: ESA, CC BY-NC 3.0 IGO. Constellations and star names: d3-celestial (c) 2015 Olaf Frohn,
+BSD-3."
 
 ## The license of d3-celestial
 

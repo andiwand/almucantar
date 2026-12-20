@@ -66,7 +66,7 @@ SUN_MAGNITUDE = 4.83  # the absolute V magnitude of the sun
 
 ATTRIBUTION = (
     "Stars: Yale Bright Star Catalogue, 5th ed. (Hoffleit & Warren 1991, NASA ADC). "
-    "Distances: Hipparcos, the new reduction (van Leeuwen 2007, ESA). "
+    "Distances: Hipparcos, the new reduction (van Leeuwen 2007). Credit: ESA, CC BY-NC 3.0 IGO. "
     "Constellations and star names: d3-celestial (c) 2015 Olaf Frohn, BSD-3."
 )
 
