@@ -32,6 +32,6 @@ npm run format:check -w sonnseite/site
   `data-chapter` and a function in `chapters` in `src/main.ts`.
 - The chapter "Line up" (`data-chapter="compass"`) turns the drawn path 11° away from the real sun.
   The ring comes to the sun and fills, and then the path moves onto the sun.
-- The screens of the app are captures of the demo mode (`screenshots/README.md`). Make them again after
-  a change of the design.
+- The screens of the app are captures (560×1250) of the PWA (`app-main`, `app-year`) and of the demo
+  mode (`app-lineup`, `screenshots/README.md`). Make them again after a change of the design.
 - The default place is Vienna, with its time zone. "Use my location" changes both.
