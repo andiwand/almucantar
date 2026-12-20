@@ -5,6 +5,8 @@ The changes in the PWA alidade that a user notices. Each release has the tag
 
 ## Unreleased
 
+## 0.3.0 - 2026-12-20
+
 - A new design. The plan is one sentence, for example "The moon behind Großglockner from where I am".
   A tap on an underlined word changes it, and the dates follow below at once.
 - The shot fills the screen. A dial sets the focal length, and a strip with the light of the sky sets the
