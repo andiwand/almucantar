@@ -98,6 +98,24 @@ fun settle(plan: Plan, changed: Word): Plan {
     return p
 }
 
+/**
+ * The plan after the spot moved. If the user [chosen] the spot, the plan is from that one spot. If
+ * the app only follows the phone, the plan stays.
+ */
+fun planAtSpot(plan: Plan, chosen: Boolean): Plan =
+    if (chosen && plan.wherever) settle(plan.copy(wherever = false), Word.FROM) else plan
+
+/** What the alignment says while it has no location of the phone. */
+fun noLocationText(allowed: Boolean, refused: Boolean, searching: Boolean): String =
+    when {
+        allowed && searching -> LOOKING
+        allowed -> "The phone has no location now"
+        refused -> "Allow the location in the Android settings"
+        else -> "The spot of the shot can be far from you"
+    }
+
+const val LOOKING = "Looking for your location …"
+
 /** The one main button of a shot. */
 enum class NextStep {
     KEEP,
@@ -109,8 +127,8 @@ enum class NextStep {
 private const val AT_SPOT_M = 300.0
 
 /**
- * True if the phone is at the spot, from its distance and the accuracy of its location. Android
- * gives the app a coarse location, about 2 km off, so the accuracy can be the larger limit.
+ * True if the phone is at the spot, from its distance and the accuracy of its location. The user
+ * can allow only the approximate location, about 2 km off, so the accuracy can be the larger limit.
  */
 fun atSpot(distanceM: Double, accuracyM: Double?): Boolean =
     distanceM <= maxOf(AT_SPOT_M, accuracyM ?: 0.0)

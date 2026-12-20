@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -194,21 +195,22 @@ fun BuildingRow(model: Model) {
 private fun FromSheet(model: Model, here: Here, onClose: () -> Unit) {
     val plan = model.plan
     val spot = model.spot
+    // The sheet stays until the location is there, so the user sees the search and a failure.
+    val before = remember { here.found }
+    LaunchedEffect(here.found) { if (here.found != before) onClose() }
     Sheet("From where?", onClose) {
         SheetTitle("From where?")
-        if (here.message != null) Muted(here.message, Modifier.padding(top = 4.dp))
         SheetRow(
-            if (model.locating) "Looking for your location …" else "Where I am",
+            if (model.locating) LOOKING else "Where I am",
             GlyphKind.LOCATE,
-            trailing = check(spot != null && model.spotIsHere && !plan.wherever),
-        ) {
-            here.use()
-            if (here.allowed) onClose()
-        }
+            here.message,
+            trailing = check(spot != null && model.showsHere && !plan.wherever),
+            onClick = here.use,
+        )
         SheetRow(
             "A place on the map",
             GlyphKind.MAP,
-            if (spot != null && !model.spotIsHere && spot.name.isNotEmpty()) "Now near ${spot.name}"
+            if (spot != null && !model.showsHere && spot.name.isNotEmpty()) "Now near ${spot.name}"
             else null,
         ) {
             onClose()

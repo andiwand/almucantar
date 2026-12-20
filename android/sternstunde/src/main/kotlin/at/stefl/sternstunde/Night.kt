@@ -11,6 +11,7 @@ import at.stefl.almucantar.shared.fistsText
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.temporal.ChronoUnit
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -80,6 +81,30 @@ class Night(
             return date.plusDays(1).let { it to of(it, observer, zone) }
         }
     }
+}
+
+/**
+ * The time on the night [day] with the clock of [unixUtc], a time on the night [from]. Near dawn,
+ * the same clock can be after the night of one season and in the night of another one. Then it is
+ * the end of the night [day], so one step of the date is always one night. [nightOf] is the night
+ * that the app shows at a time, and [endOf] is the end of a night.
+ */
+internal fun timeOnNight(
+    unixUtc: Double,
+    from: LocalDate,
+    day: LocalDate,
+    zone: ZoneId,
+    nightOf: (Double) -> LocalDate,
+    endOf: (LocalDate) -> Double,
+): Double {
+    val same =
+        Instant.ofEpochSecond(unixUtc.toLong())
+            .atZone(zone)
+            .plusDays(ChronoUnit.DAYS.between(from, day))
+            .toEpochSecond()
+            .toDouble()
+    // Without a dusk, a night ends at noon, and noon is already the next night.
+    return if (nightOf(same) == day) same else endOf(day) - 60
 }
 
 /**

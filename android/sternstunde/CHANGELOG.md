@@ -24,6 +24,10 @@ The changes in the Android app Sternstunde that a user notices. Each release has
 - The lens check is now under "Camera lens, privacy, sources" in the panel of the place, and also the
   old alignment, as "Line up with a tap".
 - The strips work with a screen reader and with a keyboard.
+- "Use my location" asks for the precise location, for the alignment with the ridge or a landmark. The
+  app also works with the approximate one. The location stays on your phone.
+- A new alignment corrects a wrong one fully, and "Undo" always goes back to the heading before it.
+- One step of the date is always one night, also near dawn.
 
 ## 0.5.1 - 2026-12-19
 

@@ -60,7 +60,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -130,6 +132,8 @@ fun PlacePanel(
     onDrop: (Observer, String, ZoneId) -> Unit,
     onUseDevice: () -> Unit,
     onClose: () -> Unit,
+    /** Why "Use my location" gave no place, for the user. */
+    message: String? = null,
 ) {
     val context = LocalContext.current
     val focus = LocalFocusManager.current
@@ -276,7 +280,7 @@ fun PlacePanel(
                     onUseDevice()
                 }
             }
-            PlaceCard(place, deviceZone, offline, map?.attribution)
+            PlaceCard(place, deviceZone, offline, map?.attribution, message)
         }
     }
 }
@@ -298,7 +302,13 @@ private fun MapButton(glyph: GlyphKind, description: String, onClick: () -> Unit
  * [offline]) the kept places and "Keep offline".
  */
 @Composable
-private fun PlaceCard(place: Place, deviceZone: ZoneId, offline: Boolean, attribution: String?) {
+private fun PlaceCard(
+    place: Place,
+    deviceZone: ZoneId,
+    offline: Boolean,
+    attribution: String?,
+    message: String?,
+) {
     Surface(
         Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
@@ -336,6 +346,18 @@ private fun PlaceCard(place: Place, deviceZone: ZoneId, offline: Boolean, attrib
                 color = PanelColors.muted,
                 fontSize = 14.sp,
             )
+            if (message != null) {
+                Text(
+                    message,
+                    color = PanelColors.text,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier =
+                        Modifier.padding(top = 4.dp).semantics {
+                            liveRegion = LiveRegionMode.Polite
+                        },
+                )
+            }
             Text(
                 "Tap the map to move the place, or search for it.",
                 color = PanelColors.muted,

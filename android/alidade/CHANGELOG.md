@@ -26,6 +26,13 @@ The changes in the Android app Alidade that a user notices. Each release has the
   "Use my location".
 - The app is dark, with the colors of the dusk. It works on its side, with large text, and with a
   screen reader.
+- "Use my location" asks for the precise location, for the alignment with the ridge or a landmark and
+  to see if you are at the spot. The app also works with the approximate one. The location stays on
+  your phone.
+- A new alignment corrects a wrong one fully, and "Undo" always goes back to the heading before it.
+- "Where I am" follows your phone, also when you come back to the app. Without your location, the
+  sentence has the name of the place. The app tells when it looks for your location, and when it finds
+  none.
 
 ## 0.4.0 - 2026-12-19
 

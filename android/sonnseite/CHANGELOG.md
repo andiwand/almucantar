@@ -24,6 +24,10 @@ Each release has the tag `sonnseite-android-vX.Y.Z`. The rules are the same as i
   alignment, as "Line up with a tap".
 - The time at your mark also tells when the sun is behind the mountains.
 - The strips work with a screen reader and with a keyboard.
+- "Use my location" asks for the precise location, for the alignment with the ridge or a landmark. The
+  app also works with the approximate one. The location stays on your phone.
+- A new alignment corrects a wrong one fully, and "Undo" always goes back to the heading before it.
+- A chosen day stays the same day when midnight passes.
 
 ## 0.6.0 - 2026-12-19
 

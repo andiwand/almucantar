@@ -42,7 +42,9 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
@@ -159,6 +161,15 @@ fun HomeScreen(model: Model, here: Here) {
             ) {
                 model.word = it
             }
+            // The user can close the sheet during the search.
+            val status = if (model.locating) LOOKING else here.message
+            if (status != null)
+                Muted(
+                    status,
+                    Modifier.padding(start = 6.dp, end = 6.dp, bottom = 8.dp).semantics {
+                        liveRegion = LiveRegionMode.Polite
+                    },
+                )
         }
     }
     if (landscape) {

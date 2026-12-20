@@ -90,14 +90,24 @@ private fun longDate() = DateTimeFormatter.ofPattern("d MMMM", Locale.getDefault
 
 internal fun monthName() = DateTimeFormatter.ofPattern("MMM", Locale.getDefault())
 
-/** "The sun at your mark": the answer for the whole year. [onShow] shows the sky at a time. */
+/** The dates of a year when the sun goes through [mark]. */
+internal class YearAnswer(val mark: Horizontal, val dates: List<TimeMatch>)
+
+/** The dates of [mark], or null while the app has only the answer of an older mark. */
+internal fun YearAnswer?.datesFor(mark: Horizontal): List<TimeMatch>? =
+    this?.takeIf { it.mark == mark }?.dates
+
+/**
+ * "The sun at your mark": the answer for the whole year. [dates] is null while the app looks for
+ * them. [onShow] shows the sky at a time.
+ */
 @Composable
 fun YearSheet(
     mark: Horizontal,
     observer: Observer,
     today: LocalDate,
     zone: ZoneId,
-    dates: List<TimeMatch>,
+    dates: List<TimeMatch>?,
     onShow: (Double) -> Unit,
     onClose: () -> Unit,
 ) {
@@ -120,7 +130,7 @@ fun YearSheet(
         val season =
             when {
                 mark.altitudeDeg < 0 -> "Your mark is below the horizon."
-                h == null -> "…"
+                h == null || dates == null -> "…"
                 else ->
                     seasonText(
                         dates.map { date(it.unixUtc).dayOfYear },
@@ -132,9 +142,10 @@ fun YearSheet(
             val textPx = with(LocalDensity.current) { 12.sp.toPx() }
             val months = monthName()
             val names = listOf(1, 3, 5, 7, 9, 11).map { months.format(LocalDate.of(2026, it, 1)) }
-            val marks = dates.map {
-                date(it.unixUtc).let { d -> (d.dayOfYear - 1) / 365f to shortDate().format(d) }
-            }
+            val marks =
+                dates.orEmpty().map {
+                    date(it.unixUtc).let { d -> (d.dayOfYear - 1) / 365f to shortDate().format(d) }
+                }
             Canvas(
                 Modifier.padding(top = 18.dp, bottom = 12.dp)
                     .fillMaxWidth()
@@ -147,6 +158,7 @@ fun YearSheet(
         Text(season, color = skin.ink, fontSize = 17.sp)
         // The next date first: it is the one that the user waits for.
         dates
+            .orEmpty()
             .sortedBy { it.unixUtc }
             .forEachIndexed { i, match ->
                 WideButton(

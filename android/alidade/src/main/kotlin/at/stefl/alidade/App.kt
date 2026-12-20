@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.core.content.edit
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import at.stefl.almucantar.core.Observer
 import at.stefl.almucantar.core.Site
 import at.stefl.almucantar.shared.BaseMap
@@ -34,12 +35,13 @@ import at.stefl.almucantar.shared.OnPermissionRead
 import at.stefl.almucantar.shared.Skin
 import at.stefl.almucantar.shared.deviceLocation
 import at.stefl.almucantar.shared.fallbackPlace
-import at.stefl.almucantar.shared.rememberPermission
+import at.stefl.almucantar.shared.rememberLocationPermission
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Locale
 import kotlin.math.max
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
@@ -119,7 +121,17 @@ class Model(context: Context, private val persistent: Boolean = true) {
     /** True if the spot is the location of the phone: the sentence says "where I am". */
     var spotIsHere by mutableStateOf(false)
 
-    /** True while the phone looks for its location. */
+    /**
+     * False if the app cannot look for the phone, so it does not know if the spot is still where
+     * the user is.
+     */
+    private var hereIsKnown by mutableStateOf(true)
+
+    /** True if the app says "where I am" and not the name of the place. */
+    val showsHere: Boolean
+        get() = spotIsHere && hereIsKnown
+
+    /** True while the phone looks for its location after "Use my location". */
     var locating by mutableStateOf(false)
         private set
 
@@ -163,7 +175,8 @@ class Model(context: Context, private val persistent: Boolean = true) {
     val favoriteShots = mutableStateListOf<Shot>()
 
     /** False until [loadData] has read the favorites, so a change cannot overwrite them. */
-    private var favoritesLoaded = false
+    var favoritesLoaded by mutableStateOf(false)
+        private set
 
     /** The progress of the horizons that are in work: the bands that are ready, by key. */
     val progress = mutableStateMapOf<String, Int>()
@@ -207,16 +220,23 @@ class Model(context: Context, private val persistent: Boolean = true) {
 
     /** Changes the plan. [changed] is the word that the user changed. */
     fun change(changed: Word, next: Plan) {
+        // A request for the location that is not done yet does not replace a new choice.
+        if (changed == Word.FROM) locating = false
         plan = settle(next, changed)
         save()
     }
 
-    /** Sets the spot and loads its height. */
-    fun setSpot(at: Observer, name: String, here: Boolean = false) {
+    /**
+     * Sets the spot and loads its height. With [chosen], the user wants this spot, else the app
+     * follows the phone, and the plan stays.
+     */
+    fun setSpot(at: Observer, name: String, here: Boolean = false, chosen: Boolean = true) {
+        if (chosen) locating = false
         spot = Point(at.latitudeDeg, at.longitudeDeg, name, null)
         spotIsHere = here
+        if (here) hereIsKnown = true
         mapGuessed = false
-        if (plan.wherever) change(Word.FROM, plan.copy(wherever = false))
+        plan = planAtSpot(plan, chosen)
         save()
         scope.launch(Dispatchers.Main) { loadGrounds() }
     }
@@ -253,33 +273,47 @@ class Model(context: Context, private val persistent: Boolean = true) {
         save()
     }
 
-    /** The location of the phone becomes the spot. Returns false if there is none. */
-    suspend fun useDevice(): Boolean {
+    /**
+     * The location of the phone becomes the spot. Returns false if there is none, and null if the
+     * user chose another spot during the search.
+     */
+    suspend fun useDevice(): Boolean? {
         locating = true
         val at =
             try {
-                deviceLocation(app)?.observer
-            } finally {
+                deviceLocation(app, MAX_LOCATION_AGE_S)?.observer
+            } catch (e: CancellationException) {
                 locating = false
+                throw e
             }
+        if (!locating) return null
+        locating = false
         if (at == null) return false
         map.center(at, max(map.zoom, 11.0))
         setSpot(at, nameNear(at), here = true)
         return true
     }
 
-    /** "Where I am" follows the phone: after a start at another place, the spot is there. */
-    suspend fun followDevice() {
-        val last = spot
+    /**
+     * "Where I am" follows the phone: at the start and when the app comes back, the spot is where
+     * the phone is. If the app cannot look ([allowed] is false, or there is no location), the
+     * sentence has the name of the place.
+     */
+    suspend fun followDevice(allowed: Boolean) {
+        val last = spot?.observer
         if (!spotIsHere || last == null) return
-        val phone = deviceLocation(app) ?: return
-        val at = phone.observer
-        val moved = !atSpot(Geo.distanceM(at, last.observer), phone.accuracyM)
-        if (spotIsHere && spot == last && moved) setSpot(at, nameNear(at), here = true)
+        val phone = if (allowed) deviceLocation(app, MAX_LOCATION_AGE_S) else null
+        // The user can choose another spot during the search.
+        if (!spotIsHere || spot?.observer != last) return
+        hereIsKnown = phone != null
+        val at = phone?.observer ?: return
+        if (!atSpot(Geo.distanceM(at, last), phone.accuracyM))
+            setSpot(at, nameNear(at), here = true, chosen = false)
     }
 
     /** Opens a kept place: what is over its horizon. */
     fun openPlace(p: Point) {
+        locating = false
         spot = p
         spotIsHere = false
         change(
@@ -338,7 +372,7 @@ class Model(context: Context, private val persistent: Boolean = true) {
             val s = spot
             return when {
                 s == null -> "where?"
-                spotIsHere -> "where I am"
+                showsHere -> "where I am"
                 s.name.isEmpty() -> "my spot"
                 else -> "near ${s.name}"
             }
@@ -503,12 +537,14 @@ class Here(
     val message: String?,
     /** Makes the location the spot. The app asks for the permission at this tap, not before. */
     val use: () -> Unit,
+    /** Counts the locations that became the spot after [use]. */
+    val found: Int,
     /** Asks for the location without a change of the spot, for the live view. */
     val ask: () -> Unit,
     /** Changes with each answer to [ask], so a screen looks for the location again. */
     val asked: Int,
-    /** Why the app has no location after [ask], for the user. */
-    val askMessage: String?,
+    /** True if the user did not allow the location after [ask]. */
+    val refused: Boolean,
 )
 
 @Composable
@@ -521,35 +557,44 @@ fun AlidadeApp(locationAllowed: Boolean, scene: ScreenshotScene? = null) {
     var message by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) {
         model.loadData()
-        if (allowed && scene == null) {
-            model.centerOnDevice()
-            model.followDevice()
+        if (allowed && scene == null) model.centerOnDevice()
+    }
+    var resumes by remember { mutableIntStateOf(0) }
+    LifecycleResumeEffect(Unit) {
+        resumes++
+        onPauseOrDispose {}
+    }
+    // After the load, because the name of the place comes from the base map.
+    LaunchedEffect(resumes, model.favoritesLoaded, allowed) {
+        if (scene == null && model.favoritesLoaded) model.followDevice(allowed)
+    }
+    // A new choice makes an old message wrong.
+    LaunchedEffect(model.spot?.observer, model.plan) { message = null }
+    var found by remember { mutableIntStateOf(0) }
+    val use = rememberLocationPermission { granted ->
+        allowed = granted
+        if (!granted) message = "No access to the location. Choose a place instead."
+        else if (!model.locating) {
+            message = null
+            scope.launch {
+                when (model.useDevice()) {
+                    true -> found++
+                    false -> message = "The phone has no location now. Choose a place instead."
+                    null -> {}
+                }
+            }
         }
     }
-    val use =
-        rememberPermission(Manifest.permission.ACCESS_COARSE_LOCATION) { granted ->
-            if (granted) {
-                allowed = true
-                message = null
-                scope.launch {
-                    if (!model.useDevice())
-                        message = "The phone has no location now. Choose a place instead."
-                }
-            } else message = "No access to the location. Choose a place instead."
-        }
     var asked by remember { mutableIntStateOf(0) }
-    var askMessage by remember { mutableStateOf<String?>(null) }
-    val ask =
-        rememberPermission(Manifest.permission.ACCESS_COARSE_LOCATION) { granted ->
-            allowed = granted
-            askMessage =
-                if (granted) "The phone has no location now"
-                else "Allow the location in the Android settings"
-            asked++
-        }
+    var refused by remember { mutableStateOf(false) }
+    val ask = rememberLocationPermission { granted ->
+        allowed = granted
+        refused = !granted
+        asked++
+    }
     // The user can also change the permission in the settings of Android.
     OnPermissionRead(Manifest.permission.ACCESS_COARSE_LOCATION) { allowed = it }
-    val here = Here(allowed && scene == null, message, use, ask, asked, askMessage)
+    val here = Here(allowed && scene == null, message, use, found, ask, asked, refused)
     val screen = model.stack.last()
     BackHandler(enabled = model.stack.size > 1) { model.back() }
     // Each screen of the stack keeps its saved state (for example the scroll position of a list)

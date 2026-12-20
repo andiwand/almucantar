@@ -97,6 +97,7 @@ import at.stefl.almucantar.shared.rememberCompassAsks
 import at.stefl.almucantar.shared.rememberDisplayRotation
 import at.stefl.almucantar.shared.rememberHeadingTracker
 import at.stefl.almucantar.shared.rememberLensStore
+import at.stefl.almucantar.shared.rememberLocationPermission
 import at.stefl.almucantar.shared.rememberPermission
 import at.stefl.almucantar.shared.rememberPlace
 import at.stefl.almucantar.shared.rememberTerrain
@@ -197,11 +198,13 @@ private fun StarView(
     val tracker = rememberHeadingTracker(scene?.let { FixedHeading(it.deviceToEnu, it.estimate) })
     val deviceZone = rememberTimeZone()
     var message by remember { mutableStateOf<String?>(null) }
+    // The answer to "Use my location": the sheet and the map of the place also show it.
+    var placeMessage by remember { mutableStateOf<String?>(null) }
     var allowed by remember { mutableStateOf(locationAllowed) }
     // The demo mode does not read or write the last place.
     val placeState =
         rememberPlace(allowed && scene == null, deviceZone, persistent = scene == null) {
-            message = it
+            placeMessage = it
         }
     val place = scene?.place ?: placeState.place
     val zone = scene?.zone ?: place.zone ?: deviceZone
@@ -261,19 +264,24 @@ private fun StarView(
             message = null
         }
     }
+    LaunchedEffect(placeMessage) {
+        if (placeMessage != null) {
+            delay(MESSAGE_MS)
+            placeMessage = null
+        }
+    }
     val askForCamera =
         rememberPermission(Manifest.permission.CAMERA) {
             cameraOn = it
             if (!it) message = "Allow the camera in the Android settings to see the stars on it."
         }
-    val useDeviceLocation =
-        rememberPermission(Manifest.permission.ACCESS_COARSE_LOCATION) {
-            if (it) {
-                allowed = true
-                placeState.useDevice()
-                if (over == Over.PLACE || over == Over.MAP) over = null
-            } else message = "No access to the location. Choose a place instead."
-        }
+    val useDeviceLocation = rememberLocationPermission {
+        if (it) {
+            allowed = true
+            placeState.useDevice()
+            if (over == Over.PLACE || over == Over.MAP) over = null
+        } else placeMessage = "No access to the location. Choose a place instead."
+    }
 
     // The states of the sky stay here, before the pages that cover it, so they are not lost.
     // The zoom of the sky view: a pinch changes it, a double tap resets it. The camera view has the
@@ -291,6 +299,7 @@ private fun StarView(
                 onDrop = { at, name, placeZone -> placeState.drop(at, name, placeZone) },
                 onUseDevice = useDeviceLocation,
                 onClose = { over = null },
+                message = placeMessage,
             )
             return
         }
@@ -553,7 +562,7 @@ private fun StarView(
                 FirstStart(
                     "Every place has its own sky.",
                     placeState.locating,
-                    message,
+                    placeMessage,
                     useDeviceLocation,
                     { over = Over.MAP },
                     Modifier.align(Alignment.BottomCenter),
@@ -571,6 +580,7 @@ private fun StarView(
             }
             val note =
                 message
+                    ?: placeMessage
                     ?: "This phone has no motion sensor"
                         .takeIf { tracker.frame == OrientationFrame.NONE }
             if (note != null) {
@@ -633,11 +643,15 @@ private fun StarView(
                             chosen = it
                         }
                         DateStrip(shown, stars, sky, tonight, date, zone) { day ->
-                            val at = Instant.ofEpochSecond(time.toLong()).atZone(zone)
                             chosen =
-                                at.plusDays(ChronoUnit.DAYS.between(date, day))
-                                    .toEpochSecond()
-                                    .toDouble()
+                                timeOnNight(
+                                    time,
+                                    date,
+                                    day,
+                                    zone,
+                                    { Night.at(it, place.observer, zone).first },
+                                    { Night.of(it, place.observer, zone).endUtc },
+                                )
                         }
                     }
                 }
@@ -675,6 +689,7 @@ private fun StarView(
                     onMore = { over = Over.MORE },
                     moreText = "Camera lens, privacy, sources",
                     onClose = { over = null },
+                    message = placeMessage,
                     first = { if (dark) redSwitch() },
                 ) {
                     SheetSwitch(

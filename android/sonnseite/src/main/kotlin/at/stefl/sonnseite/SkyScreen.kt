@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -26,7 +25,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -36,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
@@ -49,7 +48,6 @@ import androidx.compose.ui.unit.sp
 import at.stefl.almucantar.core.AzimuthCrossing
 import at.stefl.almucantar.core.Horizontal
 import at.stefl.almucantar.core.ScreenRotation
-import at.stefl.almucantar.core.TimeMatch
 import at.stefl.almucantar.core.View
 import at.stefl.almucantar.core.cameraFromFov
 import at.stefl.almucantar.core.findAzimuthTimes
@@ -94,6 +92,7 @@ import at.stefl.almucantar.shared.rememberCompassAsks
 import at.stefl.almucantar.shared.rememberDisplayRotation
 import at.stefl.almucantar.shared.rememberHeadingTracker
 import at.stefl.almucantar.shared.rememberLensStore
+import at.stefl.almucantar.shared.rememberLocationPermission
 import at.stefl.almucantar.shared.rememberPermission
 import at.stefl.almucantar.shared.rememberPlace
 import at.stefl.almucantar.shared.rememberTerrain
@@ -136,8 +135,6 @@ private const val MAX_BAND_DEG = 25.0
 /** A message goes away after this time, so it does not cover the sky. */
 private const val MESSAGE_MS = 8000L
 
-/** The days of the year strip, from today. */
-private val YEAR_DAYS = -60..365
 private const val YEAR_BAND_STEP_DAYS = 5
 
 /** What lies over the sky. */
@@ -163,10 +160,12 @@ fun SkyScreen(locationAllowed: Boolean, scene: ScreenshotScene? = null) {
     val tracker = rememberHeadingTracker(scene?.let { FixedHeading(it.deviceToEnu, it.estimate) })
     val deviceZone = rememberTimeZone()
     var message by remember { mutableStateOf<String?>(null) }
+    // The answer to "Use my location": the sheet and the map of the place also show it.
+    var placeMessage by remember { mutableStateOf<String?>(null) }
     var allowed by remember { mutableStateOf(locationAllowed) }
     // The demo mode does not read or write the last place.
     val placeState =
-        rememberPlace(allowed && scene == null, deviceZone, scene == null) { message = it }
+        rememberPlace(allowed && scene == null, deviceZone, scene == null) { placeMessage = it }
     val place = scene?.place ?: placeState.place
     // All days and times are in the time zone of the place: a dropped place can be in another
     // time zone than the device.
@@ -184,26 +183,20 @@ fun SkyScreen(locationAllowed: Boolean, scene: ScreenshotScene? = null) {
         }
     }
 
-    // The selected date and time. minuteOfDay null means the live time.
-    var dayOffset by remember { mutableIntStateOf(0) }
-    var minuteOfDay by remember { mutableStateOf<Int?>(null) }
+    var chosen by remember { mutableStateOf(ChosenTime()) }
     var yearOpen by remember { mutableStateOf(scene?.yearOpen ?: false) }
     val nowLocal = Instant.ofEpochSecond(now.toLong()).atZone(zone)
     val today = nowLocal.toLocalDate()
-    val date = today.plusDays(dayOffset.toLong())
-    val live = minuteOfDay == null && dayOffset == 0
+    val date = chosen.dateOn(today)
+    val live = chosen.live
     val time =
         if (live) now
-        else wallClockTime(date, minuteOfDay ?: (nowLocal.hour * 60 + nowLocal.minute), zone)
+        else wallClockTime(date, chosen.minute ?: (nowLocal.hour * 60 + nowLocal.minute), zone)
     val goTo = { t: Double ->
         val at = Instant.ofEpochSecond(t.roundToLong()).atZone(zone)
-        dayOffset = ChronoUnit.DAYS.between(today, at.toLocalDate()).toInt()
-        minuteOfDay = at.hour * 60 + at.minute
+        chosen = ChosenTime(at.toLocalDate(), at.hour * 60 + at.minute)
     }
-    val goToNow = {
-        dayOffset = 0
-        minuteOfDay = null
-    }
+    val goToNow = { chosen = ChosenTime() }
 
     val day =
         remember(place.observer, date, zone) {
@@ -243,19 +236,24 @@ fun SkyScreen(locationAllowed: Boolean, scene: ScreenshotScene? = null) {
             message = null
         }
     }
+    LaunchedEffect(placeMessage) {
+        if (placeMessage != null) {
+            delay(MESSAGE_MS)
+            placeMessage = null
+        }
+    }
     val askForCamera =
         rememberPermission(Manifest.permission.CAMERA) {
             cameraOn = it
             if (!it) message = "Allow the camera in the Android settings to see the path on it."
         }
-    val useDeviceLocation =
-        rememberPermission(Manifest.permission.ACCESS_COARSE_LOCATION) {
-            if (it) {
-                allowed = true
-                placeState.useDevice()
-                if (over == Over.PLACE || over == Over.MAP) over = null
-            } else message = "No access to the location. Choose a place instead."
-        }
+    val useDeviceLocation = rememberLocationPermission {
+        if (it) {
+            allowed = true
+            placeState.useDevice()
+            if (over == Over.PLACE || over == Over.MAP) over = null
+        } else placeMessage = "No access to the location. Choose a place instead."
+    }
 
     var size by remember { mutableStateOf(IntSize.Zero) }
     val q = tracker.deviceToFrame
@@ -310,16 +308,19 @@ fun SkyScreen(locationAllowed: Boolean, scene: ScreenshotScene? = null) {
     // The mark of the year sheet: it stays while the sheet is open, also when the phone moves.
     var yearMark by remember { mutableStateOf<Horizontal?>(null) }
     val fixedMark = yearMark ?: mark?.takeIf { over == Over.YEAR }
-    val yearDates by
-        produceState<List<TimeMatch>>(emptyList(), fixedMark, place.observer, today, zone) {
+    val yearAnswer by
+        produceState<YearAnswer?>(null, fixedMark, place.observer, today, zone) {
             val at = fixedMark
-            value =
-                if (at == null || at.altitudeDeg < 0) emptyList()
+            value = null
+            if (at == null) return@produceState
+            val dates =
+                if (at.altitudeDeg < 0) emptyList()
                 else
                     withContext(Dispatchers.Default) {
                         val start = today.atStartOfDay(zone).toEpochSecond().toDouble()
                         findDates(place.observer, at, start, start + 365 * 86400.0)
                     }
+            value = YearAnswer(at, dates)
         }
 
     MaterialTheme(
@@ -336,6 +337,7 @@ fun SkyScreen(locationAllowed: Boolean, scene: ScreenshotScene? = null) {
                     onDrop = { at, name, placeZone -> placeState.drop(at, name, placeZone) },
                     onUseDevice = useDeviceLocation,
                     onClose = { over = null },
+                    message = placeMessage,
                 )
                 return@MaterialTheme
             }
@@ -470,7 +472,7 @@ fun SkyScreen(locationAllowed: Boolean, scene: ScreenshotScene? = null) {
                     FirstStart(
                         "The sun takes a different path in every place.",
                         placeState.locating,
-                        message,
+                        placeMessage,
                         useDeviceLocation,
                         { over = Over.MAP },
                         Modifier.align(Alignment.BottomCenter),
@@ -489,6 +491,7 @@ fun SkyScreen(locationAllowed: Boolean, scene: ScreenshotScene? = null) {
                 }
                 val note =
                     message
+                        ?: placeMessage
                         ?: "This phone has no motion sensor"
                             .takeIf { tracker.frame == OrientationFrame.NONE }
                 if (note != null)
@@ -509,12 +512,14 @@ fun SkyScreen(locationAllowed: Boolean, scene: ScreenshotScene? = null) {
                         zone,
                         live,
                         cameraOn || scene?.over != null,
-                        onMinute = { minuteOfDay = it },
+                        onMinute = { chosen = chosen.withMinute(it, today) },
                         onNow = goToNow,
                         onCamera = { if (cameraOn) cameraOn = false else askForCamera() },
                     )
                     if (yearOpen) {
-                        YearStrip(place.observer, today, dayOffset, zone) { dayOffset = it }
+                        YearStrip(place.observer, today, date, zone) {
+                            chosen = chosen.withDate(it, today)
+                        }
                         Text(
                             listOfNotNull(day.summary, terrainDay?.summary).joinToString("\n"),
                             Modifier.padding(top = 6.dp, start = 4.dp),
@@ -571,6 +576,7 @@ fun SkyScreen(locationAllowed: Boolean, scene: ScreenshotScene? = null) {
                         onMore = { over = Over.MORE },
                         moreText = "Camera lens, privacy, sources",
                         onClose = { over = null },
+                        message = placeMessage,
                     ) {
                         SheetSwitch(
                             "Mountains on the horizon",
@@ -593,7 +599,7 @@ fun SkyScreen(locationAllowed: Boolean, scene: ScreenshotScene? = null) {
                             place.observer,
                             today,
                             zone,
-                            yearDates,
+                            yearAnswer.datesFor(at),
                             onShow = {
                                 goTo(it)
                                 over = null
@@ -675,8 +681,24 @@ private fun Bubble(
     Row(
         modifier
             // Beside the mark and the line to the path, so it covers neither.
-            .offset(x = 113.dp, y = (-64).dp)
-            .widthIn(min = 170.dp, max = 188.dp)
+            .layout { measurable, constraints ->
+                val screen = constraints.maxWidth / density
+                val span = bubbleSpan(screen)
+                val p =
+                    measurable.measure(
+                        constraints.copy(
+                            minWidth = span.minWidth.dp.roundToPx(),
+                            maxWidth = span.maxWidth.dp.roundToPx(),
+                            minHeight = 0,
+                        )
+                    )
+                layout(constraints.maxWidth, p.height) {
+                    p.place(
+                        bubbleSpan(screen, p.width / density).left.dp.roundToPx(),
+                        (-64).dp.roundToPx(),
+                    )
+                }
+            }
             .heightIn(min = 56.dp)
             .clip(shape)
             .background(skin.glass, shape)
@@ -790,9 +812,9 @@ private fun DayPanel(
 private fun YearStrip(
     observer: at.stefl.almucantar.core.Observer,
     today: LocalDate,
-    dayOffset: Int,
+    date: LocalDate,
     zone: ZoneId,
-    onDay: (Int) -> Unit,
+    onDay: (LocalDate) -> Unit,
 ) {
     val skin = LocalSkin.current
     val lengths by
@@ -802,32 +824,31 @@ private fun YearStrip(
                     dayLengths(observer, today, YEAR_DAYS, YEAR_BAND_STEP_DAYS, zone)
                 }
         }
-    val span = (YEAR_DAYS.last - YEAR_DAYS.first).toFloat()
     val monthFormat = monthName()
     val months =
         remember(today) {
             (YEAR_DAYS.first..YEAR_DAYS.last)
                 .filter { today.plusDays(it.toLong()).let { d -> d.dayOfMonth == 15 } }
-                .map { (it - YEAR_DAYS.first) / span to today.plusDays(it.toLong()) }
+                .map { yearPart(it) to today.plusDays(it.toLong()) }
                 .filter { it.second.monthValue % 2 == 1 }
                 .map { it.first to monthFormat.format(it.second) }
         }
     Strip(
-        ((dayOffset - YEAR_DAYS.first) / span).coerceIn(0f, 1f),
-        { onDay((it * span).roundToInt() + YEAR_DAYS.first) },
+        yearPart(ChronoUnit.DAYS.between(today, date).toInt()),
+        { onDay(today.plusDays(yearDay(it).toLong())) },
         "Day of the year",
-        dockDate().format(today.plusDays(dayOffset.toLong())),
-        step = 1 / span,
+        dockDate().format(date),
+        step = YEAR_DAY_STEP,
         Modifier.padding(top = 8.dp).height(58.dp),
         steps =
             listOf(
-                StripStep("One month later", 30 / span),
-                StripStep("One month earlier", -30 / span),
+                StripStep("One month later", 30 * YEAR_DAY_STEP),
+                StripStep("One month earlier", -30 * YEAR_DAY_STEP),
             ),
     ) {
         lengths?.let { band -> drawYearBand(band, months, skin.accent, 12.5.sp.toPx()) }
         // Today, so the way back is easy to see.
-        val x = -YEAR_DAYS.first / span * size.width
+        val x = yearPart(0) * size.width
         drawLine(Color(0x99FFFFFF), Offset(x, 0f), Offset(x, 6.dp.toPx()), 2.dp.toPx())
     }
 }

@@ -66,6 +66,7 @@ import at.stefl.almucantar.shared.GlyphKind
 import at.stefl.almucantar.shared.LineUp
 import at.stefl.almucantar.shared.LocalSkin
 import at.stefl.almucantar.shared.Note
+import at.stefl.almucantar.shared.OnPermissionRead
 import at.stefl.almucantar.shared.OrientationFrame
 import at.stefl.almucantar.shared.Place
 import at.stefl.almucantar.shared.PlaceSource
@@ -131,9 +132,9 @@ fun LiveScreen(model: Model, shot: Shot, startUtc: Double?, here: Here, demo: Li
                 )
             }
         )
-    val whereabouts = rememberWhereabouts(shot, here)
+    val look = rememberWhereabouts(shot, here)
     val away =
-        if (demo == null) whereabouts
+        if (demo == null) look.at
         else Whereabouts(Place(shot.spot, PlaceSource.DEVICE, accuracyM = 10.0), 0.0)
     val near = away?.atSpot == true
     // Without a location, only the magnetic declination comes from the spot. The alignment asks for
@@ -168,6 +169,13 @@ fun LiveScreen(model: Model, shot: Shot, startUtc: Double?, here: Here, demo: Li
             message =
                 if (it) null else "Allow the camera in the Android settings to see the real sky."
         }
+    // The saved state can have the camera on after the user took the permission back.
+    OnPermissionRead(Manifest.permission.CAMERA) {
+        if (!it && cameraOn) {
+            cameraOn = false
+            message = "Allow the camera in the Android settings to see the real sky."
+        }
+    }
     var viewCamera by remember { mutableStateOf<ViewCamera?>(null) }
     var liningUp by remember { mutableStateOf(false) }
     val lens = rememberLensStore(PREFERENCES, demo != null)
@@ -192,7 +200,7 @@ fun LiveScreen(model: Model, shot: Shot, startUtc: Double?, here: Here, demo: Li
             noPlace =
                 AimText(
                     "Where are you?",
-                    here.askMessage ?: "The spot of the shot can be far from you",
+                    noLocationText(here.allowed, here.refused, look.searching),
                 ),
             placeButton = "Use my location",
         ) { view, at, _ ->

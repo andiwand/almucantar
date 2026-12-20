@@ -140,14 +140,17 @@ class Whereabouts(val place: Place, val distanceM: Double) {
 }
 
 /** A location of the phone can be this old, in seconds: the user goes to the spot. */
-private const val MAX_LOCATION_AGE_S = 60.0
+internal const val MAX_LOCATION_AGE_S = 60.0
+
+/** The last look for the phone: where it is, or null if the app does not know it. */
+class Look(val at: Whereabouts?, val searching: Boolean)
 
 /**
- * Where the phone is, or null if the app does not know it. It looks again each time the app comes
- * back to the front, because the user goes to the spot between two looks.
+ * Where the phone is. It looks again each time the app comes back to the front, because the user
+ * goes to the spot between two looks.
  */
 @Composable
-fun rememberWhereabouts(shot: Shot, here: Here): Whereabouts? {
+fun rememberWhereabouts(shot: Shot, here: Here): Look {
     val context = LocalContext.current
     var looks by remember { mutableIntStateOf(0) }
     LifecycleResumeEffect(Unit) {
@@ -155,15 +158,17 @@ fun rememberWhereabouts(shot: Shot, here: Here): Whereabouts? {
         onPauseOrDispose {}
     }
     val found by
-        produceState<Whereabouts?>(null, here.allowed, here.asked, looks, shot.spot) {
-            if (!here.allowed) value = null
+        produceState(Look(null, here.allowed), here.allowed, here.asked, looks, shot.spot) {
+            if (!here.allowed) value = Look(null, searching = false)
             else if (looks > 0) {
+                value = Look(value.at, searching = true)
                 // The last known location at once, then a new one: that can take 30 s.
                 for (age in listOf(Double.MAX_VALUE, MAX_LOCATION_AGE_S)) {
-                    deviceLocation(context, age)?.let {
-                        value = Whereabouts(it, Geo.distanceM(it.observer, shot.spot))
-                    }
+                    val place = deviceLocation(context, age) ?: break
+                    val distanceM = Geo.distanceM(place.observer, shot.spot)
+                    value = Look(Whereabouts(place, distanceM), searching = true)
                 }
+                value = Look(value.at, searching = false)
             }
         }
     return found
@@ -186,7 +191,7 @@ fun ShotScreen(model: Model, shot: Shot, here: Here) {
     val scope = rememberCoroutineScope()
     var sharing by remember { mutableStateOf(false) }
     val kept = model.isFavorite(shot)
-    val step = nextStep(kept, rememberWhereabouts(shot, here)?.atSpot == true)
+    val step = nextStep(kept, rememberWhereabouts(shot, here).at?.atSpot == true)
     val live = { model.go(Screen.Live(shot, t)) }
 
     var screen by remember { mutableStateOf(IntSize.Zero) }

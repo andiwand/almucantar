@@ -14,4 +14,12 @@ class StripTest {
         assertEquals(StripTouch.OTHER, stripTouch(2f, -9f, 8f))
         assertEquals(StripTouch.OTHER, stripTouch(9f, 20f, 8f))
     }
+
+    @Test
+    fun theScreenReaderMovesByOneStep() {
+        // The screen reader moves by one part of the stops and the two ends.
+        for (parts in listOf(2, 50, 288, 425, 426, 1439)) {
+            assertEquals(parts, stripStops(1f / parts) + 1)
+        }
+    }
 }

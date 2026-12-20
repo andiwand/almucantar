@@ -105,6 +105,8 @@ fun PlaceSheet(
     moreText: String,
     onClose: () -> Unit,
     first: @Composable ColumnScope.() -> Unit = {},
+    /** Why "Use my location" gave no place, for the user. */
+    message: String? = null,
     view: @Composable ColumnScope.() -> Unit,
 ) {
     val context = LocalContext.current
@@ -144,7 +146,7 @@ fun PlaceSheet(
             }
         }
         if (results.isEmpty()) {
-            SheetRow("Use my location", GlyphKind.LOCATE, onClick = onUseDevice)
+            SheetRow("Use my location", GlyphKind.LOCATE, message, onClick = onUseDevice)
             SheetRow("Choose on the map", GlyphKind.MAP, onClick = onMap)
             if (offline) {
                 SheetRow(

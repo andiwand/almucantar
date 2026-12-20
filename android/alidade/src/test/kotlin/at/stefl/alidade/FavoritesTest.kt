@@ -2,6 +2,7 @@ package at.stefl.alidade
 
 import at.stefl.almucantar.core.Horizontal
 import at.stefl.almucantar.core.Observer
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -64,6 +65,22 @@ class FavoritesTest {
         val data = favoritesOf(favoritesJson(places, shots))
         assertEquals(places, data.places)
         assertEquals(shots, data.shots)
+    }
+
+    @Test
+    fun aPointKeepsTheNameThatTheUserGave() {
+        val named = Point(47.07457, 12.69434, "Kals am Großglockner", 3798.0, "Großglockner")
+        val text = pointJson(named).toString()
+        assertEquals(named, pointOf(JSONObject(text)))
+        val plain = named.copy(label = null)
+        assertEquals(plain, pointOf(JSONObject(pointJson(plain).toString())))
+    }
+
+    @Test
+    fun aPointOfAnOldVersionHasNoLabel() {
+        val old = JSONObject("""{"lat":47.0,"lon":12.0,"name":"Kals","ground":2482.1}""")
+        assertEquals(Point(47.0, 12.0, "Kals", 2482.1), pointOf(old))
+        assertNull(pointOf(old).label)
     }
 
     @Test

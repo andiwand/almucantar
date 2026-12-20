@@ -270,7 +270,7 @@ fun SpotScreen(model: Model, here: Here) {
             Title(
                 when {
                     s == null -> "Tap your place"
-                    model.spotIsHere -> "Where you are"
+                    model.showsHere -> "Where you are"
                     s.name.isNotEmpty() -> "Near ${s.name}"
                     else -> "Your spot"
                 },

@@ -25,7 +25,20 @@ import at.stefl.almucantar.core.headingFilterPredict
 import at.stefl.almucantar.core.headingFilterStart
 import at.stefl.almucantar.core.headingFilterUpdate
 import at.stefl.almucantar.core.headingFilterUpdateMagnetometer
+import kotlin.math.abs
 import kotlin.math.sqrt
+
+/** A lock that differs by more than this number of errors shows that the old heading is wrong. */
+private const val WRONG_HEADING_SIGMAS = 3.0
+
+/**
+ * True if the lock [m] shows that the heading of this filter is wrong: the two differ by more than
+ * three times their combined error. The same rule is on each platform (section 7 of
+ * `design/2026-12-20-implementation.md`).
+ */
+internal fun HeadingFilter.isWrongFor(m: HeadingMeasurement): Boolean =
+    abs(wrap180(m.offsetDeg - offsetDeg)) >
+        WRONG_HEADING_SIGMAS * sqrt(varianceDeg2 + m.varianceDeg2)
 
 /** The orientation frame of the tracker. */
 enum class OrientationFrame {
@@ -80,6 +93,8 @@ class HeadingTracker
 internal constructor(
     private val predict: (HeadingFilter, Double) -> HeadingFilter,
     private val update: (HeadingFilter, HeadingMeasurement) -> HeadingFilter,
+    /** A filter that knows nothing, with the error of the bias of the magnetometer in µT. */
+    private val begin: (Double) -> HeadingFilter = { headingFilterStart(Vector3(), it) },
 ) {
     constructor() :
         this({ f, dt -> headingFilterPredict(f, dt) }, { f, m -> headingFilterUpdate(f, m) })
@@ -234,10 +249,21 @@ internal constructor(
         show(fixed.offsetDeg)
     }
 
-    /** Combines a measurement with the filter, for example from a sun tap. */
+    /**
+     * Combines a measurement with the filter, for example from a sun tap. It corrects a wrong lock
+     * fully: the filter then starts again. A wrong lock also gives the filter a wrong bias of the
+     * magnetometer, and with that bias, the heading would go back to the wrong one in some minutes.
+     */
     fun apply(measurement: HeadingMeasurement) {
-        val start = filter ?: headingFilterStart(Vector3(), UNKNOWN_BIAS_SIGMA_UT)
-        set(update(predicted(start), measurement))
+        val old = filter?.let { predicted(it) }
+        pendingDtS = 0.0
+        val start =
+            old?.takeIf { !it.isWrongFor(measurement) }
+                ?: begin(
+                    if (magnetometer == MagnetometerKind.CALIBRATED) CALIBRATED_BIAS_SIGMA_UT
+                    else UNKNOWN_BIAS_SIGMA_UT
+                )
+        set(update(start, measurement))
     }
 
     /** The state now, so [restore] can undo a calibration. */

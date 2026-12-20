@@ -53,9 +53,6 @@ import kotlin.math.sqrt
 import kotlin.math.tan
 import kotlinx.coroutines.delay
 
-/** A landmark stands near the horizon, so a phone that points elsewhere is not aimed yet. */
-private const val MAX_LANDMARK_ALTITUDE_DEG = 25.0
-
 /** The search for the sun or the moon stays near the ring, so a lamp elsewhere does not disturb. */
 private const val NEAR_RING_DEG = 1.5 * AimHold.RING_DEG
 
@@ -71,7 +68,13 @@ data class LineUpDemo(
     val offDeg: Double = 0.0,
 )
 
-private class Lock(val before: HeadingTracker.Snapshot, val title: String, val detail: String)
+private class Lock(
+    val before: HeadingTracker.Snapshot,
+    val title: String,
+    val detail: String,
+    /** The target of the lock: it stays, also if another one becomes the best. */
+    val choice: AimChoice,
+)
 
 /**
  * The alignment: the app names a target, the user puts it in the ring and holds still. The app
@@ -137,14 +140,24 @@ fun LineUp(
     val kinds = aimTargets(sky, camera)
 
     var wanted by remember { mutableStateOf(demo?.kind) }
-    val kind = wanted?.takeIf { it in kinds || demo != null } ?: kinds.firstOrNull()
+    var picked by remember { mutableStateOf<Observer?>(null) }
+    val distanceM = picked?.let { Geo.distanceM(place.observer, it) } ?: 0.0
+    var lock by remember(tracker.frameEpoch) { mutableStateOf<Lock?>(null) }
+    val choice =
+        aimChoice(
+            lock?.choice,
+            AimChoice(
+                wanted?.takeIf { it in kinds || demo != null } ?: kinds.firstOrNull(),
+                // A near landmark with a rough place gives no good direction, so the app refuses
+                // it.
+                picked?.takeIf { landmarkIsFarEnough(distanceM, place.accuracyM) },
+            ),
+        )
+    val kind = choice.kind
+    val landmark = choice.landmark
     // The star stays the same during the alignment, also when another one becomes the best.
     var star by remember { mutableStateOf<NightObject?>(null) }
     if (kind == AimKind.STAR && star == null) star = sky.star
-    var picked by remember { mutableStateOf<Observer?>(null) }
-    val distanceM = picked?.let { Geo.distanceM(place.observer, it) } ?: 0.0
-    // A near landmark with a rough place gives no good direction, so the app refuses it.
-    val landmark = picked?.takeIf { landmarkIsFarEnough(distanceM, place.accuracyM) }
     var picking by remember { mutableStateOf(false) }
 
     val truth: Horizontal? =
@@ -158,26 +171,26 @@ fun LineUp(
         }
     // A new attempt after "Undo" and after a new start of the sensors.
     var attempt by remember { mutableIntStateOf(0) }
-    val hold =
-        remember(kind, landmark, place.accuracyM, star, attempt, tracker.frameEpoch) {
-            AimHold(if (landmark == null) 0.0 else landmarkErrorDeg(distanceM, place.accuracyM))
-        }
     // After an undo, the body in the ring must leave it one time.
     var undone by remember(kind) { mutableStateOf(false) }
-    val entry = remember(hold) { AimEntry(kind, undone) }
-    var asksForTap by remember(hold) { mutableStateOf(demo == null && entry.asksForTap) }
-    var mustLeave by remember(hold) { mutableStateOf(entry.mustLeave) }
-    var phase by remember(hold) { mutableStateOf(demo?.phase ?: HoldPhase.SEARCHING) }
-    var progress by remember(hold) { mutableDoubleStateOf(demo?.progress ?: 0.0) }
+    val extraErrorDeg = if (landmark == null) 0.0 else landmarkErrorDeg(distanceM, place.accuracyM)
+    val aim =
+        remember(kind, landmark, extraErrorDeg, star, attempt, tracker.frameEpoch) {
+            AimAttempt(kind, extraErrorDeg, undone)
+        }
+    var asksForTap by remember(aim) { mutableStateOf(demo == null && aim.entry.asksForTap) }
+    var mustLeave by remember(aim) { mutableStateOf(aim.entry.mustLeave) }
+    var phase by remember(aim) { mutableStateOf(demo?.phase ?: HoldPhase.SEARCHING) }
+    var progress by remember(aim) { mutableDoubleStateOf(demo?.progress ?: 0.0) }
     val what = if (sunPath) "path" else "sky"
     fun speed() = if (sunPath) sunMinutesPerDegree(now, place.observer) else null
-    var lock by remember(tracker.frameEpoch) { mutableStateOf<Lock?>(null) }
     if (demo?.phase == HoldPhase.LOCKED && lock == null) {
         lock =
             Lock(
                 tracker.snapshot(),
                 "Locked",
                 AimText.off(demo.offDeg, what, speed()),
+                choice,
             )
     }
 
@@ -187,6 +200,8 @@ fun LineUp(
 
     val haptic = LocalHapticFeedback.current
     fun locked(measurement: HeadingMeasurement) {
+        // One lock at a time, so "Undo" always has the heading before the first one.
+        if (lock != null) return
         val before = tracker.snapshot()
         val known = sqrt(tracker.estimate.varianceDeg2) < 90
         val off = wrap180(measurement.offsetDeg - tracker.shownOffsetDeg)
@@ -197,39 +212,32 @@ fun LineUp(
                 before,
                 "Locked",
                 if (known) AimText.off(off, what, speed()) else "The app knows the direction now",
+                choice,
             )
     }
 
     val view = state.view
     val currentTruth by rememberUpdatedState(truth)
     val currentLocked by rememberUpdatedState(::locked)
-    LaunchedEffect(hold, kind) {
-        if (demo != null || kind == null || kind == AimKind.RIDGE) return@LaunchedEffect
-        while (hold.phase != HoldPhase.LOCKED) {
+    LaunchedEffect(aim, lock == null, picking) {
+        if (demo != null) return@LaunchedEffect
+        while (aimRuns(kind, lock != null, picking)) {
             withFrameNanos {}
-            val time = SystemClock.elapsedRealtime() / 1000.0
-            val target = currentTruth ?: continue
-            val center = state.view?.copy(headingOffsetDeg = 0.0)?.centerDirection()
-            val aimed =
-                kind != AimKind.LANDMARK ||
-                    (center != null && center.altitudeDeg < MAX_LANDMARK_ALTITUDE_DEG)
-            hold.step(
-                time,
-                entry.frame(
-                    time,
-                    target.azimuthDeg,
-                    target.altitudeDeg.takeIf { kind != AimKind.LANDMARK },
-                    center.takeIf { aimed },
-                    if (kind == AimKind.SUN || kind == AimKind.MOON) state.body() else null,
-                ),
-            )
-            entry.after(time, hold.progress)
-            asksForTap = entry.asksForTap
-            mustLeave = entry.mustLeave
-            phase = hold.phase
-            progress = hold.progress
+            val measurement =
+                aim.step(
+                    // A tap can open the map or lock the ridge since the last frame.
+                    aimRuns(kind, lock != null, picking),
+                    SystemClock.elapsedRealtime() / 1000.0,
+                    currentTruth ?: continue,
+                    state.view?.copy(headingOffsetDeg = 0.0)?.centerDirection(),
+                    state.body(),
+                )
+            asksForTap = aim.entry.asksForTap
+            mustLeave = aim.entry.mustLeave
+            phase = aim.phase
+            progress = aim.progress
+            measurement?.let { currentLocked(it) }
         }
-        hold.result?.let { currentLocked(it.measurement) }
     }
 
     if (picking) {
@@ -268,13 +276,16 @@ fun LineUp(
             // A fine drag: the line moves a quarter of the way of the finger. With a heading that
             // is far off, the line follows the finger, so the way is not long.
             val gain = if (sqrt(tracker.estimate.varianceDeg2) > 15) 1.0 else 0.25
+            // The focal length changes with each focus. It is not a key of the gesture, because a
+            // new key stops the drag.
+            val onDrag by rememberUpdatedState { dx: Float -> ridgeTurn -= dx / pxPerDeg * gain }
             val drag =
                 if (!ridge) Modifier
                 else
-                    Modifier.pointerInput(pxPerDeg, gain) {
+                    Modifier.pointerInput(Unit) {
                             detectHorizontalDragGestures { change, dx ->
                                 change.consume()
-                                ridgeTurn -= dx / pxPerDeg * gain
+                                onDrag(dx)
                             }
                         }
                         .semantics {
@@ -355,6 +366,7 @@ fun LineUp(
                                 "Undo",
                                 {
                                     tracker.restore(done.before)
+                                    wanted = done.choice.kind
                                     lock = null
                                     undone = true
                                     attempt++
@@ -383,7 +395,7 @@ fun LineUp(
                             WideButton(
                                 "It's in the ring",
                                 {
-                                    entry.tap()
+                                    aim.entry.tap()
                                     asksForTap = false
                                 },
                             )
@@ -392,7 +404,11 @@ fun LineUp(
                             WideButton(
                                 if (picked == null) "Choose it on the map"
                                 else "Choose another one",
-                                { picking = true },
+                                {
+                                    picking = true
+                                    // The phone moves with the map, so the hold starts again.
+                                    attempt++
+                                },
                                 primary = landmark == null,
                             )
                         }

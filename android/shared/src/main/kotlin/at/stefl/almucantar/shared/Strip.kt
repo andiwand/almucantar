@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /** A step of a strip for the screen reader and the keyboard, as a part of the whole strip. */
 class StripStep(val name: String, val by: Float)
@@ -62,6 +63,12 @@ internal fun stripTouch(dx: Float, dy: Float, slop: Float): StripTouch =
         abs(dx) > abs(dy) -> StripTouch.DRAG
         else -> StripTouch.OTHER
     }
+
+/**
+ * The number of stops between the ends of a strip, for the screen reader: it moves by one part of
+ * them, so this part must be one [step].
+ */
+internal fun stripStops(step: Float): Int = (1 / step).roundToInt().coerceAtLeast(2) - 1
 
 /**
  * A strip that the user drags sideways or taps, for a time or a date. [value] is from 0 to 1. The
@@ -95,8 +102,7 @@ fun Strip(
             .semantics {
                 contentDescription = description
                 stateDescription = valueText
-                progressBarRangeInfo =
-                    ProgressBarRangeInfo(value, 0f..1f, (1 / step).toInt().coerceAtLeast(2) - 1)
+                progressBarRangeInfo = ProgressBarRangeInfo(value, 0f..1f, stripStops(step))
                 setProgress {
                     change(it.coerceIn(0f, 1f))
                     true

@@ -131,10 +131,18 @@ fun pointJson(p: Point) =
         put("lon", p.longitudeDeg)
         put("name", p.name)
         p.groundM?.let { put("ground", it) }
+        p.label?.let { put("label", it) }
     }
 
+/** Reads a point. The data of older versions has no label. */
 fun pointOf(j: JSONObject) =
-    Point(j.getDouble("lat"), j.getDouble("lon"), j.optString("name"), j.optDoubleOrNull("ground"))
+    Point(
+        j.getDouble("lat"),
+        j.getDouble("lon"),
+        j.optString("name"),
+        j.optDoubleOrNull("ground"),
+        j.optString("label").ifEmpty { null },
+    )
 
 /** The favorites as stored: the places and the shots, the newest first. */
 class FavoriteData(val places: List<Point>, val shots: List<Shot>)

@@ -25,6 +25,48 @@ class NightTest {
     }
 
     @Test
+    fun oneStepOfTheDateIsOneNight() {
+        // The sun comes up 2 minutes earlier each day, and at 6:30 on 12 March.
+        val first = LocalDate.of(2026, 3, 1)
+        fun endOf(day: LocalDate): Double {
+            val morning = day.plusDays(1)
+            val minute = 390 - 2 * (morning.dayOfYear - 71)
+            return morning
+                .atStartOfDay(zone)
+                .plusMinutes(minute.toLong())
+                .toEpochSecond()
+                .toDouble()
+        }
+        fun nightOf(t: Double) =
+            nightDate(t, zone).let { if (t <= endOf(it) + 60) it else it.plusDays(1) }
+        var time = ZonedDateTime.of(2026, 3, 2, 6, 29, 0, 0, zone).toEpochSecond().toDouble()
+        assertEquals(first, nightOf(time))
+        fun go(to: LocalDate) {
+            time = timeOnNight(time, nightOf(time), to, zone, ::nightOf, ::endOf)
+            assertEquals(to, nightOf(time))
+        }
+        for (i in 1L..20L) go(first.plusDays(i))
+        for (i in 19L downTo 0L) go(first.plusDays(i))
+        // The same from a time of the day, which shows the coming night.
+        time = ZonedDateTime.of(2026, 3, 12, 6, 40, 0, 0, zone).toEpochSecond().toDouble()
+        for (i in 10L downTo 0L) go(first.plusDays(i))
+        // An evening keeps its clock.
+        val evening = ZonedDateTime.of(2026, 3, 2, 22, 0, 0, 0, zone)
+        assertEquals(
+            evening.plusDays(5).toEpochSecond().toDouble(),
+            timeOnNight(
+                evening.toEpochSecond().toDouble(),
+                first.plusDays(1),
+                first.plusDays(6),
+                zone,
+                ::nightOf,
+                ::endOf,
+            ),
+            0.0,
+        )
+    }
+
+    @Test
     fun theStripGoesFromDuskToDawn() {
         // The sun goes down between the samples 2 and 3, and it comes up between 5 and 6.
         val sun = floatArrayOf(20f, 10f, 1.17f, -2.83f, -20f, -2.83f, 1.17f, 12f, 20f)

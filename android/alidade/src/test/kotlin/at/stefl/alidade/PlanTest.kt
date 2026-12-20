@@ -59,6 +59,32 @@ class PlanTest {
     }
 
     @Test
+    fun onlyAChoiceOfTheUserEndsWhereverItWorks() {
+        val plan = Plan(What.SUBJECT, SubjectId.SUN, behindLandmark = true, wherever = true)
+        // The app follows the phone: the plan stays.
+        assertEquals(plan, planAtSpot(plan, chosen = false))
+        assertEquals(plan.copy(wherever = false), planAtSpot(plan, chosen = true))
+        assertEquals(Plan(), planAtSpot(Plan(), chosen = true))
+    }
+
+    @Test
+    fun theFailureComesAfterTheSearch() {
+        assertEquals(LOOKING, noLocationText(allowed = true, refused = false, searching = true))
+        assertEquals(
+            "The phone has no location now",
+            noLocationText(allowed = true, refused = false, searching = false),
+        )
+        assertEquals(
+            "Allow the location in the Android settings",
+            noLocationText(allowed = false, refused = true, searching = false),
+        )
+        assertEquals(
+            "The spot of the shot can be far from you",
+            noLocationText(allowed = false, refused = false, searching = false),
+        )
+    }
+
+    @Test
     fun theMainButtonFollowsThePlan() {
         assertEquals(NextStep.KEEP, nextStep(kept = false, atSpot = true))
         assertEquals(NextStep.NAVIGATE, nextStep(kept = true, atSpot = false))
@@ -70,7 +96,7 @@ class PlanTest {
         assertTrue(atSpot(300.0, null))
         assertTrue(atSpot(299.0, 12.0))
         assertFalse(atSpot(301.0, 12.0))
-        // The coarse location of Android is about 2 km off.
+        // The approximate location of Android is about 2 km off.
         assertTrue(atSpot(1900.0, 2000.0))
         assertFalse(atSpot(7350.0, 2000.0))
     }
