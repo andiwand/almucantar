@@ -1,166 +1,69 @@
+/* Sonnseite: the frame of the sky views (@almucantar/web-shared/frame.css) in the colors of the day. */
+@import "@almucantar/web-shared/frame.css";
+
 html,
 body {
-  margin: 0;
   height: 100%;
-  overflow: hidden;
   background: #4f86c6;
-  color: #1f2633;
-  font:
-    15px/1.35 system-ui,
-    -apple-system,
-    sans-serif;
-  touch-action: none;
-  user-select: none;
 }
-#camera,
-#sky {
+
+/* The answer sits at the mark. */
+#answer {
   position: fixed;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-}
-#camera {
-  object-fit: cover;
-  display: none;
-}
-/* The panels look like the cards of the website: warm white, with dark text. */
-.panel {
-  background: rgba(255, 252, 245, 0.9);
-  border: 1px solid rgba(255, 255, 255, 0.7);
-  border-radius: 16px;
-  padding: 10px 14px;
-  box-shadow: 0 10px 30px rgba(20, 50, 100, 0.2);
-  backdrop-filter: blur(14px) saturate(1.3);
-  -webkit-backdrop-filter: blur(14px) saturate(1.3);
-}
-.hidden {
-  display: none !important;
-}
-#status,
-#message {
-  position: fixed;
-  left: 12px;
-  max-width: min(440px, calc(100% - 48px));
-}
-#status {
-  top: calc(12px + env(safe-area-inset-top));
-}
-#message {
-  top: calc(120px + env(safe-area-inset-top));
-}
-#bottom {
-  position: fixed;
-  left: 12px;
-  right: 12px;
-  bottom: calc(12px + env(safe-area-inset-bottom));
+  z-index: 1;
+  top: 0;
+  left: 0;
   display: flex;
-  flex-direction: column;
   align-items: center;
   gap: 8px;
+  max-width: calc(100% - 20px);
+  min-height: 58px;
+  padding: 7px 10px 8px 15px;
+  border-radius: 20px;
+  text-align: left;
 }
-#bottom > * {
-  max-width: 100%;
-  box-sizing: border-box;
-}
-/* The time panel: one row for each field, with the name and the value above the slider. */
-#time-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  width: min(560px, 100%);
-  box-sizing: border-box;
-}
-#time-panel .field {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-#time-panel .field.hidden {
-  display: none;
-}
-#time-panel .field-head {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-}
-#time-panel .field-head span:last-child {
+#answer b {
+  display: block;
+  font-size: 1.7rem;
+  line-height: 1.15;
   font-variant-numeric: tabular-nums;
-  opacity: 0.85;
+  white-space: nowrap;
 }
-#time-panel input[type="range"] {
-  width: 100%;
-  margin: 0;
-  accent-color: #f0a91c;
+#answer b.small {
+  font-size: 1.1rem;
+  line-height: 1.4;
 }
-#time-panel .panel-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+#answer span span {
+  display: block;
+  font-size: 0.84rem;
+  line-height: 1.25;
+  color: var(--soft);
 }
-#time-panel .check {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-#time-panel .credits {
-  margin: 0;
-  font-size: 11px;
+#answer .ic {
+  width: 17px;
+  height: 17px;
   opacity: 0.7;
 }
-#time-panel .credits a {
-  color: inherit;
+
+#year-strip {
+  height: 62px;
 }
-#readout {
-  text-align: center;
+#year-curve {
+  display: block;
+  width: 100%;
+  height: min(300px, 38vh);
+  margin: 14px 0 10px;
 }
-#readout .time {
-  font-size: 34px;
-  font-weight: 700;
-  letter-spacing: -0.01em;
-  color: #b45f06;
-}
-#readout .dates {
-  color: #485264;
-}
-#buttons {
+#year-days {
   display: flex;
-  gap: 8px;
   flex-wrap: wrap;
-  justify-content: center;
+  gap: 10px;
 }
-button {
-  font: inherit;
-  font-weight: 600;
-  color: #1f2633;
-  background: rgba(255, 252, 245, 0.9);
-  border: 1px solid rgba(255, 255, 255, 0.7);
-  border-radius: 999px;
-  padding: 10px 18px;
-  box-shadow: 0 6px 18px rgba(20, 50, 100, 0.18);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+#year-days .wide {
+  flex: 1 1 180px;
+  width: auto;
 }
-button.primary {
-  background: linear-gradient(180deg, #ffd45e, #f0a91c);
-  border-color: transparent;
-  color: #2b1d00;
-  box-shadow: 0 8px 22px rgba(240, 169, 28, 0.45);
-}
-/* A switch that is on, for example the camera. */
-button.selected {
-  background: #1f2633;
-  color: #fffcf5;
-}
-button:disabled {
-  opacity: 0.5;
-}
-.heading-good {
-  color: #2e7d32;
-}
-.heading-fair {
-  color: #9a6700;
-}
-.heading-poor {
-  color: #c2410c;
+#year-text {
+  font-size: 1.05rem;
+  margin: 6px 0 16px;
 }

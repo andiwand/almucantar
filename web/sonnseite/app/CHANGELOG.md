@@ -6,6 +6,29 @@ same as in `core/CHANGELOG.md`.
 
 ## Unreleased
 
+- A new design. The sky fills the screen, with a small set of buttons: the place, the compass, and
+  the camera. The answer is at the mark in the middle of the screen: the time when the sun gets
+  there. The time is the shape of the day at the bottom, and the user drags it. A pull up on this
+  panel shows the year.
+- A new alignment, "Line up": put the sun into the ring and hold the phone still for one and a half
+  seconds. The app finds the sun in the camera image. Without the sun, the app offers the moon, a
+  bright planet, the line of the mountains, or a landmark on the map. "Undo" takes a wrong result
+  back.
+- The compass button is yellow while the direction is not sure, and it shows the error in minutes of
+  the sun. The path is then a soft band, and the time says "about".
+- A tap on the answer shows the whole year: from when to when the sun is above the mark, and a button
+  for each of these dates, the next one first.
+- The first start asks one question, "Where are you?", and no permission before the tap.
+- The settings are in the sheet behind the place: the mountains, the longest and the shortest day, and
+  the lens of the camera. The alignment with a tap on the sun is there too.
+- All strips work with the keyboard and the screen reader, and the arrow keys look around.
+- "Line up" asks for a tap only where the camera cannot decide: a tap holds for 3 seconds. After
+  "Undo", turn away and aim again. The texts are the same in the three apps and on the phones.
+- "Line up" with a landmark uses the real error of your location, and it refuses a landmark that is too
+  near. With a rough location, it does not offer the line of the mountains.
+- The camera stops at once when you close the alignment early.
+- The sheet behind the place has the privacy policy, and "Keep the terrain offline" as a button.
+
 ## 0.4.0 - 2026-12-19
 
 - The button "Camera" keeps its name and is dark while the camera is on. Before, it changed to "Sky".

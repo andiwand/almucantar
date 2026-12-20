@@ -1,78 +1,74 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { VIENNA, click, fakePage } from "../../../shared/test/fakeDom";
+import type { FakeElement } from "../../../shared/test/fakeDom";
 
 vi.mock("@almucantar/core", () => ({
   DayKind: {},
   load: async () => ({ magneticDeclinationDeg: () => 0 }),
 }));
 
-class Element extends EventTarget {
-  textContent = "";
-  classList = { add: vi.fn(), toggle: vi.fn() };
-  style = {};
-  srcObject: MediaStream | null = null;
-  play = vi.fn(async () => {});
-  getContext = () => ({});
-}
-
-let elements: Map<string, Element>;
-let getCurrentPosition: ReturnType<typeof vi.fn>;
-let getUserMedia: ReturnType<typeof vi.fn>;
-
-const element = (id: string) => {
-  if (!elements.has(id)) elements.set(id, new Element());
-  return elements.get(id)!;
-};
+let page: ReturnType<typeof fakePage>;
 
 beforeEach(() => {
   vi.resetModules();
-  elements = new Map();
-  getCurrentPosition = vi.fn();
-  getUserMedia = vi.fn();
-  vi.stubGlobal("document", { getElementById: element });
-  vi.stubGlobal("window", new EventTarget());
-  vi.stubGlobal("navigator", {
-    geolocation: { getCurrentPosition },
-    mediaDevices: { getUserMedia },
-  });
-  vi.stubGlobal("location", { protocol: "http:" });
-  vi.stubGlobal("requestAnimationFrame", vi.fn());
-  const stored = new Map<string, string>();
-  vi.stubGlobal("localStorage", {
-    getItem: (key: string) => stored.get(key) ?? null,
-    setItem: (key: string, value: string) => void stored.set(key, value),
-  });
+  page = fakePage();
 });
-
 afterEach(() => vi.unstubAllGlobals());
 
-test("location is available in browsers without orientation sensors", async () => {
-  await import("../src/main");
-  expect(element("start").textContent).toBe("Use location");
-  element("start").dispatchEvent(new Event("click"));
-  expect(getCurrentPosition).toHaveBeenCalledOnce();
-});
-
-test("denying orientation permission still allows location access", async () => {
-  const orientation = { requestPermission: vi.fn(async () => "denied") };
+/** The motion sensors of iOS: they need a permission. */
+function sensors(answer: string) {
+  const orientation = { requestPermission: vi.fn(async () => answer) };
   vi.stubGlobal("DeviceOrientationEvent", orientation);
   Object.assign(window, { DeviceOrientationEvent: orientation });
+  return orientation;
+}
+
+test("the first start asks for nothing before the tap", async () => {
+  const orientation = sensors("granted");
   await import("../src/main");
-  element("start").dispatchEvent(new Event("click"));
-  await vi.waitFor(() => expect(getCurrentPosition).toHaveBeenCalledOnce());
-  expect(element("message").textContent).toBe("The orientation sensors are not allowed.");
+  expect((document.body as unknown as FakeElement).classes.has("asking")).toBe(true);
+  expect(page.getCurrentPosition).not.toHaveBeenCalled();
+  expect(page.getUserMedia).not.toHaveBeenCalled();
+  expect(orientation.requestPermission).not.toHaveBeenCalled();
+  click(page.element("first-location"));
+  // Both in the same tap, because iOS gives the sensors only in a tap.
+  expect(orientation.requestPermission).toHaveBeenCalledOnce();
+  expect(page.getCurrentPosition).toHaveBeenCalledOnce();
+});
+
+test("a stored place skips the first start", async () => {
+  page = fakePage({ "sonnseite-place": VIENNA, "sonnseite-terrain-on": "false" });
+  await import("../src/main");
+  // The page shows the first start only after a call of show().
+  expect(page.element("first-start").classes.size).toBe(0);
+  expect((document.body as unknown as FakeElement).classes.has("asking")).toBe(false);
+  expect(page.element("place-name").textContent).toBe("Vienna");
+  expect(page.getCurrentPosition).not.toHaveBeenCalled();
+});
+
+test("denied motion sensors still allow the location", async () => {
+  sensors("denied");
+  await import("../src/main");
+  click(page.element("first-location"));
+  expect(page.getCurrentPosition).toHaveBeenCalledOnce();
+  await vi.waitFor(() =>
+    expect(page.element("message").textContent).toBe(
+      "The motion sensors are not allowed. Drag to look around.",
+    ),
+  );
 });
 
 test("camera requests do not overlap and failed playback releases the stream", async () => {
   const stop = vi.fn();
   let grant!: (stream: unknown) => void;
-  getUserMedia.mockReturnValue(new Promise((resolve) => (grant = resolve)));
-  element("camera").play.mockRejectedValue(new Error("Playback failed"));
+  page.getUserMedia.mockReturnValue(new Promise((resolve) => (grant = resolve)));
+  page.element("camera").play.mockRejectedValue(new Error("Playback failed"));
   await import("../src/main");
-  element("camera-button").dispatchEvent(new Event("click"));
-  element("camera-button").dispatchEvent(new Event("click"));
-  expect(getUserMedia).toHaveBeenCalledOnce();
+  click(page.element("camera-button"));
+  click(page.element("camera-button"));
+  expect(page.getUserMedia).toHaveBeenCalledOnce();
   grant({ getTracks: () => [{ stop }] });
   await vi.waitFor(() => expect(stop).toHaveBeenCalledOnce());
-  expect(element("camera").srcObject).toBeNull();
-  expect(element("camera-button").classList.toggle).toHaveBeenLastCalledWith("selected", false);
+  expect(page.element("camera").srcObject).toBeNull();
+  expect(page.element("camera-button").getAttribute("aria-pressed")).toBe("false");
 });

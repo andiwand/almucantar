@@ -1,28 +1,50 @@
-// The Sonnseite PWA: the sky view with the path of the sun, the horizon, and the time when the sun
-// is in the direction of the crosshair. The core comes from @almucantar/core (WebAssembly).
+// The Sonnseite PWA: the sky with the path of the sun, the time when the sun is at the mark in the
+// middle of the screen, and the day as a strip that the user drags. The core comes from
+// @almucantar/core (WebAssembly), and the frame of the screen from @almucantar/web-shared.
 
 import { DayKind, load } from "@almucantar/core";
-import type {
-  AzimuthCrossing,
-  HeadingEstimate,
-  HorizonProfile,
-  Horizontal,
-  Polyline,
-  Quaternion,
-  View,
-} from "@almucantar/core";
+import type { AzimuthCrossing, HorizonProfile, Horizontal, Polyline, View } from "@almucantar/core";
+import { compassWord } from "@almucantar/web-shared/angles";
+import { Clock } from "@almucantar/web-shared/clock";
+import { COMPASS_HTML, setupCompassButton } from "@almucantar/web-shared/compassButton";
+import {
+  firstStartHtml,
+  locate,
+  locationAllowed,
+  setupFirstStart,
+} from "@almucantar/web-shared/firstStart";
+import { Heading, minutesPerDegree } from "@almucantar/web-shared/heading";
+import { icon } from "@almucantar/web-shared/icons";
+import { LINE_UP_HTML, setupLineUp } from "@almucantar/web-shared/lineUp";
+import { offText } from "@almucantar/web-shared/aimText";
+import { showMessage } from "@almucantar/web-shared/message";
 import { litOutline, towardSun } from "@almucantar/web-shared/moon";
 import type { MoonAt } from "@almucantar/web-shared/moon";
-import {
-  fromDeviceOrientation,
-  screenRotation,
-  upright,
-  withCompass,
-} from "@almucantar/web-shared/orientation";
+import { screenRotation, upright } from "@almucantar/web-shared/orientation";
 import { css, mix, skyColors } from "@almucantar/web-shared/panorama";
-import { gpsPlace, loadPlace } from "@almucantar/web-shared/place";
+import {
+  gpsPlace,
+  loadPlace,
+  placeErrorM,
+  placeLabel,
+  withTown,
+} from "@almucantar/web-shared/place";
 import type { StoredPlace } from "@almucantar/web-shared/place";
-import { setupPlacePanel } from "@almucantar/web-shared/placePanel";
+import { PLACE_PANEL_HTML, setupPlacePanel } from "@almucantar/web-shared/placePanel";
+import type { PanelStart } from "@almucantar/web-shared/placePanel";
+import { CameraView, Sensors } from "@almucantar/web-shared/sensors";
+import {
+  TERRAIN_SWITCH,
+  lensSheetHtml,
+  placeSheetHtml,
+  placeSource,
+  setupPlaceSheet,
+  setupSwitch,
+  switchRow,
+} from "@almucantar/web-shared/placeSheet";
+import { onDockPull, onPull, setupSheet } from "@almucantar/web-shared/sheet";
+import { PLANETS } from "@almucantar/web-shared/stars";
+import { Strip, drawCurve, drawLabels } from "@almucantar/web-shared/strip";
 import {
   Terrain,
   TileCache,
@@ -30,12 +52,60 @@ import {
   decodePng,
   localStorageIndex,
 } from "@almucantar/web-shared/terrain";
-import type { TerrainState } from "@almucantar/web-shared/terrain";
-import { fromWallTime, startOfDay, wallTime } from "@almucantar/web-shared/zone";
+import { terrainLine } from "@almucantar/web-shared/terrainLine";
+import { townAt } from "@almucantar/web-shared/towns";
+import { setupYearStrip } from "@almucantar/web-shared/yearStrip";
+import { fromWallTime, wallTime } from "@almucantar/web-shared/zone";
 import baseMapUrl from "../../../../assets/basemap/basemap.json?url";
 import zoneTab from "../../../../assets/tzdata/zone.tab?raw";
+import { isWholeYear, nextDates, seasonsAbove, yearCurve, yearText } from "./year";
 
 const almucantar = await load();
+
+// --- The page -----------------------------------------------------------------------------------
+
+const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+
+$("ui").innerHTML = `
+<div class="top-bar frame">
+  <button id="place" class="pill">${icon("pin")}<span id="place-name"></span></button>
+  ${COMPASS_HTML}
+</div>
+<button id="answer" class="glass frame hidden"></button>
+<div id="dock" class="glass">
+  <button id="pull" class="grip" aria-label="The year" aria-expanded="false"></button>
+  <div class="dock-head">
+    <div class="grow"><span id="time" class="time"></span><span id="date" class="soft"></span></div>
+    <button id="now" class="now hidden">Now</button>
+    <button id="camera-button" class="round" aria-label="Camera" aria-pressed="false">${icon("camera")}</button>
+  </div>
+  <canvas id="day-strip" class="strip"></canvas>
+  <canvas id="year-strip" class="strip hidden"></canvas>
+</div>
+${LINE_UP_HTML}
+${firstStartHtml("The sun takes a different path in every place.")}
+<div id="scrim" class="hidden"></div>
+${placeSheetHtml(TERRAIN_SWITCH + switchRow("guides-on", "Longest and shortest day"))}
+${lensSheetHtml("the sun", "")}
+<section id="year-sheet" class="sheet hidden" role="dialog" aria-label="The sun at your mark" tabindex="-1">
+  <button class="grip" aria-label="Close"></button>
+  <h2>The sun at your mark</h2>
+  <p id="year-where" class="soft"></p>
+  <canvas id="year-curve" role="img"></canvas>
+  <p id="year-text"></p>
+  <div id="year-days"></div>
+</section>
+${PLACE_PANEL_HTML}
+<div id="message" class="glass hidden" role="status"></div>`;
+
+const canvas = $<HTMLCanvasElement>("sky");
+const ctx = canvas.getContext("2d")!;
+
+/** A write only on a change saves the work of the layout, because the frame runs 60 times a second. */
+function setText(id: string, text: string) {
+  const element = $(id);
+  if (element.textContent !== text) element.textContent = text;
+}
 
 // --- State --------------------------------------------------------------------------------------
 
@@ -44,31 +114,29 @@ const almucantar = await load();
 const PLACE_KEY = "sonnseite-place";
 let place = loadPlace(PLACE_KEY, zoneTab);
 let observer = place.observer;
-let placeText = place.name;
-let zone = place.timeZone;
+let hasPlace = !place.probable;
+const clock = new Clock(place.timeZone);
 
-let deviceToEnu: Quaternion | null = null;
-let sensorsActive = false;
-// The desktop view, if there are no sensors: the user drags it.
+// The view without sensors: the user drags it.
 let dragAzimuth = 180;
 let dragPitch = 20;
 
-// The heading: the browser gives a magnetic heading, so the offset starts at the declination.
-// A tap on the sun corrects it.
-let heading: HeadingEstimate = { offsetDeg: 0, varianceDeg2: 15 * 15 };
+const heading = new Heading(almucantar);
+const sensors = new Sensors((source) => heading.start(source, observer, Date.now() / 1000));
+const camera = new CameraView($<HTMLVideoElement>("camera"), () => {
+  $("camera-button").setAttribute("aria-pressed", String(camera.on));
+});
 
-let dayOffset = 0;
-let minuteOfDay: number | null = null; // null: now
-let cameraOn = false;
-let cameraStarting = false;
-let aligning = false;
-let fovDeg = 65;
+/** The old alignment, in the sheet of the lens: the next tap on the image is the sun. */
+let tapping = false;
 
-const MAX_CROSSHAIR_ALTITUDE_DEG = 75;
+const MAX_MARK_ALTITUDE_DEG = 75;
 
-// The terrain horizon. It needs the place, so it starts when the location arrives.
+// The terrain horizon. It needs the place.
 const TERRAIN_SETTING = "sonnseite-terrain-on";
+const GUIDES_SETTING = "sonnseite-guides-on";
 let terrainOn = localStorage.getItem(TERRAIN_SETTING) !== "false";
+let guidesOn = localStorage.getItem(GUIDES_SETTING) !== "false";
 let terrainVersion = 0;
 const tileCache = new TileCache({
   store: cacheStorageStore(),
@@ -80,11 +148,10 @@ const terrain = new Terrain({
   almucantar,
   cache: tileCache,
   decode: decodePng,
-  onChange: (state: TerrainState) => {
+  onChange: (state) => {
     if (state.kind === "ready" || state.kind === "off") terrainVersion++;
   },
 });
-let hasLocation = false;
 
 /** The profile of the terrain, or null while it is not ready or switched off. */
 const terrainProfile = () => (terrain.state.kind === "ready" ? terrain.state.profile : null);
@@ -92,64 +159,18 @@ const terrainProfile = () => (terrain.state.kind === "ready" ? terrain.state.pro
 function terrainStatus(): string {
   const s = terrain.state;
   if (!terrainOn) return "";
-  if (!hasLocation) return "Terrain: needs the location";
+  if (!hasPlace) return "It needs your place";
   switch (s.kind) {
     case "loading":
-      return `Terrain: loading ${s.done}/${s.total}`;
+      return `Loading ${s.done} of ${s.total}`;
     case "failed":
-      return `Terrain: ${s.message}`;
+      return `Not loaded yet: ${s.message}`;
     case "ready":
-      return s.missing ? `Terrain: ${s.missing} tiles missing` : "";
+      return s.missing ? `${s.missing} tiles are missing` : "";
     default:
       return "";
   }
 }
-
-// --- Elements -----------------------------------------------------------------------------------
-
-const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-const canvas = $<HTMLCanvasElement>("sky");
-const video = $<HTMLVideoElement>("camera");
-const status = $("status");
-const message = $("message");
-const readout = $("readout");
-const ctx = canvas.getContext("2d")!;
-
-function showMessage(text: string | null) {
-  message.textContent = text ?? "";
-  message.classList.toggle("hidden", text === null);
-}
-
-// --- Time ---------------------------------------------------------------------------------------
-
-/** The start of a day in the time zone of the place, in Unix seconds. */
-function startOfLocalDay(offsetDays: number): number {
-  return startOfDay(zone, Date.now(), offsetDays);
-}
-
-function selectedTime(): number {
-  if (minuteOfDay === null && dayOffset === 0) return Date.now() / 1000;
-  const now = wallTime(zone, Date.now());
-  const minute = minuteOfDay ?? now.hour * 60 + now.minute;
-  // The wall clock time, not midnight + minutes, because a day with a DST change has 23 or 25 h.
-  return (
-    fromWallTime(
-      zone,
-      now.year,
-      now.month,
-      now.day + dayOffset,
-      Math.floor(minute / 60),
-      minute % 60,
-    ) / 1000
-  );
-}
-
-const hhmm = (unix: number) =>
-  new Date(unix * 1000).toLocaleTimeString([], {
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone: zone,
-  });
 
 // --- The day (calculated once per day and place) --------------------------------------------------
 
@@ -162,16 +183,21 @@ interface Day {
   /** The parts of the path above the horizon but behind the terrain. */
   hiddenSegments: Horizontal[][];
   hours: { direction: Horizontal; label: string }[];
+  /** The sunrise and the sunset, and the same over the terrain. */
   summary: string;
+  terrainSummary: string;
+  /** The altitude of the sun over the minutes of the day, for the strip. */
+  curve: [number, number][];
+  ends: { at: number; text: string }[];
   guides: Horizontal[][];
 }
 
 let day: Day | null = null;
 
 function computeDay(): Day {
-  const start = startOfLocalDay(dayOffset);
-  const end = startOfLocalDay(dayOffset + 1);
-  const key = `${start}:${zone}:${observer.latitudeDeg}:${observer.longitudeDeg}:${terrainVersion}`;
+  const start = clock.startOfDay();
+  const end = clock.startOfDay(clock.dayOffset + 1);
+  const key = `${start}:${clock.zone}:${observer.latitudeDeg}:${observer.longitudeDeg}:${terrainVersion}`;
   if (day?.key === key) return day;
   const profile = terrainProfile();
   const points = almucantar.sunPath(observer, start, end);
@@ -205,7 +231,7 @@ function computeDay(): Day {
       : events.kind === DayKind.polarNight
         ? "Polar night"
         : events.crossings
-            .map((c) => `${c.rising ? "Sunrise" : "Sunset"} ${hhmm(c.unixUtc)}`)
+            .map((c) => `${c.rising ? "Sunrise" : "Sunset"} ${clock.hhmm(c.unixUtc)}`)
             .join(" · ");
   let terrainSummary = "";
   if (profile) {
@@ -216,11 +242,11 @@ function computeDay(): Day {
         : t.kind === DayKind.polarNight
           ? "Behind the terrain all day"
           : "Over the terrain: " +
-            t.crossings.map((c) => `${c.rising ? "↑" : "↓"} ${hhmm(c.unixUtc)}`).join(" ");
+            t.crossings.map((c) => `${c.rising ? "↑" : "↓"} ${clock.hhmm(c.unixUtc)}`).join(" ");
   }
-  const year = wallTime(zone, start * 1000).year;
+  const year = wallTime(clock.zone, start * 1000).year;
   const guides = [6, 12].flatMap((month) => {
-    const s = fromWallTime(zone, year, month, 21) / 1000;
+    const s = fromWallTime(clock.zone, year, month, 21) / 1000;
     return segments(almucantar.sunPath(observer, s, s + 86400));
   });
   day = {
@@ -234,9 +260,21 @@ function computeDay(): Day {
       .filter((p) => (p.unixUtc - start) % 3600 === 0 && p.position.altitudeDeg > -6)
       .map((p) => ({
         direction: p.position,
-        label: String(wallTime(zone, p.unixUtc * 1000).hour).padStart(2, "0"),
+        label: String(wallTime(clock.zone, p.unixUtc * 1000).hour).padStart(2, "0"),
       })),
-    summary: terrainSummary ? `${summary}<br>${terrainSummary}` : summary,
+    summary,
+    terrainSummary,
+    curve: points.map((p) => [
+      ((p.unixUtc - start) / (end - start)) * 1440,
+      p.position.altitudeDeg,
+    ]),
+    ends:
+      events.kind === DayKind.polarDay || events.kind === DayKind.polarNight
+        ? [{ at: 720, text: summary }]
+        : events.crossings.map((c) => ({
+            at: ((c.unixUtc - start) / (end - start)) * 1440,
+            text: clock.hhmm(c.unixUtc),
+          })),
     guides,
   };
   return day;
@@ -247,16 +285,16 @@ function computeDay(): Day {
 function currentView(): View {
   const width = canvas.clientWidth;
   const height = canvas.clientHeight;
-  const fov = cameraOn ? fovDeg : width < height ? 60 : 90;
-  const q = sensorsActive && deviceToEnu ? deviceToEnu : upright(dragAzimuth, dragPitch);
+  const fov = camera.on ? placeSheet.fovDeg : width < height ? 60 : 90;
+  const q = sensors.deviceToEnu;
   return {
-    deviceToEnu: q,
-    screenRotation: sensorsActive
+    deviceToEnu: q ?? upright(dragAzimuth, dragPitch),
+    screenRotation: q
       ? screenRotation(
           screen.orientation?.angle ?? (window as { orientation?: number }).orientation ?? 0,
         )
       : 0,
-    headingOffsetDeg: sensorsActive ? heading.offsetDeg : 0,
+    headingOffsetDeg: q ? heading.estimate.offsetDeg + lineUp.extraOffsetDeg : 0,
     camera: almucantar.cameraFromFov(width, height, fov),
   };
 }
@@ -328,18 +366,14 @@ function drawMoon(view: View, moon: MoonAt, sun: Horizontal, x: number, y: numbe
 }
 
 /**
- * Draws the terrain horizon: a line, and in the sky view (without the camera) a light fill below
+ * Draws the terrain horizon: a line, and in the sky view (without the camera) a fill below
  * it. The fill is a band down to 10° below the terrain, in steps of 1° of azimuth.
  */
 function drawTerrain(view: View, profile: HorizonProfile) {
-  const line: Horizontal[] = [];
-  for (let az = 0; az <= 360; az++) {
-    const altitude = almucantar.terrainAltitudeDeg(profile, az % 360);
-    line.push({ azimuthDeg: az % 360, altitudeDeg: Number.isNaN(altitude) ? 0 : altitude });
-  }
-  if (!cameraOn) {
+  const line = terrainLine(almucantar, profile, 1);
+  if (!camera.on) {
     // One path and one fill for all bands, so the edges between the bands do not show.
-    ctx.fillStyle = "rgba(120, 140, 110, 0.25)";
+    ctx.fillStyle = "rgba(62, 78, 98, 0.92)";
     ctx.beginPath();
     for (let i = 0; i < 360; i++) {
       const corners = [
@@ -356,7 +390,7 @@ function drawTerrain(view: View, profile: HorizonProfile) {
     }
     ctx.fill("nonzero");
   }
-  strokeLines(almucantar.projectLine(view, line), "rgba(190, 230, 170, 0.9)", 2);
+  strokeLines(almucantar.projectLine(view, line), "rgba(255, 255, 255, 0.75)", camera.on ? 2 : 1);
 }
 
 /**
@@ -407,7 +441,7 @@ function drawSkyView(view: View, sun: Horizontal, w: number, h: number) {
     }
   }
   const far = (w + h) * 2;
-  ctx.fillStyle = css(mix([10, 14, 22], [214, 204, 186], day));
+  ctx.fillStyle = css(mix([10, 14, 22], [47, 60, 80], day));
   for (const line of almucantar.horizonLine(view)) {
     if (line.length < 2) continue;
     ctx.beginPath();
@@ -419,36 +453,80 @@ function drawSkyView(view: View, sun: Horizontal, w: number, h: number) {
   }
 }
 
+/**
+ * The path while the heading is not sure: a soft band with the width of the error. The error moves
+ * the path only to the left and to the right.
+ */
+function drawRoughPath(view: View, d: Day, sigmaDeg: number) {
+  const width = Math.min(40, sigmaDeg);
+  const pixels = view.camera.fx * Math.tan((width * Math.PI) / 180);
+  const copies = 8;
+  for (let i = -copies; i <= copies; i++) {
+    const shifted = { ...view, headingOffsetDeg: view.headingOffsetDeg + (i / copies) * width };
+    for (const s of d.daySegments)
+      strokeLines(
+        almucantar.projectLine(shifted, s),
+        "rgba(255, 200, 61, 0.05)",
+        (pixels / copies) * 2.4,
+      );
+  }
+  for (const s of d.daySegments)
+    strokeLines(almucantar.projectLine(view, s), "#ffc83d", 2.4, [2, 8]);
+}
+
 function draw(
   view: View,
   d: Day,
   sun: Horizontal,
   moon: MoonAt | null,
-  center: Horizontal,
   crossing: AzimuthCrossing | null,
+  unsure: boolean,
 ) {
   const w = canvas.clientWidth;
   const h = canvas.clientHeight;
   ctx.clearRect(0, 0, w, h);
-  if (!cameraOn) drawSkyView(view, sun, w, h);
-  // In the sky view the sky is bright by day, so the helpers are dark; on the camera image they
-  // are light.
-  const bright = !cameraOn && sun.altitudeDeg > -4;
-  const helper = bright ? "#1f4f8f" : "#7fd8ff";
-  const ink = bright ? "#1f2633" : "white";
+  ctx.shadowBlur = 0;
+  if (!camera.on) drawSkyView(view, sun, w, h);
   ctx.textAlign = "center";
-  ctx.shadowColor = bright ? "rgba(255, 255, 255, 0.85)" : "black";
+  ctx.shadowColor = "rgba(10, 25, 50, 0.75)";
   ctx.shadowBlur = 4;
-  ctx.fillStyle = ink;
+  ctx.fillStyle = "white";
   ctx.font = "bold 14px system-ui";
 
+  if (guidesOn)
+    for (const g of d.guides)
+      strokeLines(almucantar.projectLine(view, g), "rgba(255,255,255,0.5)", 1.6, [1, 6]);
+  if (unsure) drawRoughPath(view, d, heading.sigmaDeg);
+  else {
+    strokeLines(almucantar.projectLine(view, d.path), "rgba(255,200,61,0.35)", 2, [8, 6]);
+    for (const s of d.hiddenSegments)
+      strokeLines(almucantar.projectLine(view, s), "rgba(255,200,61,0.5)", 2, [3, 5]);
+    for (const s of d.daySegments) {
+      const lines = almucantar.projectLine(view, s);
+      strokeLines(lines, "rgba(122,61,0,0.28)", 7);
+      strokeLines(lines, "#ffc83d", 3.8);
+    }
+    for (const mark of d.hours) {
+      const p = almucantar.project(view, mark.direction);
+      if (!p.valid) continue;
+      ctx.beginPath();
+      ctx.arc(p.point.x, p.point.y, 4, 0, 2 * Math.PI);
+      ctx.fillStyle = "#ffc83d";
+      ctx.fill();
+      ctx.fillStyle = "white";
+      uprightLabel(view, mark.direction, mark.label, 10);
+    }
+  }
+
+  // The terrain is in front of the path.
   const profile = terrainProfile();
   strokeLines(
     almucantar.horizonLine(view),
     profile ? "rgba(255,255,255,0.35)" : "rgba(255,255,255,0.8)",
     profile ? 1 : 1.5,
   );
-  if (profile) drawTerrain(view, profile);
+  if (profile && !(lineUp.active && lineUp.target === "ridge")) drawTerrain(view, profile);
+  ctx.fillStyle = "white";
   for (const [az, label] of [
     [0, "N"],
     [90, "E"],
@@ -457,58 +535,20 @@ function draw(
   ] as const) {
     uprightLabel(view, { azimuthDeg: az, altitudeDeg: 0 }, label, 14);
   }
-  for (const g of d.guides)
-    strokeLines(almucantar.projectLine(view, g), "rgba(255,255,255,0.35)", 1.5, [4, 4]);
-  strokeLines(almucantar.projectLine(view, d.path), "rgba(255,200,61,0.5)", 2, [8, 6]);
-  for (const s of d.hiddenSegments)
-    strokeLines(almucantar.projectLine(view, s), "rgba(255,200,61,0.45)", 2, [3, 5]);
-  for (const s of d.daySegments) {
-    const lines = almucantar.projectLine(view, s);
-    strokeLines(lines, "rgba(180,95,6,0.35)", 6);
-    strokeLines(lines, "rgba(255,200,61,0.25)", 12);
-    strokeLines(lines, "#ffc83d", 3.5);
-  }
-  for (const mark of d.hours) {
-    const p = almucantar.project(view, mark.direction);
-    if (!p.valid) continue;
-    ctx.beginPath();
-    ctx.arc(p.point.x, p.point.y, 4, 0, 2 * Math.PI);
-    ctx.fillStyle = "#ffc83d";
-    ctx.fill();
-    ctx.fillStyle = ink;
-    uprightLabel(view, mark.direction, mark.label, 10);
-  }
-
-  if (crossing) {
-    const end = crossing.sun.altitudeDeg;
-    const steps = Math.max(2, Math.ceil(Math.abs(end)));
-    const vertical = Array.from({ length: steps + 1 }, (_, i) => ({
-      azimuthDeg: center.azimuthDeg,
-      altitudeDeg: (end * i) / steps,
-    }));
-    strokeLines(almucantar.projectLine(view, vertical), helper, 1.5, [6, 5]);
-    const p = almucantar.project(view, crossing.sun);
-    if (p.valid) {
-      ctx.beginPath();
-      ctx.arc(p.point.x, p.point.y, 9, 0, 2 * Math.PI);
-      ctx.strokeStyle = helper;
-      ctx.lineWidth = 2.5;
-      ctx.stroke();
-    }
-  }
 
   // The moon with its phase. The faint disc shows the dark part.
   if (moon) {
     const m = almucantar.project(view, moon.direction);
     if (m.valid) {
       drawMoon(view, moon, sun, m.point.x, m.point.y, 11);
-      ctx.fillStyle = ink;
+      ctx.fillStyle = "white";
       uprightLabel(view, moon.direction, "moon", 16);
     }
   }
 
   const s = almucantar.project(view, sun);
-  if (s.valid) {
+  // During the alignment, the real sun is in the camera image.
+  if (s.valid && !lineUp.active) {
     ctx.save();
     ctx.shadowColor = "rgba(255, 190, 60, 0.95)";
     ctx.shadowBlur = 26;
@@ -518,55 +558,155 @@ function draw(
     ctx.fill();
     ctx.restore();
   }
+  if (lineUp.active) return;
 
-  ctx.shadowBlur = 0;
-  ctx.strokeStyle = ink;
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  ctx.moveTo(w / 2 - 16, h / 2);
-  ctx.lineTo(w / 2 + 16, h / 2);
-  ctx.moveTo(w / 2, h / 2 - 16);
-  ctx.lineTo(w / 2, h / 2 + 16);
-  ctx.stroke();
-}
-
-// --- The dates for the crosshair (debounced, because the search takes some milliseconds) ----------
-
-let datesKey = "";
-let datesText = "";
-let datesTimer = 0;
-
-function scheduleDates(center: Horizontal | null) {
-  // The readout does not show the dates while the crosshair is not usable. The state stays, so
-  // one unusable frame from sensor noise does not clear the text or start the search again.
-  if (!center) return;
-  const start = startOfLocalDay(0);
-  const key = `${start}:${Math.round(center.azimuthDeg * 2)}:${Math.round(center.altitudeDeg * 2)}:${observer.latitudeDeg}:${observer.longitudeDeg}`;
-  if (key === datesKey) return;
-  datesKey = key;
-  clearTimeout(datesTimer);
-  if (center.altitudeDeg < 0) {
-    datesText = "";
-    return;
+  // The mark, and the point of the path above or below it.
+  const { cx, cy } = view.camera;
+  ctx.strokeStyle = "white";
+  if (crossing && crossing.sun.altitudeDeg >= 0 && !unsure) {
+    const p = almucantar.project(view, crossing.sun);
+    if (p.valid) {
+      const length = Math.hypot(p.point.x - cx, p.point.y - cy);
+      if (length > 32) {
+        const [ux, uy] = [(p.point.x - cx) / length, (p.point.y - cy) / length];
+        ctx.lineWidth = 1.8;
+        ctx.setLineDash([1.5, 6]);
+        ctx.beginPath();
+        ctx.moveTo(cx + ux * 22, cy + uy * 22);
+        ctx.lineTo(p.point.x - ux * 11, p.point.y - uy * 11);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.arc(p.point.x, p.point.y, 9, 0, 2 * Math.PI);
+      ctx.stroke();
+    }
   }
-  // The old text stays until the new result is ready, so sensor noise does not make it flicker.
-  datesTimer = window.setTimeout(() => {
-    const dates = almucantar.findDates(observer, center, start, start + 365 * 86400);
-    datesText = dates.length
-      ? "Exactly in the crosshair: " +
-        dates
-          .map(
-            (m) =>
-              `${new Date(m.unixUtc * 1000).toLocaleDateString([], { day: "numeric", month: "short", timeZone: zone })} ${hhmm(m.unixUtc)}`,
-          )
-          .join(", ")
-      : "";
-  }, 400);
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 20, 0, 2 * Math.PI);
+  ctx.stroke();
+  ctx.fillStyle = "white";
+  ctx.beginPath();
+  ctx.arc(cx, cy, 2.6, 0, 2 * Math.PI);
+  ctx.fill();
+  ctx.shadowBlur = 0;
 }
+
+// --- The answer at the mark ---------------------------------------------------------------------
+
+const answer = $("answer");
+let answerKey = "";
+
+function showAnswer(
+  view: View,
+  center: Horizontal,
+  crossing: AzimuthCrossing | null,
+  unsure: boolean,
+  perDegree: number,
+) {
+  let title: string;
+  let text: string;
+  let small = false;
+  if (Math.abs(center.altitudeDeg) > MAX_MARK_ALTITUDE_DEG) {
+    [title, text, small] = ["Aim at the sky", "to see when the sun gets there", true];
+  } else if (!crossing || crossing.sun.altitudeDeg < 0) {
+    [title, text, small] = ["No sun here", "on this day", true];
+  } else if (unsure) {
+    const t = Math.round(crossing.unixUtc / 300) * 300;
+    title = `about ${clock.hhmm(t)}`;
+    const error = heading.sigmaDeg * perDegree;
+    text = error <= 90 ? `${Math.round(error)} min either way` : "the compass is not lined up yet";
+    small = true;
+  } else {
+    title = clock.hhmm(crossing.unixUtc);
+    const profile = terrainProfile();
+    const ground = profile ? almucantar.terrainAltitudeDeg(profile, crossing.sun.azimuthDeg) : NaN;
+    const above = crossing.sun.altitudeDeg - center.altitudeDeg;
+    text =
+      crossing.sun.altitudeDeg < ground
+        ? "sun behind the mountains"
+        : Math.abs(above) < 0.5
+          ? "sun at your mark"
+          : above > 0
+            ? "sun above your mark"
+            : "sun below your mark";
+  }
+  const key = [title, text].join("|");
+  if (key !== answerKey) {
+    answerKey = key;
+    answer.innerHTML = `<span><b class="${small ? "small" : ""}">${title}</b><span>${text}</span></span>${icon("chevron")}`;
+    answer.setAttribute("aria-label", `${title}, ${text}. Show the whole year`);
+    answer.classList.remove("hidden");
+  }
+  // The bubble is next to the point of the path, but always on the screen.
+  const { cx, cy, width, height } = view.camera;
+  const p =
+    crossing && crossing.sun.altitudeDeg >= 0 ? almucantar.project(view, crossing.sun) : null;
+  const at = p?.valid ? p.point : { x: cx, y: cy };
+  const [bw, bh] = [answer.offsetWidth, answer.offsetHeight];
+  const dock = $("dock").getBoundingClientRect();
+  const beside = dock.width < width * 0.6;
+  const bottom = beside ? height - bh - 12 : dock.top - bh - 10;
+  let x = at.x + 18;
+  let y = at.y - bh * 0.6;
+  if (x + bw > width - 10) x = at.x - 18 - bw;
+  if (x < 10) {
+    // A narrow screen: above the point.
+    x = Math.min(width - bw - 10, Math.max(10, at.x - bw / 2));
+    y = at.y - bh - 18;
+  }
+  y = Math.min(bottom, Math.max(68, y));
+  // It does not cover the mark.
+  if (x < cx + 24 && x + bw > cx - 24 && y < cy + 24 && y + bh > cy - 24)
+    y = at.y <= cy ? Math.max(68, cy - 30 - bh) : Math.min(bottom, cy + 30);
+  answer.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+}
+
+// --- The strips ---------------------------------------------------------------------------------
+
+const DAY_STYLE = { past: "#ffc83d", future: "rgba(255, 200, 61, 0.36)" };
+
+const dayStrip = new Strip(
+  $<HTMLCanvasElement>("day-strip"),
+  {
+    label: "Time",
+    min: 0,
+    max: 1439,
+    step: 1,
+    bigStep: 60,
+    text: () => clock.hhmm(clock.time),
+    draw: (c, w, h, x, value) => {
+      const d = computeDay();
+      drawCurve(c, w, h, x, value, d.curve, d.ends, DAY_STYLE);
+    },
+    onInput: (value) => (clock.minuteOfDay = value),
+  },
+  clock.minute,
+);
+
+const yearStrip = setupYearStrip({
+  almucantar,
+  canvas: $<HTMLCanvasElement>("year-strip"),
+  clock,
+  observer: () => observer,
+  color: "rgba(255, 200, 61, 0.5)",
+});
+
+function showYearStrip(open: boolean) {
+  $("year-strip").classList.toggle("hidden", !open);
+  $("pull").setAttribute("aria-expanded", String(open));
+}
+onDockPull($("dock"), showYearStrip);
+onPull($("pull"), showYearStrip, () =>
+  showYearStrip($("pull").getAttribute("aria-expanded") !== "true"),
+);
 
 // --- The frame ----------------------------------------------------------------------------------
 
 let lastView: View | null = null;
+let lastCenter: Horizontal | null = null;
 
 function frame() {
   const dpr = window.devicePixelRatio || 1;
@@ -575,261 +715,392 @@ function frame() {
     [canvas.width, canvas.height] = [width, height];
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
+  heading.predict(Date.now() / 1000);
   const d = computeDay();
+  const time = clock.time;
+  const sun = almucantar.sunPosition(time, observer);
+  const perDegree = minutesPerDegree(almucantar, observer, time);
+  compass.update(sun.altitudeDeg > 0 ? perDegree : null);
+  const unsure = compass.unsure;
   const view = currentView();
   lastView = view;
-  const time = selectedTime();
-  const sun = almucantar.sunPosition(time, observer);
   const center = almucantar.unproject(view, { x: view.camera.cx, y: view.camera.cy });
-  const usable = Math.abs(center.altitudeDeg) <= MAX_CROSSHAIR_ALTITUDE_DEG;
-  const crossing = usable
-    ? (almucantar.findAzimuthTimes(observer, center.azimuthDeg, d.start, d.end)[0] ?? null)
-    : null;
-  scheduleDates(usable ? center : null);
-
-  const moonFraction = almucantar.moonIlluminatedFraction(time);
-  const moon: MoonAt | null =
-    moonFraction >= 0.02
-      ? { direction: almucantar.moonPosition(time, observer), fraction: moonFraction }
+  lastCenter = center;
+  const crossing =
+    Math.abs(center.altitudeDeg) <= MAX_MARK_ALTITUDE_DEG
+      ? highest(almucantar.findAzimuthTimes(observer, center.azimuthDeg, d.start, d.end))
       : null;
-  draw(view, d, sun, moon, center, crossing);
+  const fraction = almucantar.moonIlluminatedFraction(time);
+  const moon: MoonAt | null =
+    fraction >= 0.02 ? { direction: almucantar.moonPosition(time, observer), fraction } : null;
+  draw(view, d, sun, moon, crossing, unsure);
+  lineUp.frame(view);
 
-  const sigma = Math.sqrt(heading.varianceDeg2);
-  const headingText = !sensorsActive
-    ? `<span class="heading-fair">No motion sensor: drag to look around</span>`
-    : sigma > 10
-      ? `<span class="heading-poor">Compass ±${sigma.toFixed(0)}°: align with the sun</span>`
-      : sigma > 3
-        ? `<span class="heading-fair">Compass ±${sigma.toFixed(0)}°</span>`
-        : `<span class="heading-good">Compass ±${sigma.toFixed(1)}°</span>`;
-  const terrainText = terrainStatus();
-  status.innerHTML =
-    `<b>${placeText}</b><br>${headingText}<br>${d.summary}` +
-    (terrainText ? `<br><span class="heading-fair">${terrainText}</span>` : "");
-
-  readout.innerHTML = !usable
-    ? "Point the phone at the sky to see when the sun gets there."
-    : crossing === null
-      ? "The sun does not cross this direction on this day."
-      : `<div class="time">${hhmm(crossing.unixUtc)}</div>` +
-        (crossing.sun.altitudeDeg >= 0
-          ? `The sun crosses this direction, ${crossing.sun.altitudeDeg.toFixed(0)}° high`
-          : "The sun crosses this direction below the horizon") +
-        (datesText ? `<div class="dates">${datesText}</div>` : "");
-
-  $("date-label").textContent = new Date(startOfLocalDay(dayOffset) * 1000).toLocaleDateString([], {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    timeZone: zone,
-  });
-  $("time-label").textContent =
-    minuteOfDay === null ? `${hhmm(Date.now() / 1000)} (now)` : hhmm(time);
-  $("fov-label").textContent = `${fovDeg}°`;
+  if (!lineUp.active) {
+    showAnswer(view, center, crossing, unsure, perDegree);
+    setText("time", clock.hhmm(time));
+    setText("date", clock.date(time));
+    $("now").classList.toggle("hidden", clock.isNow);
+    const minute = clock.minute;
+    dayStrip.render(minute, d.key);
+    yearStrip.render();
+    // On a low screen, the dock is on the side away from the sun.
+    const s = almucantar.project(view, sun);
+    if (s.valid && Math.abs(s.point.x - view.camera.cx) > 60)
+      $("dock").classList.toggle("right", s.point.x < view.camera.cx);
+  }
+  if (placeSheet.sheet.open) showPlaceSheet(d);
   requestAnimationFrame(frame);
 }
 
-// --- Sensors, location, camera ------------------------------------------------------------------
-
-function onOrientation(event: DeviceOrientationEvent & { webkitCompassHeading?: number }) {
-  if (event.alpha === null || event.beta === null || event.gamma === null) return;
-  const compass = event.webkitCompassHeading;
-  // iOS gives -1 while the compass is not calibrated. Without a compass and without an absolute
-  // event, the heading is relative: the view follows the phone, and an alignment corrects it.
-  const hasCompass = compass !== undefined && Number.isFinite(compass) && compass >= 0;
-  const q = fromDeviceOrientation(event.alpha, event.beta, event.gamma);
-  deviceToEnu = hasCompass ? withCompass(q, compass) : q;
-  sensorsActive = true;
-}
-
-async function startSensors() {
-  if ("DeviceOrientationEvent" in window) {
-    const request = (
-      DeviceOrientationEvent as unknown as { requestPermission?: () => Promise<string> }
-    ).requestPermission;
-    if (
-      request &&
-      (await request.call(DeviceOrientationEvent).catch(() => "denied")) !== "granted"
-    ) {
-      showMessage("The orientation sensors are not allowed.");
-    } else {
-      // Not "in window": the DOM types have the property, so TypeScript would narrow window to never.
-      const hasAbsolute = "ondeviceorientationabsolute" in (window as object);
-      window.addEventListener(
-        hasAbsolute ? "deviceorientationabsolute" : "deviceorientation",
-        onOrientation as EventListener,
-      );
-    }
-  }
-  navigator.geolocation?.getCurrentPosition(
-    (position) => {
-      // A place that the user dropped stays, until the user asks for the location in the panel.
-      if (place.manual) return;
-      setPlace(gpsPlace(position));
-    },
-    () => {
-      if (!place.manual) showMessage(`No location: the app uses the last place (${placeText}).`);
-    },
-    { enableHighAccuracy: false, timeout: 20000 },
+/** In the tropics, the sun can cross a direction more than one time on a day. */
+function highest(crossings: AzimuthCrossing[]): AzimuthCrossing | null {
+  return crossings.reduce<AzimuthCrossing | null>(
+    (best, c) => (best && best.sun.altitudeDeg >= c.sun.altitudeDeg ? best : c),
+    null,
   );
-  resetHeading();
-  $("start").classList.add("hidden");
 }
+
+// --- The answer for the whole year --------------------------------------------------------------
+
+const yearSheet = setupSheet($("year-sheet"));
+
+function openYear() {
+  const center = lastCenter;
+  if (!center || Math.abs(center.altitudeDeg) > MAX_MARK_ALTITUDE_DEG) return;
+  const { year } = wallTime(clock.zone, clock.time * 1000);
+  const noon = (day: number) => fromWallTime(clock.zone, year, 1, 1 + day, 12) / 1000;
+  const crossingOn = (day: number) => {
+    const start = fromWallTime(clock.zone, year, 1, 1 + day) / 1000;
+    return highest(almucantar.findAzimuthTimes(observer, center.azimuthDeg, start, start + 86400));
+  };
+  const altitudeOn = (day: number) => {
+    const c = crossingOn(day);
+    return c && c.sun.altitudeDeg >= 0 ? c.sun.altitudeDeg : null;
+  };
+  const curve = yearCurve(altitudeOn);
+  const mark = center.altitudeDeg;
+  const seasons = seasonsAbove(curve, Math.max(0, mark), altitudeOn);
+  yearSheet.show();
+
+  const where = compassWord(center.azimuthDeg, true);
+  $("year-where").textContent =
+    `Looking ${where}, ${Math.round(mark)}°${mark >= 0 ? " up" : ""}` +
+    (compass.unsure ? ". Line up the compass for exact dates." : "");
+  const name = (day: number) =>
+    clock.date(noon(day), { weekday: undefined, month: "long", day: "numeric" });
+  const text = yearText(seasons, name);
+  $("year-text").textContent = text;
+
+  // One button for each date when a season starts or ends, the next one first.
+  const days = isWholeYear(seasons) ? [] : seasons.flatMap((s) => [s.first, s.last]);
+  const times = days.flatMap((day) => crossingOn(day)?.unixUtc ?? []);
+  $("year-days").replaceChildren(
+    ...nextDates(times, clock.startOfDay(0)).map((time, i) => {
+      const button = document.createElement("button");
+      button.className = i ? "wide" : "wide primary";
+      const date = clock.date(time, { weekday: undefined, month: "long", day: "numeric" });
+      button.textContent = `Show ${date}, ${clock.hhmm(time)}`;
+      button.addEventListener("click", () => {
+        clock.select(time);
+        showYearStrip(true);
+        yearSheet.hide();
+      });
+      return button;
+    }),
+  );
+
+  const canvas = $<HTMLCanvasElement>("year-curve");
+  canvas.setAttribute("aria-label", text);
+  const [w, h] = [canvas.clientWidth, canvas.clientHeight];
+  const dpr = window.devicePixelRatio || 1;
+  [canvas.width, canvas.height] = [Math.round(w * dpr), Math.round(h * dpr)];
+  const c = canvas.getContext("2d")!;
+  c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const base = h - 24;
+  const top = Math.max(mark, ...curve.map((p) => p.altitudeDeg ?? 0), 10) * 1.12;
+  const x = (day: number) => (day / 364) * w;
+  const y = (altitude: number) => base - (Math.max(0, altitude) / top) * (base - 8);
+  const shape = new Path2D();
+  shape.moveTo(0, base);
+  for (const p of curve) shape.lineTo(x(p.day), y(p.altitudeDeg ?? 0));
+  shape.lineTo(x(364), y(curve[0].altitudeDeg ?? 0));
+  shape.lineTo(w, base);
+  shape.closePath();
+  c.fillStyle = "rgba(255, 200, 61, 0.26)";
+  c.fill(shape);
+  c.save();
+  c.beginPath();
+  c.rect(0, 0, w, y(mark));
+  c.clip();
+  c.fillStyle = "#e6b53a";
+  c.fill(shape);
+  c.restore();
+  c.fillStyle = "rgba(255, 255, 255, 0.35)";
+  c.fillRect(0, base, w, 1.2);
+  if (mark >= 0) {
+    c.strokeStyle = "white";
+    c.lineWidth = 1.8;
+    c.setLineDash([2, 5]);
+    c.beginPath();
+    c.moveTo(0, y(mark));
+    c.lineTo(w, y(mark));
+    c.stroke();
+    c.setLineDash([]);
+  }
+  for (const day of days) {
+    c.fillStyle = "white";
+    c.beginPath();
+    c.arc(x(day), y(mark), 6.5, 0, 2 * Math.PI);
+    c.fill();
+    c.font = "600 13px system-ui";
+    const label = clock.date(noon(day), { weekday: undefined });
+    const half = c.measureText(label).width / 2;
+    const left = seasons.some((s) => s.first === day);
+    const lx = Math.min(w - half, Math.max(half, x(day) + (left ? -half - 8 : half + 8)));
+    c.textAlign = "center";
+    c.fillText(label, lx, y(mark) - 11);
+  }
+  drawLabels(
+    c,
+    w,
+    h - 5,
+    [0, 2, 4, 6, 8, 10].map((m) => ({
+      x: x(m * 30.4 + 15),
+      text: clock.date(Date.UTC(year, m, 15, 12) / 1000, {
+        weekday: undefined,
+        day: undefined,
+      }),
+    })),
+  );
+}
+
+answer.addEventListener("click", openYear);
+
+// --- The place, the sensors, and the camera -----------------------------------------------------
 
 /** Changes the place: the day, the terrain, and the declination follow. */
 function setPlace(next: StoredPlace) {
   place = next;
   observer = next.observer;
-  placeText = next.name;
-  zone = next.timeZone;
+  clock.zone = next.timeZone;
   localStorage.setItem(PLACE_KEY, JSON.stringify(next));
-  hasLocation = true;
+  hasPlace = true;
   if (terrainOn) terrain.update(observer);
+  heading.move(observer, Date.now() / 1000);
   placePanel.refresh();
-  // Only the declination changes, so an alignment before stays.
-  const old = declination;
-  declination = almucantar.magneticDeclinationDeg(observer, Date.now() / 1000);
-  heading = { ...heading, offsetDeg: heading.offsetDeg + declination - old };
+  firstStart.hide();
+  showPlaceName();
+  void nameTown();
 }
 
-/** The browser heading is magnetic, so the offset is the declination until the user aligns. */
-let declination = 0;
-function resetHeading() {
-  declination = almucantar.magneticDeclinationDeg(observer, Date.now() / 1000);
-  heading = { offsetDeg: declination, varianceDeg2: 15 * 15 };
+function showPlaceName() {
+  setText("place-name", placeLabel(place));
 }
 
-async function toggleCamera() {
-  if (cameraStarting) return;
-  if (cameraOn) {
-    (video.srcObject as MediaStream | null)?.getTracks().forEach((t) => t.stop());
-    video.srcObject = null;
-    cameraOn = false;
-  } else {
-    cameraStarting = true;
-    try {
-      video.srcObject = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: "environment" },
-        audio: false,
-      });
-      await video.play();
-      cameraOn = true;
-    } catch {
-      (video.srcObject as MediaStream | null)?.getTracks().forEach((t) => t.stop());
-      video.srcObject = null;
-      showMessage("The camera is not available.");
-    } finally {
-      cameraStarting = false;
-    }
-  }
-  video.style.display = cameraOn ? "block" : "none";
-  $("camera-button").classList.toggle("selected", cameraOn);
-  $("camera-button").ariaPressed = String(cameraOn);
-  $("fov-row").classList.toggle("hidden", !cameraOn);
+/** A location of the device gets the name of the nearest town. */
+async function nameTown() {
+  const at = place;
+  if (at.manual || at.probable) return;
+  const town = await townAt(baseMapUrl, at.observer);
+  if (!town || place !== at) return;
+  place = withTown(at, town);
+  localStorage.setItem(PLACE_KEY, JSON.stringify(place));
+  placePanel.refresh();
+  showPlaceName();
 }
 
-// --- Input --------------------------------------------------------------------------------------
+async function startSensors() {
+  if (!(await sensors.start()))
+    showMessage("The motion sensors are not allowed. Drag to look around.");
+}
 
-let dragging: { x: number; y: number } | null = null;
-canvas.addEventListener("pointerdown", (e) => {
-  if (aligning && lastView) {
-    alignWithSun(lastView, e.clientX, e.clientY);
+async function useLocation() {
+  const position = await locate();
+  if (position) return setPlace(gpsPlace(position));
+  showMessage("No location. Choose your place on the map.");
+  if (!hasPlace) choosePlace("map");
+}
+
+/** The map covers the screen, so the question of the first start goes away until it closes. */
+function choosePlace(first: PanelStart) {
+  firstStart.hide();
+  placePanel.open(first);
+}
+
+const firstStart = setupFirstStart({
+  // Both run in the tap: iOS gives the sensors only then.
+  location: () => void Promise.all([startSensors(), useLocation()]),
+  choose: () => {
+    void startSensors();
+    choosePlace("search");
+  },
+});
+
+$("camera-button").addEventListener("click", async () => {
+  if (camera.on) return camera.stop();
+  if (!(await camera.start())) showMessage("The camera is not available.");
+});
+$("now").addEventListener("click", () => clock.setNow());
+
+const placeSheet = setupPlaceSheet({
+  panel: () => placePanel,
+  useLocation: () => void useLocation(),
+  tapAlign: () => void startTapAlignment(),
+  fovKey: "sonnseite-fov",
+});
+
+function showPlaceSheet(d: Day) {
+  setText("sheet-place", placeLabel(place));
+  setText("sheet-source", placeSource(place));
+  setText("sheet-day", [d.summary, d.terrainSummary].filter(Boolean).join(". "));
+  setText("terrain-status", terrainStatus());
+}
+
+setupSwitch("terrain-on", TERRAIN_SETTING, terrainOn, (on) => {
+  terrainOn = on;
+  if (!on) terrain.stop();
+  else if (hasPlace) terrain.update(observer);
+});
+setupSwitch("guides-on", GUIDES_SETTING, guidesOn, (on) => (guidesOn = on));
+
+// --- Line up ------------------------------------------------------------------------------------
+
+const lineUp = setupLineUp({
+  almucantar,
+  heading,
+  camera,
+  video: $<HTMLVideoElement>("camera"),
+  baseMapUrl,
+  observer: () => observer,
+  hasPlace: () => hasPlace,
+  // Sonnseite has no star data, so at night it offers the planets.
+  bright: (t) =>
+    PLANETS.map((p) => ({
+      name: p.name,
+      mag: almucantar.planetMagnitude(p.planet, t),
+      direction: almucantar.planetPosition(p.planet, t, observer),
+    })),
+  terrain: terrainProfile,
+  placeErrorM: () => placeErrorM(place),
+  word: "path",
+  openPlace: () => {
+    showMessage("First choose your place. The sun takes a different path in every place.");
+    choosePlace("search");
+  },
+  onOpen: () => {
+    clock.pause();
+    document.body.classList.add("lining-up");
+  },
+  onClose: () => {
+    clock.resume();
+    document.body.classList.remove("lining-up");
+  },
+  minutesPerDegree: () => {
+    const now = Date.now() / 1000;
+    return almucantar.sunPosition(now, observer).altitudeDeg > 0
+      ? minutesPerDegree(almucantar, observer, now)
+      : null;
+  },
+});
+const compass = setupCompassButton(sensors, heading, {
+  lineUp: () => void lineUp.open(),
+  start: () => void startSensors(),
+});
+
+/** The old alignment: one tap on the sun in the camera image. */
+function alignWithSun(view: View, x: number, y: number) {
+  tapping = false;
+  const sun = almucantar.sunPosition(Date.now() / 1000, observer);
+  const tapped = almucantar.unproject(view, { x, y });
+  if (Math.abs(tapped.altitudeDeg - sun.altitudeDeg) > 5) {
+    showMessage("That is too high or too low for the sun.");
     return;
   }
+  try {
+    const measurement = almucantar.headingFromDirection(view, { x, y }, sun.azimuthDeg, 0.5);
+    const before = heading.sigmaDeg;
+    const turned = heading.apply(measurement, Date.now() / 1000);
+    heading.keep();
+    const minutes = minutesPerDegree(almucantar, observer, Date.now() / 1000);
+    showMessage(`Lined up. ${offText(turned, "path", minutes, before)}.`);
+  } catch (e) {
+    // The core rejects a direction that gives no heading (for example near the zenith).
+    if (!(e instanceof RangeError)) throw e;
+    showMessage(`Not lined up: ${e.message}.`);
+  }
+}
+
+async function startTapAlignment() {
+  if (almucantar.sunPosition(Date.now() / 1000, observer).altitudeDeg <= 0)
+    return showMessage("The sun is below the horizon.");
+  if (!sensors.active) return showMessage("This needs the motion sensors of a phone.");
+  if (!(await camera.start())) return showMessage("The camera is not available.");
+  clock.setNow();
+  tapping = true;
+  showMessage("Tap the sun in the camera image. Look at the screen, not at the sun.");
+}
+
+// --- Look around --------------------------------------------------------------------------------
+
+function look(azimuth: number, pitch: number) {
+  dragAzimuth = (dragAzimuth + azimuth + 360) % 360;
+  dragPitch = Math.max(-80, Math.min(80, dragPitch + pitch));
+}
+let dragging: { x: number; y: number } | null = null;
+canvas.addEventListener("pointerdown", (e) => {
+  if (tapping && lastView) return alignWithSun(lastView, e.clientX, e.clientY);
   dragging = { x: e.clientX, y: e.clientY };
 });
 for (const type of ["pointerup", "pointercancel"])
   window.addEventListener(type, () => (dragging = null));
 window.addEventListener("pointermove", (e) => {
-  if (!dragging || sensorsActive) return;
-  dragAzimuth = (dragAzimuth - (e.clientX - dragging.x) * 0.15 + 360) % 360;
-  dragPitch = Math.max(-80, Math.min(80, dragPitch + (e.clientY - dragging.y) * 0.15));
+  if (!dragging || sensors.active) return;
+  look(-(e.clientX - dragging.x) * 0.15, (e.clientY - dragging.y) * 0.15);
   dragging = { x: e.clientX, y: e.clientY };
 });
+canvas.addEventListener("keydown", (e) => {
+  const step = { ArrowLeft: [-5, 0], ArrowRight: [5, 0], ArrowUp: [0, 5], ArrowDown: [0, -5] }[
+    e.key
+  ];
+  if (!step || sensors.active) return;
+  e.preventDefault();
+  look(step[0], step[1]);
+});
 
-function alignWithSun(view: View, x: number, y: number) {
-  aligning = false;
-  $("align-button").textContent = "Align with the sun";
-  const sun = almucantar.sunPosition(Date.now() / 1000, observer);
-  const tapped = almucantar.unproject(view, { x, y });
-  if (Math.abs(tapped.altitudeDeg - sun.altitudeDeg) > 5) {
-    showMessage("That is too high or too low for the sun. Tap the sun itself.");
-    return;
-  }
-  let measurement;
-  try {
-    measurement = almucantar.headingFromDirection(view, { x, y }, sun.azimuthDeg, 0.5);
-  } catch (e) {
-    // The core rejects a direction that gives no heading (for example near the zenith).
-    if (!(e instanceof RangeError)) throw e;
-    showMessage(`No alignment: ${e.message}.`);
-    return;
-  }
-  heading = almucantar.headingUpdate(heading, measurement);
-  showMessage(
-    `Aligned with the sun, now exact to ±${Math.sqrt(heading.varianceDeg2).toFixed(1)}°.`,
-  );
-}
-
-$("start").addEventListener("click", () => void startSensors());
-$("camera-button").addEventListener("click", () => void toggleCamera());
-$("time-button").addEventListener("click", () => $("time-panel").classList.toggle("hidden"));
-$("align-button").addEventListener("click", () => {
-  const sunUp = almucantar.sunPosition(Date.now() / 1000, observer).altitudeDeg > 0;
-  if (!sunUp) return showMessage("The sun is below the horizon.");
-  if (!sensorsActive) return showMessage("Press Start sensors first, then align.");
-  if (!cameraOn) void toggleCamera();
-  aligning = !aligning;
-  $("align-button").textContent = aligning ? "Cancel" : "Align with the sun";
-  showMessage(aligning ? "Tap the sun in the camera image." : null);
-});
-$<HTMLInputElement>("date-offset").addEventListener("input", (e) => {
-  dayOffset = Number((e.target as HTMLInputElement).value);
-});
-$<HTMLInputElement>("minute").addEventListener("input", (e) => {
-  minuteOfDay = Number((e.target as HTMLInputElement).value);
-});
-$("now").addEventListener("click", () => {
-  minuteOfDay = null;
-  dayOffset = 0;
-  const now = wallTime(zone, Date.now());
-  $<HTMLInputElement>("date-offset").value = "0";
-  $<HTMLInputElement>("minute").value = String(now.hour * 60 + now.minute);
-});
-const terrainBox = $<HTMLInputElement>("terrain-on");
-terrainBox.checked = terrainOn;
-terrainBox.addEventListener("change", () => {
-  terrainOn = terrainBox.checked;
-  localStorage.setItem(TERRAIN_SETTING, String(terrainOn));
-  if (!terrainOn) terrain.stop();
-  else if (hasLocation) terrain.update(observer);
-});
-$<HTMLInputElement>("fov").addEventListener("input", (e) => {
-  fovDeg = Number((e.target as HTMLInputElement).value);
-});
+// --- Start --------------------------------------------------------------------------------------
 
 if ("serviceWorker" in navigator && location.protocol !== "http:") {
   void navigator.serviceWorker.register("./sw.js");
 }
-if (!("DeviceOrientationEvent" in window)) $("start").textContent = "Use location";
 
-requestAnimationFrame(frame);
-
-// The place panel (@almucantar/web-shared/placePanel).
 const placePanel = setupPlacePanel({
   almucantar,
   tileCache,
   baseMapUrl,
-  current: () => ({ observer, name: placeText, zone }),
-  hasPlace: () => hasLocation,
+  current: () => ({ observer, name: place.name, zone: clock.zone }),
+  hasPlace: () => hasPlace,
   terrainState: () => terrain.state,
   setPlace,
   showMessage,
+  onClose: () => {
+    if (!hasPlace) firstStart.show();
+  },
 });
 
-// The last place starts the terrain also before the location arrives.
-if (!place.probable) {
-  hasLocation = true;
+showPlaceName();
+if (hasPlace) {
+  void nameTown();
   if (terrainOn) terrain.update(observer);
+  // iOS can need a tap for the sensors: then the compass button asks for it.
+  void sensors.start();
+  // The location can be a new one. The app reads it only if the user allowed it before.
+  if (!place.manual)
+    void locationAllowed().then(async (allowed) => {
+      const position = allowed ? await locate() : null;
+      if (position && !place.manual) setPlace(gpsPlace(position));
+    });
+} else {
+  firstStart.show();
 }
+requestAnimationFrame(frame);

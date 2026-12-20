@@ -7,13 +7,13 @@ npm workspace `web/` (see [`../AGENTS.md`](../../AGENTS.md)). GitHub Pages serve
 
 ## Layout
 
-| Path                | What                                                                                                                                          |
-| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/main.ts`       | The app: state, the frame (projection and drawing), sensors, location, camera, input.                                                         |
-| `src/main.ts` (end) | The place panel comes from `@almucantar/web-shared/placePanel`; the app gives it its place and calls `refresh()` after a change of the place. |
-| `src/style.css`     | The layout.                                                                                                                                   |
-| `public/`           | The manifest, the icon (`assets/sonnseite-logo.svg`), and the service worker.                                                                 |
-| `index.html`        | The page.                                                                                                                                     |
+| Path            | What                                                                                                   |
+| --------------- | ------------------------------------------------------------------------------------------------------ |
+| `src/main.ts`   | The app: the markup of the screens, state, the frame (projection and drawing), the strips, the sheets. |
+| `src/year.ts`   | The answer for the whole year: the seasons with the sun above the mark.                                |
+| `src/style.css` | The colors of the day and the answer. The frame is `@almucantar/web-shared/frame.css`.                 |
+| `public/`       | The manifest, the icon (`assets/sonnseite-logo.svg`), and the service worker.                          |
+| `index.html`    | The page: the video, the sky, and a `#ui` that `main.ts` fills.                                        |
 
 ## Build and test
 
@@ -32,12 +32,14 @@ npm run format:check -w sonnseite/app
 
 - The orientation comes from `deviceorientationabsolute` (Chrome on Android) or from
   `deviceorientation` with `webkitCompassHeading` (iOS, after a permission prompt). Both are
-  magnetic, so the heading offset starts at the declination, and an alignment with the sun
-  corrects it through the heading filter of the core.
-- The browser gives no camera calibration, so the field of view is a slider.
-- Without sensors (a computer), the user drags to look around.
-- The core runs on the main thread. A frame needs less than a millisecond; only the search
-  for the dates of the crosshair is slower, and it runs debounced. The values are plain
+  magnetic, so the heading offset starts at the declination, and "Line up" corrects it through the
+  heading filter of the core (`lineUp.ts`, `aimHold.ts`, and `heading.ts` of the shared package).
+- The browser gives no camera calibration, so the field of view is a slider ("Camera lens").
+- Without sensors (a computer), the user drags or uses the arrow keys to look around.
+- The app asks for a permission only after a tap: the location and the sensors at the first start,
+  the camera at the camera button or at "Line up".
+- The core runs on the main thread. A frame needs less than a millisecond; the
+  year of the mark is slower, and it runs only when the user opens it. The values are plain
   objects, so a Web Worker is possible later.
 - The terrain uses the Terrarium tiles, not the Copernicus tiles of the native apps, because
   the Copernicus bucket sends no CORS headers. The tile cache has its own Cache Storage name, so
