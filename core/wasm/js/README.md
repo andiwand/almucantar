@@ -1,8 +1,11 @@
 # @almucantar/core
 
-The almucantar core as WebAssembly: the position of the sun and the moon, the path of the
-sun, sunrise and sunset, the magnetic declination (WMM2025), the projection to a camera
-image, the search for times and dates, and a heading filter.
+The almucantar core as WebAssembly: the sun, the moon, the planets, the stars, and the eclipses
+for a place, the horizon of the terrain, the photo planner, the magnetic declination (WMM2025),
+the projection to a camera image, the search for times and dates, and a heading filter.
+
+[How to get it and how to use it](https://andiwand.github.io/almucantar/developers/) ·
+[API reference](https://andiwand.github.io/almucantar/developers/api/)
 
 ```js
 import { load } from "@almucantar/core";

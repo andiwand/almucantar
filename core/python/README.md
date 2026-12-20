@@ -1,7 +1,11 @@
 # almucantar (Python)
 
-The Python binding of the almucantar core. It calculates the position, the path,
-and the rise and set times of the sun.
+The Python binding of the almucantar core. It calculates the sun, the moon, the planets, the
+stars, and the eclipses for a place, the horizon of the terrain, the times when a body is behind a
+landmark, the projection to a camera image, and the heading of a phone.
+
+[How to get it and how to use it](https://andiwand.github.io/almucantar/developers/) ·
+[API reference](https://andiwand.github.io/almucantar/developers/api/)
 
 ```python
 import almucantar

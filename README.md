@@ -15,12 +15,16 @@ the milestones, and the plan of the apps (section 14).
 
 | App | What | Status |
 |---|---|---|
-| **Sonnseite** | The path of the sun on the camera image: when is the sun at this place in the sky? | pre-release: Android, web, and iOS (from source) |
-| **Sternstunde** | The stars, the constellations, the planets, and the Milky Way in the direction of the phone, over the real horizon. | pre-release of the web app; the Android and iOS apps build from `android/` and `ios/` |
-| **Alidade** | The photo planner: from where and when is the moon, the Milky Way, or the sun behind a landmark? | prototype of the web app; the Android and iOS apps build from `android/` and `ios/` |
+| **Sonnseite** | The path of the sun on the camera image: when is the sun at this place in the sky? | Google Play and the web; iOS in testing |
+| **Sternstunde** | The stars, the constellations, the planets, and the Milky Way in the direction of the phone, over the real horizon. | Google Play and the web; iOS in testing |
+| **Alidade** | The photo planner: from where and when is the moon, the Milky Way, or the sun behind a landmark? | Google Play and the web; iOS in testing |
 
 The apps had the names sunradar, starradar, and shotradar before November 2026
 ([PLAN.md](PLAN.md) section 14.4).
+
+**Documentation:** [how it works](https://andiwand.github.io/almucantar/methods/) (the methods and
+their accuracy, with interactive figures), and
+[the core for developers](https://andiwand.github.io/almucantar/developers/) (examples and the API).
 
 ## Sonnseite
 
@@ -36,13 +40,13 @@ example when you visit a flat.
 
 - The path of the sun with the hours, the horizon, the terrain, and the summer and winter paths,
   on the camera image or on a sky view.
-- Point the crosshair at a window or a gap between roofs: the app shows the time when the sun is
-  in that direction, and the days of the year when the sun is in the crosshair.
+- Put the mark on a window or a gap between roofs: the app shows the time when the sun gets there,
+  and one tap shows the dates of the year.
 - Any date, time, and place, also offline, with the sunrise and the sunset, also behind the
   terrain.
-- A heading filter for indoor use. Align the heading with the sun, the moon, or a landmark on a
-  map. The Android and iOS apps find the sun in the camera image.
-- The sun to 0.015° or better, measured against NASA JPL Horizons.
+- A heading filter for indoor use, and "Line up" for a bad compass: put the sun in the ring and hold
+  still. The moon, a planet, the line of the mountains, or a landmark work too.
+- The sun to 0.02° or better, measured against NASA JPL Horizons.
 
 ## Sternstunde
 
@@ -66,19 +70,19 @@ offline.
 **Website and web app: <https://andiwand.github.io/almucantar/alidade/>**
 
 An alidade is the sighting rule of an astrolabe: you aim it at a target. Alidade is the photo
-planner: start from your spot, from a landmark, or from the next eclipse, and it shows where to
-stand and when, with the real terrain between you and the subject.
+planner. The plan is one sentence, for example "The moon behind Großglockner from where I am", and it
+shows where to stand and when, with the real terrain between you and the subject.
 
 ## Download
 
-All apps are pre-releases. They are not ready for all users yet.
-
 | App | Android | Web | iOS |
 |---|---|---|---|
-| Sonnseite | the APK of [sonnseite-android-v0.2.0](https://github.com/andiwand/almucantar/releases/tag/sonnseite-android-v0.2.0), still with the old name sunradar (a debug build: allow the installation from this source) | <https://andiwand.github.io/almucantar/sonnseite/app/> | build it from `ios/` |
-| Sternstunde | build it from `android/` | <https://andiwand.github.io/almucantar/sternstunde/app/> | build it from `ios/` |
-| Alidade | build it from `android/` | <https://andiwand.github.io/almucantar/alidade/app/> | build it from `ios/` |
+| Sonnseite | [Google Play](https://play.google.com/store/apps/details?id=at.stefl.sonnseite) | <https://andiwand.github.io/almucantar/sonnseite/app/> | in testing |
+| Sternstunde | [Google Play](https://play.google.com/store/apps/details?id=at.stefl.sternstunde) | <https://andiwand.github.io/almucantar/sternstunde/app/> | in testing |
+| Alidade | [Google Play](https://play.google.com/store/apps/details?id=at.stefl.alidade) | <https://andiwand.github.io/almucantar/alidade/app/> | in testing |
 
+The [releases](https://github.com/andiwand/almucantar/releases) also have the APKs. An APK has
+another signature than the app of Google Play, so one cannot update the other.
 The web apps also work offline after the first visit. The iOS apps are not in the App Store: see
 [`ios/AGENTS.md`](ios/AGENTS.md).
 
