@@ -7,6 +7,7 @@ import SwiftUI
 
 struct HomeScreen: SwiftUI.View {
     @Environment(Model.self) private var model
+    @State private var showSettings = false
 
     /// The first start: the app asks for the place before anything else.
     private var needsPlace: Bool { model.spot == nil && !(model.what == .subject && model.wherever) }
@@ -19,12 +20,17 @@ struct HomeScreen: SwiftUI.View {
             } else {
                 Sentence()
                 results
-                credits
             }
         }
         .toolbar {
-            Button("Kept shots and places", systemImage: "bookmark") { model.path.append(.kept) }
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                Button("Kept shots and places", systemImage: "bookmark") { model.path.append(.kept) }
+                if !needsPlace {
+                    Button("Settings", systemImage: "gearshape") { showSettings = true }.accessibilityIdentifier("settings")
+                }
+            }
         }
+        .sheet(isPresented: $showSettings) { SettingsView(starAttribution: model.sky?.stars.attribution) }
         .sheet(item: $model.sheet) { word in
             switch word {
             case .what: SubjectSheet()
@@ -52,20 +58,6 @@ struct HomeScreen: SwiftUI.View {
                 DateResults()
             }
         }
-    }
-
-    private var credits: some SwiftUI.View {
-        DisclosureGroup("Privacy and sources") {
-            VStack(alignment: .leading, spacing: 8) {
-                Muted(model.sky?.stars.attribution ?? "", .footnote)
-                Muted("Terrain: " + DemCache.defaultSource.attribution, .footnote)
-                Muted("Places: Natural Earth (public domain), naturalearthdata.com", .footnote)
-                PrivacyLink()
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .font(.footnote)
-        .padding(.vertical, 8)
     }
 }
 

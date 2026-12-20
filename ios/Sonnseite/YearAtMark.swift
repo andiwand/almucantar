@@ -72,7 +72,7 @@ struct YearAtMark: Sendable {
     func buttonTitle(_ date: Double) -> String { "Show \(day(date)), \(PlaceTime.time(date, timeZone))" }
 }
 
-/// The sheet behind the bubble: the year as a hill with the height of the mark.
+/// The sheet behind the bar: the year as a hill with the height of the mark.
 struct YearSheet: SwiftUI.View {
     let observer: Observer
     let mark: Horizontal

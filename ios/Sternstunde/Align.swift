@@ -81,7 +81,7 @@ enum Align {
     /// The selected object as a candidate, if the user can tap it: not a constellation or a region.
     static func selected(_ target: Target?, _ sky: SkyAt) -> Candidate? {
         switch target {
-        case nil, .constellation, .galacticCenter: nil
+        case nil, .constellation, .object, .galacticCenter: nil
         case let target?: Candidate(target: target, direction: target.direction(sky), mag: 0)
         }
     }

@@ -5,6 +5,14 @@ The changes in the iOS app Sonnseite that a user notices. Each release has the t
 
 ## Unreleased
 
+- The panel at the bottom keeps its size and its place when the phone turns, or when the day or the time changes. In
+  landscape, it stays on the left side and leaves the mark free.
+- The time when the sun is above your mark is in a bar above the panel, not in a box beside the mark. A tap on the bar
+  still opens the answer for the whole year.
+- The panel of the year has the sunrise and the sunset, and the times over the mountains.
+- The settings have their own button, the gear at the top right. They are on one sheet. The place button opens only the
+  place.
+
 ## 0.4.0 - 2026-12-20
 
 - A new frame for the sky: the place is at the top left, the compass at the top right, and the time at the

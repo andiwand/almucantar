@@ -151,8 +151,8 @@ struct DetectedSun {
 
 /// The sky view: the path of the sun with the hours, the horizon, the solstice paths, the moon, and the time
 /// when the sun is above the mark in the middle. The frame is the one of all sky views: the place (top left),
-/// the compass (top right), and the dock with the day as a strip. Without motion sensors (the simulator), drag
-/// to look around.
+/// the compass and the settings (top right), the bar with the time at the mark, and the dock with the day as a strip.
+/// Without motion sensors (the simulator), drag to look around.
 struct SkyScreen: SwiftUI.View {
     @StateObject private var motion = MotionTracker()
     @StateObject private var location = LocationProvider(loadsStoredPlace: !SkyScreen.demo)
@@ -172,6 +172,7 @@ struct SkyScreen: SwiftUI.View {
     @State private var camera: Almucantar.Camera?
     @State private var liningUp = false
     @State private var showPlace = false
+    @State private var showSettings = false
     @State private var showMap = false
     @State private var yearMark: YearMark?
     /// The old alignment with a tap, from the settings.
@@ -183,9 +184,8 @@ struct SkyScreen: SwiftUI.View {
     @State private var dragAzimuth = 180.0
     @State private var dragPitch = 20.0
     @State private var dragStart: (azimuth: Double, pitch: Double)?
-    /// In landscape, the dock is on the side away from the sun.
-    @State private var dockOnRight = false
     @Environment(\.verticalSizeClass) private var heightClass
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     /// A mark in the sky for the sheet of the year.
     private struct YearMark: Identifiable {
@@ -258,12 +258,10 @@ struct SkyScreen: SwiftUI.View {
                 } else if let aligning {
                     tapPanels(aligning)
                 } else {
-                    if !compact || yearMark == nil { bubble(frame, size: size).ignoresSafeArea() }
-                    panels(frame)
+                    panels(frame, dockWidth: compact ? SkyFrame.dockWidth(geometry.size.width) : 520)
                 }
                 readyMark
             }
-            .onReceive(timer) { _ in placeDock(frame) }
             .fullScreenCover(isPresented: $liningUp) {
                 LineUpView(
                     motion: motion, location: location, terrain: terrain,
@@ -273,8 +271,15 @@ struct SkyScreen: SwiftUI.View {
                         unixUtc: LineUpDemo.current?.unixUtc ?? now.timeIntervalSince1970, observer: location.observer)
                 ) { liningUp = false }
             }
-            .sheet(isPresented: $showPlace) { placeSheet(frame) }
+            .sheet(isPresented: $showPlace) {
+                PlaceSheet(
+                    location: location, terrain: terrain, kept: kept,
+                    facts: [frame.day.summary, frame.terrainDay?.summary ?? ""].filter { !$0.isEmpty })
+            }
+            .sheet(isPresented: $showSettings) { settings }
         }
+        // The keyboard of a sheet must not move the dock behind it.
+        .ignoresSafeArea(.keyboard)
         .onAppear(perform: start)
         .onReceive(timer) { if !Self.demo { now = $0 } }
         .onChange(of: location.observer) {
@@ -325,13 +330,6 @@ struct SkyScreen: SwiftUI.View {
         updateTerrain()
     }
 
-    private func placeDock(_ frame: Frame) {
-        guard let sun = frame.sun, let center = frame.center else { return }
-        let side = AimHold.wrap180(sun.azimuthDeg - center.azimuthDeg)
-        // The dock moves only for a sun that is clearly on one side.
-        if abs(side) > 8 { withAnimation { dockOnRight = side < 0 } }
-    }
-
     /// Shows a time of the sky.
     private func select(_ unixUtc: Double) { chosen = ChosenTime(unixUtc, calendar: calendar) }
 
@@ -367,26 +365,38 @@ struct SkyScreen: SwiftUI.View {
         }
     }
 
-    private func panels(_ frame: Frame) -> some SwiftUI.View {
-        VStack(spacing: 8) {
-            HStack(alignment: .top) {
-                PlaceChip(name: location.shortName) { showPlace = true }
-                Spacer(minLength: 12)
-                if hasSensors {
-                    CompassButton(
-                        rough: motion.rough, error: CompassTrust.text(sigmaDeg: motion.sigmaDeg, minutesPerDeg: frame.minutesPerDeg)
-                    ) {
-                        message = nil
-                        liningUp = true
-                    }
-                }
+    /// The controls. The bar and the dock have their own layer, so a message never moves them.
+    private func panels(_ frame: Frame, dockWidth: Double) -> some SwiftUI.View {
+        ZStack(alignment: .top) {
+            VStack(spacing: 8) {
+                bar(frame)
+                dock(frame)
             }
-            if let message { note(message) }
-            CameraDenied(shown: $cameraDenied)
-            Spacer(minLength: 0)
-            dock(frame)
-                .frame(maxWidth: compact ? 360 : 520)
-                .frame(maxWidth: .infinity, alignment: compact ? (dockOnRight ? .trailing : .leading) : .center)
+            .frame(maxWidth: dockWidth)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: compact ? .bottomLeading : .bottom)
+            // The open dock ends below the buttons.
+            .padding(.top, 52)
+            VStack(alignment: compact ? .trailing : .center, spacing: 8) {
+                HStack(alignment: .top, spacing: 8) {
+                    PlaceChip(name: location.shortName) { showPlace = true }
+                    Spacer(minLength: 4)
+                    if hasSensors {
+                        CompassButton(
+                            rough: motion.rough, error: CompassTrust.text(sigmaDeg: motion.sigmaDeg, minutesPerDeg: frame.minutesPerDeg)
+                        ) {
+                            message = nil
+                            liningUp = true
+                        }
+                        .layoutPriority(1)
+                    }
+                    SettingsButton { showSettings = true }
+                }
+                Group {
+                    if let message { note(message) }
+                    CameraDenied(shown: $cameraDenied)
+                }
+                .frame(maxWidth: compact ? 270 : 520)
+            }
         }
         .padding(12)
     }
@@ -406,42 +416,42 @@ struct SkyScreen: SwiftUI.View {
         .padding(12)
     }
 
-    // MARK: - The bubble
+    // MARK: - The bar
 
-    /// The time at the mark, beside the ring. It opens the answer for the whole year.
-    @ViewBuilder
-    private func bubble(_ frame: Frame, size: CGSize) -> some SwiftUI.View {
+    /// The time at the mark, above the dock. It opens the answer for the whole year.
+    private func bar(_ frame: Frame) -> some SwiftUI.View {
         let terrainDeg = terrainOn ? frame.mark.map { horizonAt(terrain.profile, azimuthDeg: $0.azimuthDeg) } : nil
         let text = MarkText(
             frame.crossing, mark: frame.mark, timeZone: location.timeZone, roughMinutes: roughMinutes(frame), terrainDeg: terrainDeg)
-        let width = min(230, size.width / 2 - 28)
-        Button {
+        return Button {
             if let mark = frame.mark { yearMark = YearMark(direction: mark) }
         } label: {
-            HStack(spacing: 6) {
+            HStack(spacing: 12) {
+                MarkSymbol()
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(text.title).font(.title2.weight(.bold)).monospacedDigit().lineLimit(1)
-                    Text(text.detail).font(.footnote.weight(.medium)).foregroundStyle(.white.opacity(0.85))
+                    SlotText(text: text.title, font: .headline.weight(.bold))
+                    SlotText(text: text.detail, font: .footnote.weight(.medium), minScale: 0.6).foregroundStyle(.white.opacity(0.85))
                 }
-                .minimumScaleFactor(0.7)
-                .multilineTextAlignment(.leading)
-                Spacer(minLength: 0)
-                if frame.mark != nil { Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(.white.opacity(0.7)) }
+                Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(.white.opacity(0.7))
+                    .opacity(frame.mark == nil ? 0 : 1)
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 8)
-            .frame(width: width, alignment: .leading)
-            .skyGlass(cornerRadius: 20)
+            .skyGlass(cornerRadius: 22)
+            .contentShape(RoundedRectangle(cornerRadius: 22))
         }
         .buttonStyle(.plain)
-        .disabled(frame.mark == nil)
-        .accessibilityHint("Shows the answer for the whole year")
-        .accessibilityIdentifier("bubble")
-        // The bottom of the bubble is above the ring, so the ring and the line to the path stay free.
-        .frame(width: width, height: 120, alignment: .bottomLeading)
-        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-        .position(x: frame.view.camera.cx + 14 + width / 2, y: frame.view.camera.cy - 28 - 60)
+        // Not disabled, because that also makes it pale: the bar looks the same while the phone turns.
+        .allowsHitTesting(frame.mark != nil)
+        .dynamicTypeSize(...largestText)
+        .accessibilityElement(children: .combine)
+        .accessibilityHint(frame.mark == nil ? "" : "Shows the answer for the whole year")
+        .accessibilityRemoveTraits(frame.mark == nil ? .isButton : [])
+        .accessibilityIdentifier("bar")
     }
+
+    /// In landscape, a larger text would leave no room for the dock.
+    private var largestText: DynamicTypeSize { compact ? .xxLarge : .accessibility2 }
 
     private func roughMinutes(_ frame: Frame) -> Double? {
         guard rough else { return nil }
@@ -459,22 +469,13 @@ struct SkyScreen: SwiftUI.View {
         return VStack(spacing: 2) {
             DockHandle(open: $yearOpen, label: "The year")
             HStack(spacing: 10) {
-                // With a large text size, the date goes below the time.
-                ViewThatFits(in: .horizontal) {
-                    HStack(alignment: .firstTextBaseline, spacing: 10) { clock(frame, date) }
-                    VStack(alignment: .leading, spacing: 0) { clock(frame, date) }
+                VStack(alignment: .leading, spacing: 0) {
+                    SlotText(text: PlaceTime.time(frame.time, zone), font: .title.weight(.bold), minScale: 0.5)
+                    // A very large text has no space for "Now".
+                    SlotText(text: chosen.isNow && !typeSize.isAccessibilitySize ? "Now · \(date)" : date, minScale: 0.7).foregroundStyle(.white.opacity(0.8))
                 }
-                Spacer(minLength: 0)
-                if !chosen.isNow {
-                    Button("Now") {
-                        withAnimation { chosen = ChosenTime() }
-                    }
-                    .font(.subheadline.weight(.bold))
-                    .foregroundStyle(SkyColors.onYellow)
-                    .padding(.horizontal, 16)
-                    .frame(minHeight: 44)
-                    .background(Capsule().fill(SkyColors.yellow))
-                    .buttonStyle(.plain)
+                NowButton(shown: !chosen.isNow, fill: SkyColors.yellow, ink: SkyColors.onYellow) {
+                    withAnimation { chosen = ChosenTime() }
                 }
                 CameraButton(on: $cameraOn, denied: $cameraDenied)
             }
@@ -482,24 +483,33 @@ struct SkyScreen: SwiftUI.View {
                 start: frame.day.start, end: frame.day.end - 60, time: frame.time, curve: frame.day.curve, look: .hill(SkyColors.yellow),
                 marks: sunMarks(frame), label: "Time of day", value: PlaceTime.time(frame.time, zone), onChange: select)
             if yearOpen {
-                let band = yearCache.band(observer: location.observer, now: now, calendar: calendar)
-                TimeStrip(
-                    start: band.start, end: band.end, time: frame.time, curve: band.lengths, look: .band(SkyColors.yellow), marks: band.marks,
-                    label: "Day of the year", value: date, step: 86400, largeStep: 30 * 86400, largeStepName: "month", onChange: selectDay)
+                // In landscape, the year can be higher than the screen. Its height is always the same, so the choice is too.
+                ViewThatFits(in: .vertical) {
+                    year(frame, date)
+                    ScrollView { year(frame, date) }.environment(\.pullDock) { _ in }
+                }
             }
         }
         .padding(.horizontal, 14)
         .padding(.bottom, 10)
         .skyGlass(cornerRadius: 30)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("dock")
         .environment(\.pullDock) { open in withAnimation(.snappy) { yearOpen = open } }
-        // The open dock must leave the mark free.
-        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+        .dynamicTypeSize(...largestText)
     }
 
-    @ViewBuilder
-    private func clock(_ frame: Frame, _ date: String) -> some SwiftUI.View {
-        Text(PlaceTime.time(frame.time, location.timeZone)).font(.title.weight(.bold)).monospacedDigit().lineLimit(1)
-        Text(chosen.isNow ? "Now · \(date)" : date).font(.subheadline).foregroundStyle(.white.opacity(0.8)).lineLimit(1).minimumScaleFactor(0.7)
+    /// The open part of the dock: the year, the sunrise and the sunset, and the times over the terrain.
+    private func year(_ frame: Frame, _ date: String) -> some SwiftUI.View {
+        let band = yearCache.band(observer: location.observer, now: now, calendar: calendar)
+        return VStack(alignment: .leading, spacing: 2) {
+            TimeStrip(
+                start: band.start, end: band.end, time: frame.time, curve: band.lengths, look: .band(SkyColors.yellow), marks: band.marks,
+                label: "Day of the year", value: date, step: 86400, largeStep: 30 * 86400, largeStepName: "month", onChange: selectDay)
+            SunLine(text: frame.day.summary)
+            // It has its space as soon as the terrain is on, because the terrain can arrive later.
+            if terrainOn && !Self.demo { SunLine(text: frame.terrainDay?.summary ?? (terrain.status == .missing ? "The mountains are not loaded yet" : "…")) }
+        }
     }
 
     /// The sunrise and the sunset: over the mountains if the terrain is there.
@@ -514,23 +524,14 @@ struct SkyScreen: SwiftUI.View {
         chosen.selectDay(unixUtc, now: now, calendar: calendar, limitDays: YearBand.halfDays)
     }
 
-    private func placeSheet(_ frame: Frame) -> some SwiftUI.View {
-        PlaceSheet(
-            location: location, terrain: terrain, kept: kept,
-            facts: [frame.day.summary, frame.terrainDay?.summary ?? ""].filter { !$0.isEmpty }, moreTitle: "Camera lens, privacy, sources"
-        ) {
-            EmptyView()
-        } switches: {
-            Toggle("Longest and shortest day", isOn: $guidesOn)
-        } more: {
-            SettingsView(tapTargets: hasSensors ? tapTargets : []) { target in
-                showPlace = false
-                message = nil
-                chosen = ChosenTime()
-                Task {
-                    await CameraButton.turnOn($cameraOn, denied: $cameraDenied)
-                    if cameraOn { aligning = target }
-                }
+    private var settings: some SwiftUI.View {
+        SettingsView(tapTargets: hasSensors ? tapTargets : []) { target in
+            showSettings = false
+            message = nil
+            chosen = ChosenTime()
+            Task {
+                await CameraButton.turnOn($cameraOn, denied: $cameraDenied)
+                if cameraOn { aligning = target }
             }
         }
     }
@@ -831,7 +832,27 @@ enum SunSpeed {
     }
 }
 
-/// The text of the bubble at the mark.
+/// The mark in the middle of the sky as a symbol: the ring with the point.
+private struct MarkSymbol: SwiftUI.View {
+    var body: some SwiftUI.View {
+        Circle().strokeBorder(.white, lineWidth: 2).frame(width: 26, height: 26)
+            .overlay { Circle().fill(.white).frame(width: 5, height: 5) }
+            .accessibilityHidden(true)
+    }
+}
+
+/// A line of the open dock: the times of the sun. A very large text has two lines.
+private struct SunLine: SwiftUI.View {
+    let text: String
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some SwiftUI.View {
+        SlotText(text: text, font: .footnote, lines: typeSize.isAccessibilitySize ? 2 : 1, minScale: 0.8)
+            .foregroundStyle(.white.opacity(0.8)).padding(.horizontal, 8)
+    }
+}
+
+/// The text of the bar.
 struct MarkText: Equatable {
     let title: String
     let detail: String
@@ -840,7 +861,7 @@ struct MarkText: Equatable {
     /// height of the mountains in the direction of the mark.
     init(_ crossing: AzimuthCrossing?, mark: Horizontal?, timeZone: TimeZone, roughMinutes: Double?, terrainDeg: Double? = nil) {
         guard let mark else {
-            (title, detail) = ("Aim lower", "at a place that the sun can reach")
+            (title, detail) = ("Aim at the sky", "to see when the sun gets there")
             return
         }
         guard let crossing else {

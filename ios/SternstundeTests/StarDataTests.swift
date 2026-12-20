@@ -15,7 +15,7 @@ final class StarDataTests: XCTestCase {
         XCTAssertGreaterThan(n, 5000)
         for column in [
             stars.catalog.raDeg.count, stars.catalog.decDeg.count, stars.catalog.pmRaArcsecPerYear.count,
-            stars.catalog.pmDecArcsecPerYear.count, stars.bv.count,
+            stars.catalog.pmDecArcsecPerYear.count, stars.bv.count, stars.ly.count,
         ] {
             XCTAssertEqual(column, n)
         }
@@ -30,6 +30,18 @@ final class StarDataTests: XCTestCase {
         let names = Set(orion.lines.flatMap { $0 }.compactMap { stars.names[$0] })
         XCTAssertTrue(names.contains("Betelgeuse"))
         XCTAssertTrue(names.contains("Rigel"))
+        XCTAssertEqual(stars.ly[0], 8.6)
+    }
+
+    func testTheGalaxiesDecodeWithTheirFacts() throws {
+        let andromeda = try XCTUnwrap(stars.objects.first { $0.id == "M31" })
+        XCTAssertEqual(andromeda.name, "Andromeda Galaxy")
+        XCTAssertEqual(andromeda.kind, "Galaxy")
+        XCTAssertEqual(andromeda.con, "And")
+        XCTAssertEqual(andromeda.facts.first, Fact("Distance", "about 2.5 million light years"))
+        XCTAssertEqual(stars.objectPlaces.count, stars.objects.count)
+        XCTAssertEqual(stars.objects.map(\.mag), stars.objects.map(\.mag).sorted())
+        XCTAssertEqual(stars.facts["Sirius"], [Fact("Age", "about 240 million years")])
     }
 
     func testAnUnknownVersionIsRejected() {

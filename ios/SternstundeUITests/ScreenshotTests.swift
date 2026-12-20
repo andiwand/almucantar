@@ -19,7 +19,8 @@ final class ScreenshotTests: XCTestCase {
         Snapshots.prepare(app)
         let arguments = app.launchArguments
         for screen in Self.screens {
-            app.launchArguments = arguments + ["-SternstundeScreenshot", screen]
+            // The facts are folded, also when an earlier run left them open.
+            app.launchArguments = arguments + ["-SternstundeScreenshot", screen, "-factsOpen", "NO"]
             app.launch()
             XCTAssertTrue(
                 app.descendants(matching: .any)["sternstunde-screenshot-ready"].waitForExistence(timeout: 120),

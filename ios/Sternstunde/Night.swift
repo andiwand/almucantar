@@ -1,6 +1,20 @@
 import Almucantar
 import Foundation
 
+/// Keeps the last value of a calculation, because the body runs for each frame of the motion sensor. The value is
+/// there at once, so no text and no hill goes away for a moment while the user drags a strip.
+@MainActor
+final class Latest<Key: Equatable, Value> {
+    private var last: (key: Key, value: Value)?
+
+    func value(_ key: Key, make: () -> Value) -> Value {
+        if let last, last.key == key { return last.value }
+        let value = make()
+        last = (key, value)
+        return value
+    }
+}
+
 /// The part of time that the strip shows: the night from dusk to dawn. For a time in the day, it is the night
 /// after it.
 struct Night: Equatable, Sendable {
@@ -68,7 +82,7 @@ struct NightCurve: Sendable {
     let best: (unixUtc: Double, altitudeDeg: Double)?
 
     /// A hill of this height fills the strip.
-    static let topDeg = 80.0
+    static let topDeg = 90.0
     static let steps = 96
 
     var parts: [Double] { heights.map { $0 / Self.topDeg } }
@@ -169,16 +183,19 @@ enum StarWords {
         case .moon: return moonLit(sky)
         case .sun: return "Our star"
         case .constellation: return "Constellation"
+        case .object(let i):
+            let object = data.objects[i]
+            return object.kind + (data.constellations.first { $0.id == object.con }.map { " in \($0.name)" } ?? "")
         case .galacticCenter: return "In Sagittarius"
         }
     }
 
-    /// When it goes away or comes, for example "up until 06:36".
+    /// When it goes away or comes, for example "Up until 06:36".
     static func until(_ times: RiseSet, up: Bool, _ timeZone: TimeZone) -> String {
-        if times.always == true { return "up all day" }
-        if times.always == false { return "does not rise today" }
-        if up { return times.set.map { "up until " + PlaceTime.time($0, timeZone) } ?? "up" }
-        return times.rise.map { "rises " + PlaceTime.time($0, timeZone) } ?? "does not rise today"
+        if times.always == true { return "Never sets" }
+        if times.always == false { return "Does not rise today" }
+        if up { return times.set.map { "Up until " + PlaceTime.time($0, timeZone) } ?? "Up" }
+        return times.rise.map { "Rises " + PlaceTime.time($0, timeZone) } ?? "Does not rise today"
     }
 
     /// The same as an answer of the details, for example "06:36, then it sets".
@@ -188,7 +205,14 @@ enum StarWords {
         return times.rise.map { "Down until " + PlaceTime.time($0, timeZone) } ?? "It does not rise today"
     }
 
-    /// The light of the sky, without an object in the ring: "Night", and "The moon is up, 66% lit".
+    /// The three lines of the dock without a thing in the ring.
+    static func nothing(_ sky: SkyAt) -> [String] {
+        let light = StarLook.darkness(sky.sun.altitudeDeg)
+        return sky.sun.altitudeDeg >= 0
+            ? [light, "Drag the strip to the night", moon(sky)] : [light, moon(sky), "Put a star in the ring to see its name"]
+    }
+
+    /// The moon of the shown time: "The moon is up, 66% lit".
     static func moon(_ sky: SkyAt) -> String {
         sky.moon.direction.altitudeDeg > 0 ? "The moon is up, \(moonLit(sky))" : "The moon is down"
     }
@@ -199,18 +223,22 @@ enum StarWords {
     }
 
     /// The second line of a row in Find: "Southeast, four fists up", with ", for binoculars" or ", 67% lit".
-    static func row(_ target: Target, _ sky: SkyAt, up: Bool) -> String {
+    static func row(_ target: Target, _ data: StarData, _ sky: SkyAt, up: Bool) -> String {
         let place = place(target.direction(sky), up: up)
         return switch target {
         case .planet(let p) where needsBinoculars(p, sky): place + ", for binoculars"
+        case .object(let i) where data.objects[i].mag >= binocularsMag: place + ", for binoculars"
         case .moon: place + ", \(moonLit(sky))"
         default: place
         }
     }
 
     private static func needsBinoculars(_ p: Planet, _ sky: SkyAt) -> Bool {
-        (sky.planets.first { $0.planet == p }?.mag ?? 0) >= 5.3
+        (sky.planets.first { $0.planet == p }?.mag ?? 0) >= binocularsMag
     }
+
+    /// From this magnitude, a thing is hard to see without binoculars.
+    private static let binocularsMag = 5.3
 
     private static func moonLit(_ sky: SkyAt) -> String { "\(Int((sky.moon.fraction * 100).rounded()))% lit" }
 }

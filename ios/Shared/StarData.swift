@@ -9,12 +9,21 @@ struct StarData: Sendable {
     let catalog: StarCatalog
     let mag: [Double]
     let bv: [Double]
+    /// The distance of each star in light years, or 0 if it is not known well.
+    let ly: [Double]
     /// The proper name of a star, by its index.
     let names: [Int: String]
     let constellations: [Constellation]
+    /// The galaxies, the nebulae, and the star clusters, the brightest first.
+    let objects: [DeepObject]
+    /// The facts that are written by hand, by the name of a star, a planet, the sun, the moon, or the center of the
+    /// Milky Way.
+    let facts: [String: [Fact]]
     let attribution: String
     /// The places of the names of the constellations as a small catalogue, so the core moves them too.
     let labels: StarCatalog
+    /// The places of the objects, for the same reason.
+    let objectPlaces: StarCatalog
 
     var count: Int { mag.count }
 
@@ -28,7 +37,7 @@ struct StarData: Sendable {
     /// The JSON of stars.json, version 1.
     private struct File: Decodable {
         struct Stars: Decodable {
-            let ra, dec, pm_ra, pm_dec, mag, bv: [Double]
+            let ra, dec, pm_ra, pm_dec, mag, bv, ly: [Double]
         }
         struct Entry: Decodable {
             let index: Int
@@ -49,6 +58,8 @@ struct StarData: Sendable {
         let stars: Stars?
         let names: [Entry]?
         let constellations: [Item]?
+        let objects: [DeepObject]?
+        let facts: [String: [Fact]]?
         let attribution: String?
     }
 
@@ -57,10 +68,10 @@ struct StarData: Sendable {
         let file = try JSONDecoder().decode(File.self, from: data)
         guard file.version == 1 else { throw DecodeError(description: "stars.json has the unknown version \(file.version)") }
         guard let stars = file.stars, let names = file.names, let constellations = file.constellations,
-            let attribution = file.attribution
+            let objects = file.objects, let facts = file.facts, let attribution = file.attribution
         else { throw DecodeError(description: "stars.json is not complete") }
         let n = stars.ra.count
-        guard [stars.dec, stars.pm_ra, stars.pm_dec, stars.mag, stars.bv].allSatisfy({ $0.count == n }) else {
+        guard [stars.dec, stars.pm_ra, stars.pm_dec, stars.mag, stars.bv, stars.ly].allSatisfy({ $0.count == n }) else {
             throw DecodeError(description: "the columns of stars.json do not have the same length")
         }
         guard constellations.allSatisfy({ $0.label.count == 2 }) else {
@@ -72,14 +83,49 @@ struct StarData: Sendable {
         guard items.allSatisfy({ $0.lines.allSatisfy { $0.allSatisfy { (0..<n).contains($0) } } }) else {
             throw DecodeError(description: "a constellation line has a star that is not in stars.json")
         }
+        guard objects.allSatisfy({ object in items.contains { $0.id == object.con } }) else {
+            throw DecodeError(description: "an object is in a constellation that is not in stars.json")
+        }
         return StarData(
             catalog: StarCatalog(raDeg: stars.ra, decDeg: stars.dec, pmRaArcsecPerYear: stars.pm_ra, pmDecArcsecPerYear: stars.pm_dec),
-            mag: stars.mag, bv: stars.bv,
+            mag: stars.mag, bv: stars.bv, ly: stars.ly,
             names: Dictionary(names.map { ($0.index, $0.name) }, uniquingKeysWith: { a, _ in a }),
-            constellations: items,
+            constellations: items, objects: objects, facts: facts,
             attribution: attribution,
-            labels: StarCatalog(raDeg: items.map(\.labelRaDeg), decDeg: items.map(\.labelDecDeg)))
+            labels: StarCatalog(raDeg: items.map(\.labelRaDeg), decDeg: items.map(\.labelDecDeg)),
+            objectPlaces: StarCatalog(raDeg: objects.map(\.ra), decDeg: objects.map(\.dec)))
     }
+}
+
+/// A fact of a thing: a label and a short text, for example "Age" and "about 125 million years".
+struct Fact: Decodable, Equatable, Sendable {
+    let label: String
+    let text: String
+
+    init(_ label: String, _ text: String) { (self.label, self.text) = (label, text) }
+
+    init(from decoder: Decoder) throws {
+        var c = try decoder.unkeyedContainer()
+        label = try c.decode(String.self)
+        text = try c.decode(String.self)
+    }
+}
+
+/// A galaxy, a nebula, or a star cluster. The names are the ones of the file.
+struct DeepObject: Decodable, Sendable {
+    /// The number in a catalogue, for example "M31".
+    let id: String
+    let name: String
+    /// "Galaxy", "Nebula", or "Star cluster".
+    let kind: String
+    /// The id of its constellation.
+    let con: String
+    /// The right ascension and the declination (J2000), in degrees.
+    let ra, dec: Double
+    let mag: Double
+    /// The largest width on the sky, in degrees.
+    let size: Double
+    let facts: [Fact]
 }
 
 struct Constellation: Sendable {

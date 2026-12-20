@@ -1,23 +1,16 @@
 import Almucantar
 import SwiftUI
 
-/// The place sheet: the place, the switches of the view, and the settings of the app, because all of them
-/// describe the view. `first` is a section at the top (the red light at night), `switches` are the ones of the
-/// app, and `more` is the page behind the last row.
-struct PlaceSheet<First: SwiftUI.View, Switches: SwiftUI.View, More: SwiftUI.View>: SwiftUI.View {
+/// The sheet of the place: where it is, its day, and the ways to another one.
+struct PlaceSheet: SwiftUI.View {
     @ObservedObject var location: LocationProvider
     @ObservedObject var terrain: TerrainHorizon
     @ObservedObject var kept: KeptPlaces
     /// The facts of the day at the place, for example the sunrise and the sunset.
     let facts: [String]
-    let moreTitle: String
-    /// The color of the switches.
+    /// The color of the app.
     var accent = SkyColors.yellow
-    @ViewBuilder let first: First
-    @ViewBuilder let switches: Switches
-    @ViewBuilder let more: More
 
-    @AppStorage(Settings.terrainHorizon) private var terrainOn = true
     @Environment(\.dismiss) private var dismiss
     @State private var map: MapStart?
 
@@ -38,7 +31,6 @@ struct PlaceSheet<First: SwiftUI.View, Switches: SwiftUI.View, More: SwiftUI.Vie
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets(top: 0, leading: 18, bottom: 4, trailing: 18))
                 }
-                first.skyRows()
                 Section {
                     row("Another town", "magnifyingglass") { map = .search }
                     row("Use my location", "location") { location.useDeviceLocation() }
@@ -52,15 +44,6 @@ struct PlaceSheet<First: SwiftUI.View, Switches: SwiftUI.View, More: SwiftUI.Vie
                     }
                 } footer: {
                     if let text = status { Text(text) }
-                }
-                .skyRows()
-                Section("This view") {
-                    Toggle("Mountains on the horizon", isOn: $terrainOn)
-                    switches
-                }
-                .skyRows()
-                Section {
-                    NavigationLink(moreTitle) { more }
                 }
                 .skyRows()
             }
@@ -133,7 +116,7 @@ private struct OfflineTerrain: SwiftUI.View {
                     .tint(.white)
                     .disabled(kept.downloading || !terrainOn)
             } footer: {
-                Text(terrainOn ? "For a trip without a network." : "The mountains on the horizon are off.")
+                Text(terrainOn ? "For a trip without a network." : "The mountains on the horizon are off. Switch them on in the settings.")
             }
             .skyRows()
         }

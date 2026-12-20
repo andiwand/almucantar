@@ -183,6 +183,9 @@ targets:
       - SternstundeTests
       - path: ../assets/stars/stars.json
         buildPhase: resources
+      # The facts that are the same on each platform; scripts/stars/build_stars.py writes them.
+      - path: ../assets/stars/facts-cases.json
+        buildPhase: resources
     dependencies:
       - target: SternstundeApp
     settings:

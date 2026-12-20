@@ -27,15 +27,16 @@ for the features and the behavior.
 |---|---|
 | `project.yml` | The XcodeGen project. `xcodegen generate` writes `Almucantar.xcodeproj`, which is not in Git. |
 | `Sonnseite/SonnseiteApp.swift` | The entry point. |
-| `Sonnseite/SkyScreen.swift` | The sky view: the drawing, the bubble with the answer at the mark, and the dock with the hill of the day and the band of the year. |
-| `Sonnseite/YearAtMark.swift` | When the sun is above the mark, for the whole year, and the sheet behind the bubble. |
+| `Sonnseite/SkyScreen.swift` | The sky view: the drawing, the bar with the answer at the mark (`MarkText`), and the dock with the hill of the day, the band of the year, and the times of the sun. |
+| `Sonnseite/YearAtMark.swift` | When the sun is above the mark, for the whole year, and the sheet behind the bar. |
 | `Sonnseite/SunLook.swift` | The bright look of the day of Sonnseite, the same as the PWA: the sky view without the camera (`SunLook.drawSkyView`: the sky colors of `DemoSkyDrawing.skyColors`, the glow of the sun, and the ground) and its colors. |
 | `Shared/SkyDrawing.swift` | The drawing helpers of the sky views (`SkyDrawing`): the point and the lines of a projection, upright labels (with a dark shadow, or a light halo with `shadow:`), the arrow at the border of the screen, the terrain fill, and the moon with its phase. `SkyOrientation` gives the screen rotation and the upright device of the drag view. |
 | `Shared/AimHold.swift` | The hold of the alignment (`AimHold`), the frames that can start a hold (`AimEntry`: the detection that counts, the tap "It's in the ring" (`AimTap`), and leaving the ring after an undo), and the state of the compass button (`CompassTrust`). Pure code: the caller gives the time and the observation. The numbers are in `design/2026-12-20-implementation.md`, and Android and the PWA have the same ones. |
 | `Shared/LineUpTargets.swift`, `Shared/LineUpView.swift` | The choice of the target (none without a known place; a landmark with an error above 5° is refused, and the ridge is not offered then), the view "aim, hold still, done" of all three apps, and its texts (`LineUpText`, the table of the contract). |
 | `Shared/LineUpDemo.swift` | The fixed scenes of the alignment for the simulator (debug builds only): `-LineUpDemo aim`, `hold`, `sun`, `cloud`, `star`, `tap`, `landmark`, `ridge`, or `live` (`sun` with 60 orientations per second, as on a phone; `SonnseiteUITests/LineUpLockTests.swift` needs its lock). `tap` (a star) and `landmark` wait for the tap "It's in the ring". |
-| `Shared/SkyControls.swift` | The controls over the sky: the dark glass (`skyGlass()`, in the color of the environment value `glassColor`, which alidade sets), the round and the wide buttons, the place chip, the compass button, the handle of a dock, the strip (`TimeStrip`: a hill, a band, or the light), the sideways drag of the strips and the dial (`sidewaysDrag`, `DragAxis`), the color of a sheet (`skyList`, `skyRows`), and the first start. |
-| `Shared/PlaceSheet.swift` | The sheet behind the place chip: the place, the page "Keep the terrain offline", the switches of the view, and the way to the settings. |
+| `Shared/SkyControls.swift` | The controls over the sky: the dark glass (`skyGlass()`, in the color of the environment value `glassColor`, which alidade sets), the round and the wide buttons, the texts and the "Now" button that keep their space (`SlotText`, `NowButton`), the place chip, the compass button, the gear (`SettingsButton`), the handle of a dock, the strip (`TimeStrip`: a hill, a band, or the light), the sideways drag of the strips and the dial (`sidewaysDrag`, `DragAxis`), the color of a sheet (`skyList`, `skyRows`), and the first start. |
+| `Shared/PlaceSheet.swift` | The sheet behind the place chip: the place, the times of the day, and the page "Keep the terrain offline". It has no settings. |
+| `Shared/SettingsSheet.swift` | The one sheet behind the gear of sonnseite and sternstunde: the first section of the app, "This view", "Camera lens", and "About". |
 | `Shared/ChosenTime.swift` | `ChosenTime`: the time that the strips choose, on the wall clock of the place. The day is a date, so it stays when midnight passes. |
 | `Shared/MapPicker.swift` | The MapKit map to pick a landmark. |
 | `Shared/BaseMap.swift` | The offline base map (`assets/basemap/basemap.json`, Natural Earth, a resource of the app): the decode, the search, the nearest place and its time zone, and Web Mercator (`MapViewport`). `BaseMapStore` decodes it once, off the main thread. |
@@ -55,18 +56,20 @@ for the features and the behavior.
 | `Shared/Privacy.swift` | `PrivacyLink`: the link to the privacy policy in the settings of each app (the App Store asks for it). |
 | `Shared/PrivacyInfo.xcprivacy` | The privacy manifest of each app. A new use of a "required reason API" needs an entry here. |
 | `Shared/Settings.swift` | The keys of the settings in UserDefaults. |
-| `Sonnseite/SettingsView.swift` | The settings (with the old taps under "Camera lens") and the credits. |
+| `Sonnseite/SettingsView.swift` | What sonnseite puts in `SettingsSheet`: the solstice paths, the old taps under "Camera lens", and the sources. |
 | `Sternstunde/SternstundeApp.swift` | The entry point of sternstunde: it reads `stars.json` (`assets/stars/`, a resource of the app) and keeps the screen on. |
 | `Sternstunde/StarScreen.swift` | The sky view of sternstunde: the drawing of the sky, the ring, the dock with the object in the ring (or the pinned one after a tap), the strips of the night and of the year, the pinch zoom, and the red light. |
-| `Sternstunde/Ring.swift` | `RingPicker`: the object in the ring, with the score of the contract in degrees and a hysteresis, and the objects of the last frame (`HitList`). |
+| `Sternstunde/Ring.swift` | `RingPicker`: the object in the ring, with the score of the contract in degrees and a hysteresis. `RingHold`: the calm rules over time, and the thing that the dock follows (pure code: the caller gives the time). `HitList`: the objects of the last frame. |
+| `Sternstunde/Details.swift` | The parts of the dock with a fixed height: `DockHead` (three lines), `DockTime`, and `ThingDetails` (the rows and the facts). `DeepLook` is the glow of a galaxy, a nebula, or a star cluster. |
+| `Sternstunde/Facts.swift` | The facts of a thing. `StarFacts` has the same rules as `star_facts` in `scripts/stars/build_stars.py`, also its rounding; `FactsTests` compares it with `assets/stars/facts-cases.json`. |
 | `Sternstunde/Night.swift` | The night from dusk to dawn, the height of an object over the night and over the year, the constellation of a star, and the words for an object (`StarWords`). |
 | `Sternstunde/FindPanel.swift` | Find: the list of what is up now, and the search. |
 | `Sternstunde/Align.swift` | The old alignment with a tap, in the settings under "Camera lens": `Align.pick` finds the tapped object from the direction of the tap (a good altitude, an azimuth with the error of the heading), not from the drawn objects; a selected object comes first. The same rules as Android and the PWA. Tested in `SternstundeTests/AlignTests.swift`. |
 | `Sternstunde/Sky.swift` | `SkyAt`: the sky at one time (`starPositions` for the stars, the names of the constellations, and the Milky Way, once per second in `SkyCache`), and the targets (`Target`) with their name, direction, and rise and set (samples every 10 minutes). `BodyPath` is the path of the sun, the moon, or a planet (`hasPath`) in the 24 hours around a time, with the full hours of the place (`PathHour`). `splitAtHorizon` splits it into the visible and the hidden parts. |
 | `Shared/StarData.swift` | The decoder of `stars.json`, the planets with their colors (`planetStyles`), and `StarLook` (size, color, limiting magnitude, twilight), the same rules as Android and `web/shared/src/stars.ts`. |
 | `Shared/MilkyWay.swift` | The points of the Milky Way in the galactic system, with `JavaRandom`, so the points are the same as on Android. |
-| `Sternstunde/SettingsView.swift` | The settings (constellation lines, terrain, red light, the path of a body) and the keys of the settings of sternstunde (`StarSettings`), and the credits of the data. |
-| `SternstundeTests/` | The tests of the star data, the look of the stars, the Milky Way, the random numbers, the rise and set with its text, `horizonAt`, the path of a body and `splitAtHorizon` (`SkyTests.swift`), the tap, the alignment (`AlignTests.swift`), the sky color, the ring, the night, and the search. |
+| `Sternstunde/SettingsView.swift` | What sternstunde puts in `SettingsSheet` (the red light, the constellation lines, the old alignment, the sources), and the keys of the settings of sternstunde (`StarSettings`). |
+| `SternstundeTests/` | The tests of the star data, the look of the stars, the Milky Way, the random numbers, the rise and set with its text, `horizonAt`, the path of a body and `splitAtHorizon` (`SkyTests.swift`), the tap, the alignment (`AlignTests.swift`), the sky color, the ring, the hold of the ring (`RingHoldTests.swift`), the facts (`FactsTests.swift`), the night, and the search. |
 | `SharedTests/` | The unit tests of the hold and the line-up (`AimHoldTests.swift`, `LineUpTests.swift`), of the detector, of `Geo`, of `MoonPhase`, of `OffsetGlide`, of the DEM cache (with a fake HTTP layer), of the two steps of the terrain and "Keep offline" (`TerrainLoadTests.swift`), and of the base map, the search, and the time zones (`PlaceTests.swift`). `TestServer.swift` has a fake server with Range requests and a writer of small GeoTIFF tiles. |
 | `Sternstunde/ScreenshotMode.swift` | The demo mode of the store screenshots of sternstunde (debug builds only) and its scenes. |
 | `Alidade/Model.swift` | The screens (`Screen`), the choices of the user and the rules between them (`choose`), the favorites, the horizons (calculated once for each place), and `DeviceLocation` (one location with its accuracy (`Here`), when the user asks for it). |
@@ -77,10 +80,11 @@ for the features and the behavior.
 | `Alidade/Home.swift` | The start page: the sentence (`Sentence`), the sheets of its words, the results, the first start, and what the user keeps. |
 | `Alidade/Screens.swift` | The parts that the pages share: the page, the art of a subject, the small photo, and the state of the horizon. |
 | `Alidade/MapScreens.swift`, `Alidade/ShotScreen.swift`, `Alidade/LiveScreen.swift` | The screens on the map (MapKit), the shot with the dial, the strip, and the share card, and the live view. |
+| `Alidade/SettingsView.swift` | The sheet behind the gear of the start page: the camera lens, the privacy policy, and the sources. |
 | `Alidade/Theme.swift` | The colors of the evening, the fonts, and the small controls of alidade. |
 | `Alidade/ScreenshotMode.swift` | The demo mode of the store screenshots of alidade (debug builds only) and its scenes. |
-| `SonnseiteUITests/`, `SternstundeUITests/`, `AlidadeUITests/` | The UI test of each app that takes the store screenshots. |
-| `SharedUITests/` | `Snapshots.swift`, the handoff with fastlane snapshot. |
+| `SonnseiteUITests/`, `SternstundeUITests/`, `AlidadeUITests/` | The UI test of each app that takes the store screenshots. `SteadyDockTests` (sonnseite and sternstunde) measures that the bar and the dock do not move. |
+| `SharedUITests/` | `Snapshots.swift`, the handoff with fastlane snapshot, and `SteadyDock.swift`, the steps and the measurement of `SteadyDockTests`. |
 | `fastlane/` | The lanes `screenshots` and `upload_listing`, the lanes `build` and `upload_build` of `ios-release.yml` (TestFlight), and the lane `listing`, which uploads the texts of `metadata/<app>/`. |
 | `Shared/MotionTracker.swift` | CoreMotion (`xArbitraryCorrectedZVertical`) and the heading filter of the core, with the magnetometer at 1 Hz. `OffsetGlide` gives `shownOffsetDeg`, the heading offset that the views draw with: it glides to the offset of the filter, so the sky does not jump once per second. |
 | `Shared/LocationProvider.swift` | The place: CoreLocation (an accuracy of 100 m), a manual place, and the last place (`StoredPlace` in UserDefaults). |
@@ -178,6 +182,12 @@ move with a drag. Set the location with `xcrun simctl location booted set <lat>,
   place of the phone: without a location, `LineUpView` asks for it.
 - A sheet with a list uses `skyList()` and `skyRows()` (in alidade, `Shade.paper` and `Shade.print`), never the grey
   of the system.
+- **Nothing moves by itself** (section 8 of the rules in `design/`): the bar and the dock change their size only after a
+  tap or a pull on them. Use `SlotText` for a text that changes, `opacity` and not `if` for a part that can be away, and
+  no `ViewThatFits` that depends on a text. Messages are in their own layer. Run `SteadyDockTests` after a change of a
+  dock, also with a large text (`xcrun simctl ui <device> content_size accessibility-extra-extra-extra-large`).
+- The texts and the hills of the dock of sternstunde are calculated at once and kept (`Latest`), because an answer that
+  comes later shows as a flicker while the user drags a strip.
 - A vertical pull that starts on a strip or a dial belongs to the dock (the environment value `pullDock`) or to the
   page. The dock sets `pullDock`.
 - The sensors publish 60 times per second, and each time SwiftUI makes the views again. So a timer publisher of a view is

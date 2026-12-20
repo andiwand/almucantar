@@ -5,8 +5,8 @@ import SwiftUI
 /// The sky view of sternstunde: the stars, the constellations, the planets, the moon, and the Milky Way in the
 /// direction of the phone, over the terrain of the place. With the camera, the same overlay lies on the camera
 /// image. The object in the ring has its name in the dock, and the strip is its height over the night. A pull on
-/// the dock shows where it is, when it is the best, and the date. A tap or Find names another object, and an
-/// arrow leads to it. The compass starts the alignment. The path of the sun, the moon, or a planet is always
+/// the dock shows where it is, when it is the best, its facts, and the year. A tap or Find names another object, and an
+/// arrow leads to it. The compass starts the alignment, and the gear opens the settings. The path of the sun, the moon, or a planet is always
 /// there. Without motion sensors (the simulator), drag to look around.
 struct StarScreen: SwiftUI.View {
     let stars: StarData
@@ -32,6 +32,7 @@ struct StarScreen: SwiftUI.View {
     @State private var chosen = ChosenTime()
     @State private var cardOpen = ScreenshotMode.scene?.selected != nil
     @State private var showPlace = false
+    @State private var showSettings = false
     @State private var showMap = false
     @State private var showFind = false
     @State private var liningUp = false
@@ -40,12 +41,14 @@ struct StarScreen: SwiftUI.View {
     @State private var camera: Almucantar.Camera?
     /// The old alignment with a tap, from the settings.
     @State private var aligning = false
-    /// The object that a tap or Find chose. It stays until it is in the ring, or until a tap on the empty sky.
+    /// The object that a tap or Find chose. It stays until the cross or a tap on the empty sky.
     @State private var pinned: Target?
-    @State private var ring = RingPicker()
-    @State private var riseSet: RiseSet?
-    @State private var curve: NightCurve?
-    @State private var yearCurve: YearCurve?
+    @State private var ring = RingHold()
+    /// The finger drags a strip.
+    @State private var dragging = false
+    @State private var riseSets = Latest<RiseSetKey, RiseSet?>()
+    @State private var curves = Latest<CurveKey, NightCurve?>()
+    @State private var years = Latest<YearKey, YearCurve>()
     @State private var path: BodyPath?
     @State private var message: String?
     // The zoom of the sky view: a pinch changes it, a double tap resets it. The camera view has the
@@ -88,7 +91,7 @@ struct StarScreen: SwiftUI.View {
     @State private var ringTimer = Timer.publish(every: 0.1, on: .main, in: .common).autoconnect()
 
     /// The object that the dock shows.
-    private var focus: Target? { pinned ?? ring.target }
+    private var focus: Target? { pinned ?? ring.shown }
     private var hasSensors: Bool { motion.available && motion.deviceToFrame != nil }
     private var compact: Bool { heightClass == .compact }
     private var firstStart: Bool { !location.hasPlace && !Self.demo }
@@ -138,11 +141,10 @@ struct StarScreen: SwiftUI.View {
                 } else if aligning {
                     tapPanels(sky)
                 } else if let sky {
-                    panels(sky, night: night, profile: profile)
+                    panels(sky, night: night, profile: profile, size: geometry.size)
                 }
 
-                // The demo mode is ready when the card of the selected object has its times.
-                if let scene = ScreenshotMode.scene, sky != nil, scene.selected == nil || riseSet != nil && curve != nil {
+                if ScreenshotMode.scene != nil, sky != nil {
                     Rectangle()
                         .fill(Color.white.opacity(0.01))
                         .frame(width: 1, height: 1)
@@ -190,6 +192,7 @@ struct StarScreen: SwiftUI.View {
                 if let notice = location.notice, !firstStart { message = notice }
             }
             .sheet(isPresented: $showPlace) { placeSheet(sky, night: night).redLight(redOn) }
+            .sheet(isPresented: $showSettings) { settings(sky).redLight(redOn) }
             .fullScreenCover(isPresented: $showMap) { PlacePanel(location: location, kept: kept).redLight(redOn) }
             .sheet(isPresented: $showFind) {
                 if let sky {
@@ -206,23 +209,6 @@ struct StarScreen: SwiftUI.View {
                 }
                 .redLight(redOn)
             }
-            // The rise and the set take some milliseconds: calculate them in the background, again
-            // for a new target, a new place, another hour, or a new terrain.
-            .task(id: RiseSetKey(
-                    target: focus, latitudeDeg: location.observer.latitudeDeg, longitudeDeg: location.observer.longitudeDeg,
-                    hour: Int(time / 3600), terrain: profile == nil ? -1 : terrain.revision)) {
-                await updateRiseSet(time: time, profile: profile)
-            }
-            .task(id: CurveKey(
-                    target: focus, night: night, latitudeDeg: location.observer.latitudeDeg, longitudeDeg: location.observer.longitudeDeg,
-                    terrain: profile == nil ? -1 : terrain.revision)) {
-                await updateCurve(night: night, profile: profile)
-            }
-            .task(id: YearKey(
-                    target: focus, day: calendar.startOfDay(for: now), tenMinutes: Int(time / 600) % 144, observer: location.observer,
-                    open: cardOpen)) {
-                await updateYear(time: time)
-            }
             // The path of the selected body takes some milliseconds: calculate it in the background,
             // again for a new target, a new place, a new terrain, a new time zone, or after 10 minutes
             // of the selected time.
@@ -233,6 +219,8 @@ struct StarScreen: SwiftUI.View {
                 await updatePath(target: pathTarget, time: time, profile: profile)
             }
         }
+        // The keyboard of Find must not move the dock behind the sheet.
+        .ignoresSafeArea(.keyboard)
     }
 
     /// The demo mode shows no terrain. The most probable place (no location) gets no terrain, so the app waits
@@ -242,31 +230,41 @@ struct StarScreen: SwiftUI.View {
         terrain.update(observer: location.observer, enabled: terrainOn)
     }
 
-    /// The object in the ring. A chosen object stays until the ring has it.
+    /// What the ring has in the last frame.
+    private var picked: Target? {
+        RingPicker.pick(hits.hits.filter { RingPicker.takes($0.target, stars) }, current: ring.target, radiusDeg: hits.ringDeg)
+    }
+
     private func lookAtRing() {
         guard !liningUp, !aligning else { return }
-        ring.update(hits.hits.filter { RingPicker.takes($0.target, stars) }, radiusDeg: hits.ringDeg)
-        if let pinned, pinned == ring.target, ScreenshotMode.scene == nil { self.pinned = nil }
+        updateRing(dragging: dragging)
+    }
+
+    private func updateRing(dragging: Bool) {
+        var next = ring
+        next.update(
+            timeS: ProcessInfo.processInfo.systemUptime, picked: picked, open: cardOpen, otherTime: !chosen.isNow, dragging: dragging)
+        // A write makes the view again, so it needs a change.
+        if next != ring { ring = next }
+    }
+
+    /// The cross, or a tap on the empty sky.
+    private func letGo() {
+        pinned = nil
+        ring.letGo(picked: picked)
     }
 
     private struct CurveKey: Equatable {
-        let target: Target?
+        let target: Target
         let night: Night
-        let latitudeDeg: Double
-        let longitudeDeg: Double
+        let observer: Observer
         let terrain: Int
     }
 
-    private func updateCurve(night: Night, profile: HorizonProfile?) async {
-        guard let target = focus else {
-            curve = nil
-            return
+    private func curve(_ target: Target, night: Night, profile: HorizonProfile?) -> NightCurve? {
+        curves.value(CurveKey(target: target, night: night, observer: location.observer, terrain: revision(profile))) {
+            try? NightCurve.compute(target, night: night, data: stars, observer: location.observer, profile: profile)
         }
-        let (data, observer) = (stars, location.observer)
-        let result = await Task.detached {
-            try? NightCurve.compute(target, night: night, data: data, observer: observer, profile: profile)
-        }.value
-        if !Task.isCancelled { curve = result }
     }
 
     private struct YearKey: Equatable {
@@ -274,20 +272,39 @@ struct StarScreen: SwiftUI.View {
         let day: Date
         let tenMinutes: Int
         let observer: Observer
-        let open: Bool
+        let timeZone: TimeZone
     }
 
-    /// The strip of the year. The dock shows it only while it is open.
-    private func updateYear(time: Double) async {
-        guard cardOpen else { return }
-        let minute = Double(calendar.component(.hour, from: Date(timeIntervalSince1970: time)) * 60
-            + calendar.component(.minute, from: Date(timeIntervalSince1970: time)))
-        let (target, data, observer, timeZone, now) = (focus, stars, location.observer, location.timeZone, now.timeIntervalSince1970)
-        let result = await Task.detached {
-            YearCurve.compute(target, now: now, minuteOfDay: minute, data: data, observer: observer, timeZone: timeZone)
-        }.value
-        if !Task.isCancelled { yearCurve = result }
+    /// The strip of the year, for the open dock.
+    private func year(_ time: Double) -> YearCurve {
+        let clock = calendar.dateComponents([.hour, .minute], from: Date(timeIntervalSince1970: time))
+        let tenMinutes = (clock.hour! * 60 + clock.minute!) / 10
+        let key = YearKey(
+            target: focus, day: calendar.startOfDay(for: now), tenMinutes: tenMinutes, observer: location.observer, timeZone: location.timeZone)
+        return years.value(key) {
+            YearCurve.compute(
+                focus, now: now.timeIntervalSince1970, minuteOfDay: Double(tenMinutes * 10), data: stars, observer: location.observer,
+                timeZone: location.timeZone)
+        }
     }
+
+    private struct RiseSetKey: Equatable {
+        let target: Target
+        let observer: Observer
+        let step: Int
+        let terrain: Int
+    }
+
+    /// The next rise and set after the start of the 10 minutes. A longer step gives a time that is already past, if a
+    /// peak hides the object for a short time.
+    private func riseSet(_ target: Target, _ time: Double, profile: HorizonProfile?) -> RiseSet? {
+        let step = Int((time / 600).rounded(.down))
+        return riseSets.value(RiseSetKey(target: target, observer: location.observer, step: step, terrain: revision(profile))) {
+            try? target.riseAndSet(stars, unixUtc: Double(step) * 600, observer: location.observer, profile: profile)
+        }
+    }
+
+    private func revision(_ profile: HorizonProfile?) -> Int { profile == nil ? -1 : terrain.revision }
 
     /// The bright objects for the alignment: the stars with a name, and the planets.
     private func bright(_ unixUtc: Double) -> [BrightObject] {
@@ -298,14 +315,6 @@ struct StarScreen: SwiftUI.View {
             list.append(BrightObject(name: stars.names[i] ?? "a star", direction: sky.stars[i], mag: stars.mag[i]))
         }
         return list
-    }
-
-    private struct RiseSetKey: Hashable {
-        let target: Target?
-        let latitudeDeg: Double
-        let longitudeDeg: Double
-        let hour: Int
-        let terrain: Int
     }
 
     private struct PathKey: Hashable {
@@ -327,16 +336,6 @@ struct StarScreen: SwiftUI.View {
             try? target.path(data, unixUtc: at, observer: observer, profile: profile, timeZone: timeZone)
         }.value
         if !Task.isCancelled, let result { path = result }
-    }
-
-    private func updateRiseSet(time: Double, profile: HorizonProfile?) async {
-        riseSet = nil
-        guard let target = focus else { return }
-        let (data, observer) = (stars, location.observer)
-        let result = await Task.detached {
-            try? target.riseAndSet(data, unixUtc: time, observer: observer, profile: profile)
-        }.value
-        if !Task.isCancelled { riseSet = result }
     }
 
     // MARK: - The view and the gestures
@@ -409,7 +408,7 @@ struct StarScreen: SwiftUI.View {
             aligning = false
             message = align(view: view, at: point)
         } else {
-            pinned = hits.nearest(point, radius: 32)?.target
+            if let hit = hits.nearest(point, radius: 32) { pinned = hit.target } else { letGo() }
         }
     }
 
@@ -542,6 +541,20 @@ struct StarScreen: SwiftUI.View {
         func screen(_ i: Int) -> CGPoint? {
             points[i].valid ? CGPoint(x: points[i].point.x, y: points[i].point.y) : nil
         }
+        // The galaxies, the nebulae, and the star clusters, behind the stars.
+        for (i, object) in stars.objects.enumerated() where object.mag <= limit {
+            let d = sky.objects[i]
+            guard let at = SkyDrawing.point(view, d) else { continue }
+            let alpha = min(1, max(0, 0.35 + (limit - object.mag) / 1.5)) * (hidden(d) ? 0.22 : 1)
+            let radius = DeepLook.radius(sizeDeg: object.size, focal: view.camera.fx)
+            context.fill(
+                disc(at, radius),
+                with: .radialGradient(
+                    Gradient(colors: [DeepLook.color.opacity(DeepLook.opacity * alpha), DeepLook.color.opacity(0)]), center: at,
+                    startRadius: 0, endRadius: radius))
+            add(.object(i), d, at: at, mag: object.mag)
+        }
+
         // The constellation lines between projected stars. A segment needs both ends in front of
         // the camera.
         if linesOn && limit > 1 {
@@ -600,6 +613,13 @@ struct StarScreen: SwiftUI.View {
             guard let name = stars.names[i], screen(i) != nil else { continue }
             let d = sky.stars[i]
             label(&context, view, d, name, size: 12, color: starName.opacity(hidden(d) ? 0.3 : 0.85), gap: 8)
+        }
+        for (i, object) in stars.objects.enumerated() {
+            let shown = focus == .object(i)
+            guard object.mag <= limit, shown || object.mag < 4.5 && object.mag <= limit - 1 else { continue }
+            let d = sky.objects[i]
+            // Below the glow, because the name of a star near it is above the star.
+            label(&context, view, d, object.name, size: 12, color: starName.opacity(hidden(d) ? 0.3 : 0.85), gap: shown ? -36 : -16)
         }
         if linesOn && limit > 1 {
             for (i, c) in stars.constellations.enumerated() {
@@ -726,6 +746,7 @@ struct StarScreen: SwiftUI.View {
         switch focus {
         case .star(let i): index.constellation(of: i, stars)
         case .constellation(let i): i
+        case .object(let i): stars.constellations.firstIndex { $0.id == stars.objects[i].con }
         default: nil
         }
     }
@@ -752,27 +773,34 @@ struct StarScreen: SwiftUI.View {
 
     // MARK: - The frame
 
-    private func panels(_ sky: SkyAt, night: Night, profile: HorizonProfile?) -> some SwiftUI.View {
-        VStack(spacing: 8) {
-            HStack(alignment: .top) {
-                PlaceChip(name: location.shortName) { showPlace = true }
-                Spacer(minLength: 12)
-                if hasSensors {
-                    CompassButton(rough: motion.rough, error: CompassTrust.text(sigmaDeg: motion.sigmaDeg, minutesPerDeg: nil)) {
-                        message = nil
-                        liningUp = true
+    /// The controls. The dock has its own layer, so a message or the offer of the red light never moves it.
+    private func panels(_ sky: SkyAt, night: Night, profile: HorizonProfile?, size: CGSize) -> some SwiftUI.View {
+        ZStack(alignment: .top) {
+            dock(sky, night: night, profile: profile, size: size)
+                .frame(maxWidth: compact ? SkyFrame.dockWidth(size.width) : 520)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: compact ? .bottomLeading : .bottom)
+                // The open dock ends below the buttons.
+                .padding(.top, 52)
+            VStack(alignment: compact ? .trailing : .center, spacing: 8) {
+                HStack(alignment: .top, spacing: 8) {
+                    PlaceChip(name: location.shortName) { showPlace = true }
+                    Spacer(minLength: 4)
+                    if hasSensors {
+                        CompassButton(rough: motion.rough, error: CompassTrust.text(sigmaDeg: motion.sigmaDeg, minutesPerDeg: nil)) {
+                            message = nil
+                            liningUp = true
+                        }
+                        .layoutPriority(1)
                     }
+                    SettingsButton { showSettings = true }
                 }
+                Group {
+                    if let message { note(message) }
+                    CameraDenied(shown: $cameraDenied)
+                    if !Self.demo && !red && !redOffered && sky.sun.altitudeDeg < Self.darkSunDeg { redOffer }
+                }
+                .frame(maxWidth: compact ? 270 : 520)
             }
-            if let message { note(message) }
-            CameraDenied(shown: $cameraDenied)
-            Spacer(minLength: 0)
-            Group {
-                if !Self.demo && !red && !redOffered && sky.sun.altitudeDeg < Self.darkSunDeg { redOffer }
-                dock(sky, night: night, profile: profile)
-            }
-            .frame(maxWidth: compact ? 360 : 520)
-            .frame(maxWidth: .infinity, alignment: compact ? .trailing : .center)
         }
         .padding(12)
     }
@@ -810,79 +838,67 @@ struct StarScreen: SwiftUI.View {
 
     // MARK: - The dock
 
-    private func dock(_ sky: SkyAt, night: Night, profile: HorizonProfile?) -> some SwiftUI.View {
-        let shown = curve.flatMap { $0.target == focus ? $0 : nil }
+    private func dock(_ sky: SkyAt, night: Night, profile: HorizonProfile?, size: CGSize) -> some SwiftUI.View {
+        let shown = focus.flatMap { curve($0, night: night, profile: profile) }
+        let time = PlaceTime.dayAndTime(sky.unixUtc, location.timeZone)
         return VStack(alignment: .leading, spacing: 2) {
             DockHandle(open: $cardOpen, label: "More about it, and the date")
-            HStack(spacing: 10) {
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(focus.map { StarWords.title($0, stars, index) } ?? StarLook.darkness(sky.sun.altitudeDeg))
-                        .font(.title2.weight(.bold)).lineLimit(1).minimumScaleFactor(0.6)
-                        .accessibilityAddTraits(.isHeader)
-                    Text(subtitle(sky, profile: profile)).font(.subheadline).foregroundStyle(.white.opacity(0.8))
-                        .lineLimit(2).minimumScaleFactor(0.8)
-                }
-                .accessibilityElement(children: .combine)
-                .accessibilityIdentifier("focus")
-                Spacer(minLength: 0)
+            DockHead(lines: headLines(sky, profile: profile), onLetGo: pinned != nil || ring.followed != nil ? letGo : nil)
+            DockTime(text: time, isNow: chosen.isNow, accent: Self.violet) {
+                withAnimation { chosen = ChosenTime() }
+            } buttons: {
                 RoundButton(symbol: "magnifyingglass", label: "Find") { showFind = true }
                 CameraButton(on: $cameraOn, denied: $cameraDenied)
             }
-            if !chosen.isNow {
-                HStack {
-                    Text(PlaceTime.dayAndTime(sky.unixUtc, location.timeZone)).font(.subheadline.weight(.semibold)).monospacedDigit()
-                    Spacer()
-                    Button("Now") {
-                        withAnimation { chosen = ChosenTime() }
-                    }
-                    .font(.subheadline.weight(.bold))
-                    .foregroundStyle(SkyColors.glass)
-                    .padding(.horizontal, 16)
-                    .frame(minHeight: 44)
-                    .background(Capsule().fill(Self.violet))
-                    .buttonStyle(.plain)
-                }
-            }
-            let scroll = cardOpen && compact
-            if cardOpen, let focus {
-                if scroll {
-                    ScrollView { card(focus, sky: sky, night: night, profile: profile, shown: shown) }.frame(maxHeight: 130)
-                } else {
-                    ViewThatFits(in: .vertical) {
-                        card(focus, sky: sky, night: night, profile: profile, shown: shown)
-                        ScrollView { card(focus, sky: sky, night: night, profile: profile, shown: shown) }
-                    }
-                }
-            }
             TimeStrip(
                 start: night.start, end: night.end, time: sky.unixUtc, curve: shown?.parts ?? [], look: .hill(Self.violet),
-                marks: marks(night), label: "Time of the night", value: PlaceTime.dayAndTime(sky.unixUtc, location.timeZone),
-                onChange: select)
-            if cardOpen, let yearCurve {
-                TimeStrip(
-                    start: yearCurve.start, end: yearCurve.end, time: sky.unixUtc, curve: yearCurve.parts, look: .hill(Self.violet),
-                    marks: yearCurve.marks, label: "Day of the year", value: PlaceTime.dayAndTime(sky.unixUtc, location.timeZone),
-                    step: 86400, largeStep: 30 * 86400, largeStepName: "month", onChange: selectDay)
+                marks: marks(night), label: "Time of the night", value: time, onDragging: { dragging = $0 }, onChange: select)
+            if cardOpen {
+                // The height depends only on the screen, so another thing changes only what is in it.
+                ScrollView { more(sky, night: night, profile: profile, shown: shown, time: time) }
+                    .frame(maxHeight: min(340, max(150, 0.28 * size.height)))
+                    .environment(\.pullDock) { _ in }
+                    .accessibilityIdentifier("details")
             }
         }
         .padding(.horizontal, 14)
         .padding(.bottom, 10)
         .skyGlass(cornerRadius: 30)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("dock")
         .environment(\.pullDock) { open in withAnimation(.snappy) { cardOpen = open } }
-        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+        .dynamicTypeSize(...(compact ? DynamicTypeSize.xLarge : .accessibility2))
+    }
+
+    /// The name, what it is, and when.
+    private func headLines(_ sky: SkyAt, profile: HorizonProfile?) -> [String] {
+        guard let focus else { return StarWords.nothing(sky) }
+        let times = riseSet(focus, sky.unixUtc, profile: profile)
+        return [
+            StarWords.title(focus, stars, index), StarWords.kind(focus, stars, index, sky),
+            times.map { StarWords.until($0, up: isUp(focus, sky, profile), location.timeZone) } ?? "…",
+        ]
+    }
+
+    /// The part of the open dock that scrolls: the details of the thing, and the year.
+    private func more(_ sky: SkyAt, night: Night, profile: HorizonProfile?, shown: NightCurve?, time: String) -> some SwiftUI.View {
+        let year = year(sky.unixUtc)
+        return VStack(alignment: .leading, spacing: 0) {
+            if let focus {
+                details(focus, sky: sky, profile: profile, shown: shown)
+            } else {
+                Text("Put a star in the ring, or tap one.").font(.subheadline).foregroundStyle(.white.opacity(0.8)).padding(.vertical, 12)
+            }
+            TimeStrip(
+                start: year.start, end: year.end, time: sky.unixUtc, curve: year.parts, look: .hill(Self.violet), marks: year.marks,
+                label: "Day of the year", value: time, step: 86400, largeStep: 30 * 86400, largeStepName: "month",
+                onDragging: { dragging = $0 }, onChange: selectDay)
+        }
     }
 
     private func isUp(_ target: Target, _ sky: SkyAt, _ profile: HorizonProfile?) -> Bool {
         let d = target.direction(sky)
         return d.altitudeDeg > horizonAt(profile, azimuthDeg: d.azimuthDeg)
-    }
-
-    /// One line under the name. Without an object, it is the moon.
-    private func subtitle(_ sky: SkyAt, profile: HorizonProfile?) -> String {
-        guard let focus else { return StarWords.moon(sky) }
-        let kind = StarWords.kind(focus, stars, index, sky)
-        guard let riseSet else { return kind }
-        return kind + ", " + StarWords.until(riseSet, up: isUp(focus, sky, profile), location.timeZone)
     }
 
     private func marks(_ night: Night) -> [TimeStrip.Mark] {
@@ -891,97 +907,76 @@ struct StarScreen: SwiftUI.View {
         }
     }
 
-    /// Where the object is, when it is the best, and until when, in words.
-    private func card(_ target: Target, sky: SkyAt, night: Night, profile: HorizonProfile?, shown: NightCurve?) -> some SwiftUI.View {
+    /// Where the object is, when it is the best, until when, and the facts.
+    private func details(_ target: Target, sky: SkyAt, profile: HorizonProfile?, shown: NightCurve?) -> some SwiftUI.View {
         let d = target.direction(sky)
         let up = isUp(target, sky, profile)
         let zone = location.timeZone
-        return VStack(alignment: .leading, spacing: 0) {
-            row("Where", StarWords.place(d, up: up), String(format: "%.0f° high, azimuth %.0f°", d.altitudeDeg, d.azimuthDeg))
-            row(
-                "Best",
-                shown.map { c in
-                    c.best.map { "Around \(PlaceTime.time($0.unixUtc, zone)), " + String(format: "%.0f° high", $0.altitudeDeg) }
-                        ?? "Not up in this night"
-                } ?? "…")
-            row(
-                "Until", riseSet.map { StarWords.untilAnswer($0, up: up, zone) } ?? "…",
-                profile == nil ? nil : "Over the mountains of this place")
-            if let brightness = brightness(target, sky) { row("Brightness", brightness) }
-            if let best = shown?.best {
-                Button("Go to its best time") { select(best.unixUtc) }
-                    .buttonStyle(WideButtonStyle(fill: nil))
-                    .padding(.top, 10)
-            }
-        }
-        .padding(.vertical, 6)
+        let best = shown?.best
+        let times = riseSet(target, sky.unixUtc, profile: profile)
+        let year = calendar.component(.year, from: Date(timeIntervalSince1970: sky.unixUtc))
+        return ThingDetails(
+            rows: [
+                .init(
+                    name: "Where", value: StarWords.place(d, up: up),
+                    detail: String(format: "%.0f° high, azimuth %.0f°", d.altitudeDeg, d.azimuthDeg)),
+                .init(
+                    name: "Best",
+                    value: best.map { "Around \(PlaceTime.time($0.unixUtc, zone)), " + String(format: "%.0f° high", $0.altitudeDeg) }
+                        ?? "Not in this night"),
+                // The line about the mountains keeps its space while the terrain loads.
+                .init(
+                    name: "Until", value: times.map { StarWords.untilAnswer($0, up: up, zone) } ?? "…",
+                    detail: !terrainOn || Self.demo ? nil : profile == nil ? "" : "Over the mountains of this place"),
+                .init(name: "Brightness", value: brightness(target, sky) ?? "–"),
+            ],
+            about: StarWords.about(target, stars), facts: target.facts(stars, year: year),
+            onBest: best.map { best in { select(best.unixUtc) } })
     }
 
     private func brightness(_ target: Target, _ sky: SkyAt) -> String? {
         switch target {
         case .star(let i): String(format: "Magnitude %.1f", stars.mag[i])
+        case .object(let i): String(format: "Magnitude %.1f", stars.objects[i].mag)
         case .planet(let p): sky.planets.first { $0.planet == p }.map { String(format: "Magnitude %.1f", $0.mag) }
         default: nil
         }
     }
 
-    private func row(_ name: String, _ value: String, _ detail: String? = nil) -> some SwiftUI.View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
-            Text(name).foregroundStyle(.white.opacity(0.65)).frame(minWidth: 78, alignment: .leading)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(value)
-                if let detail { Text(detail).font(.footnote).foregroundStyle(.white.opacity(0.65)) }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .font(.subheadline)
-        .padding(.vertical, 8)
-        .overlay(alignment: .bottom) { Color.white.opacity(0.14).frame(height: 1) }
-        .accessibilityElement(children: .combine)
-    }
-
     /// Another day at the same time of the day.
     private func selectDay(_ unixUtc: Double) {
+        // Before the change, so the dock stays with the thing that is in the ring now.
+        updateRing(dragging: true)
         chosen.selectDay(unixUtc, now: now, calendar: calendar, limitDays: YearCurve.halfDays)
     }
 
     /// Shows a time of the sky.
-    private func select(_ unixUtc: Double) { chosen = ChosenTime(unixUtc, calendar: calendar) }
-
-    // MARK: - The place sheet
-
-    private var redSwitch: some SwiftUI.View {
-        Toggle(isOn: $red) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Red light")
-                Text("Keeps your eyes used to the dark").font(.subheadline).foregroundStyle(.secondary)
-            }
-        }
+    private func select(_ unixUtc: Double) {
+        updateRing(dragging: true)
+        chosen = ChosenTime(unixUtc, calendar: calendar)
     }
 
+    // MARK: - The sheets
+
     private func placeSheet(_ sky: SkyAt?, night: Night) -> some SwiftUI.View {
-        let dark = (sky?.sun.altitudeDeg ?? 0) < LineUpTargets.starMaxSunAltitudeDeg
         let zone = location.timeZone
         let times = [night.dusk.map { "Dusk " + PlaceTime.time($0, zone) }, night.dawn.map { "dawn " + PlaceTime.time($0, zone) }]
         let facts = [times.compactMap { $0 }.joined(separator: " · "), sky.map(StarWords.moon) ?? ""].filter { !$0.isEmpty }
-        return PlaceSheet(
-            location: location, terrain: terrain, kept: kept, facts: facts, moreTitle: "Camera lens, privacy, sources", accent: Self.violet
+        return PlaceSheet(location: location, terrain: terrain, kept: kept, facts: facts, accent: Self.violet)
+    }
+
+    private func settings(_ sky: SkyAt?) -> some SwiftUI.View {
+        SettingsView(
+            starAttribution: stars.attribution,
+            canTap: hasSensors, accent: Self.violet
         ) {
-            // At night, the red light comes first.
-            if dark { Section { redSwitch } }
-        } switches: {
-            Toggle("Constellation lines", isOn: $linesOn)
-            if !dark { redSwitch }
-        } more: {
-            SettingsView(starAttribution: stars.attribution, canTap: hasSensors) {
-                showPlace = false
-                message = nil
-                // The alignment needs the sky of now, because the user points at the real sky.
-                chosen = ChosenTime()
-                Task {
-                    await CameraButton.turnOn($cameraOn, denied: $cameraDenied)
-                    aligning = cameraOn
-                }
+            showSettings = false
+            message = nil
+            // The alignment needs the sky of now, because the user points at the real sky.
+            chosen = ChosenTime()
+            Task {
+                await CameraButton.turnOn($cameraOn, denied: $cameraDenied)
+                aligning = cameraOn
             }
         }
     }

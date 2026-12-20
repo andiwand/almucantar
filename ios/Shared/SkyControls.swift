@@ -1,8 +1,9 @@
 import Almucantar
 import SwiftUI
 
-// The frame that the sky views share: the place (top left), the compass (top right), and the dock at
-// the bottom with the time as a strip. The rules are in `design/2026-12-20-implementation.md`.
+// The frame that the sky views share: the place (top left), the compass and the settings (top right), and the
+// dock at the bottom with the time as a strip. The rules are in `design/2026-12-20-implementation.md`. Nothing of
+// it changes its size or its place alone: a part that can be away keeps its space.
 
 /// The colors of the frame.
 enum SkyColors {
@@ -66,8 +67,12 @@ private struct SidewaysDrag: ViewModifier {
     /// The finger: where it is, and how far it moved. It is nil at the end of a drag.
     let onDrag: (DragGesture.Value?) -> Void
     let onTap: (CGPoint) -> Void
+    /// True while a sideways drag goes on, also when the system ends it.
+    let onActive: (Bool) -> Void
     @Environment(\.pullDock) private var pullDock
     @State private var axis = DragAxis()
+    /// The axis of the running drag. The system resets it when the drag ends or is cancelled.
+    @GestureState private var sideways: Bool?
 
     func body(content: Content) -> some SwiftUI.View {
         content
@@ -76,6 +81,9 @@ private struct SidewaysDrag: ViewModifier {
             // Simultaneous, so a page still scrolls with a vertical pull.
             .simultaneousGesture(
                 DragGesture(minimumDistance: 8)
+                    .updating($sideways) { drag, state, _ in
+                        if state == nil { state = abs(drag.translation.width) > abs(drag.translation.height) }
+                    }
                     .onChanged { drag in
                         if axis.isSideways(start: drag.startLocation, translation: drag.translation) { onDrag(drag) }
                     }
@@ -85,13 +93,17 @@ private struct SidewaysDrag: ViewModifier {
                         } else {
                             pullDock(drag.translation.height < 0)
                         }
-                    })
+                    }
+            )
+            .onChange(of: sideways == true) { onActive(sideways == true) }
     }
 }
 
 extension SwiftUI.View {
-    func sidewaysDrag(_ onDrag: @escaping (DragGesture.Value?) -> Void, onTap: @escaping (CGPoint) -> Void) -> some SwiftUI.View {
-        modifier(SidewaysDrag(onDrag: onDrag, onTap: onTap))
+    func sidewaysDrag(
+        _ onDrag: @escaping (DragGesture.Value?) -> Void, onTap: @escaping (CGPoint) -> Void, onActive: @escaping (Bool) -> Void = { _ in }
+    ) -> some SwiftUI.View {
+        modifier(SidewaysDrag(onDrag: onDrag, onTap: onTap, onActive: onActive))
     }
 
     /// The color of a sheet with a list: the one of the app, not the grey of the system.
@@ -124,6 +136,67 @@ struct RoundButton: SwiftUI.View {
         .buttonStyle(.plain)
         .accessibilityLabel(label)
         .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+enum SkyFrame {
+    /// The width of the dock in landscape, at the left side: it leaves the ring in the middle free. `width` is the one of
+    /// the screen without the safe areas.
+    static func dockWidth(_ width: Double) -> Double { min(360, width / 2 - 44) }
+}
+
+/// A text in a slot of a fixed height: the text can change, be empty, or be too long, and nothing moves. A larger
+/// text size gives a higher slot.
+struct SlotText: SwiftUI.View {
+    let text: String
+    var font = Font.subheadline
+    var lines = 1
+    /// How small the text can get before it ends with an ellipsis.
+    var minScale = 1.0
+
+    var body: some SwiftUI.View {
+        Text(" ").font(font).lineLimit(lines, reservesSpace: true).hidden()
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .overlay(alignment: .topLeading) {
+                Text(text).font(font).monospacedDigit().lineLimit(lines).minimumScaleFactor(minScale).multilineTextAlignment(.leading)
+            }
+    }
+}
+
+/// The way back to the time now. It keeps its space while the app shows the time now.
+struct NowButton: SwiftUI.View {
+    let shown: Bool
+    let fill: Color
+    let ink: Color
+    let action: () -> Void
+
+    var body: some SwiftUI.View {
+        Button("Now", action: action)
+            .font(.subheadline.weight(.bold))
+            .lineLimit(1)
+            .fixedSize()
+            .foregroundStyle(ink)
+            .padding(.horizontal, 16)
+            .frame(minHeight: 44)
+            .background(Capsule().fill(fill))
+            .buttonStyle(.plain)
+            .opacity(shown ? 1 : 0)
+            .disabled(!shown)
+            .accessibilityHidden(!shown)
+    }
+}
+
+/// The settings, at the top right border.
+struct SettingsButton: SwiftUI.View {
+    let action: () -> Void
+
+    var body: some SwiftUI.View {
+        Button(action: action) {
+            Image(systemName: "gearshape").font(.system(size: 18, weight: .semibold)).frame(width: 44, height: 44).skyGlass()
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Settings")
+        .accessibilityIdentifier("settings")
     }
 }
 
@@ -163,11 +236,11 @@ struct PlaceChip: SwiftUI.View {
         .buttonStyle(.plain)
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .accessibilityLabel("Place: \(name)")
-        .accessibilityHint("Opens the place and the settings")
+        .accessibilityHint("Opens the place")
     }
 }
 
-/// The compass, top right. It is quiet when the user can trust the sky. If not, it is yellow, its ring is
+/// The compass, at the left of the settings. It is quiet when the user can trust the sky. If not, it is yellow, its ring is
 /// broken, its needle leans, and it says "Line up" with the error.
 struct CompassButton: SwiftUI.View {
     let rough: Bool
@@ -180,7 +253,7 @@ struct CompassButton: SwiftUI.View {
             if rough {
                 HStack(spacing: 8) {
                     CompassSymbol(rough: true, color: SkyColors.onYellow)
-                    Text("Line up · \(error)").font(.subheadline.weight(.bold)).lineLimit(1).minimumScaleFactor(0.7)
+                    Text("Line up · \(error)").font(.subheadline.weight(.bold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
                 }
                 .foregroundStyle(SkyColors.onYellow)
                 .padding(.leading, 10)
@@ -282,6 +355,8 @@ struct TimeStrip: SwiftUI.View {
     var step = 60.0
     var largeStep = 3600.0
     var largeStepName = "hour"
+    /// True while the finger drags the strip.
+    var onDragging: (Bool) -> Void = { _ in }
     let onChange: (Double) -> Void
 
     @ScaledMetric(relativeTo: .caption) private var textHeight = 16.0
@@ -296,9 +371,10 @@ struct TimeStrip: SwiftUI.View {
             let width = geometry.size.width - 2 * Self.inset
             let go = { (x: Double) in move(to: start + min(1, max(0, (x - Self.inset) / max(1, width))) * (end - start)) }
             Canvas { context, size in draw(&context, size) }
-                .sidewaysDrag { if let x = $0?.location.x { go(x) } } onTap: { go($0.x) }
+                .sidewaysDrag { if let x = $0?.location.x { go(x) } } onTap: { go($0.x) } onActive: { onDragging($0) }
         }
-        .frame(height: shapeHeight + 12 + (marks.isEmpty ? 0 : min(Self.maxTextHeight, textHeight) + 4))
+        // The labels keep their space on a day without one.
+        .frame(height: shapeHeight + 12 + min(Self.maxTextHeight, textHeight) + 4)
         // The labels stay readable, but they must not push each other away.
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .focusable()

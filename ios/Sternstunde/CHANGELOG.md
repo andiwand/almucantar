@@ -5,6 +5,17 @@ the tag `sternstunde-ios-vX.Y.Z`. The rules are the same as in `core/CHANGELOG.m
 
 ## Unreleased
 
+- The panel at the bottom keeps its size and its place when the phone turns, when the time changes, or when another
+  thing is in the ring. The shown date and time are always there.
+- The name in the panel is calm: another thing must be in the ring for a moment before its name comes. While the panel is
+  open, or while you look at another time, the panel stays with its thing. The cross lets it go.
+- Facts: "About Sirius" in the panel shows how far away a star is, when its light left, its true brightness, and for the
+  well-known stars their age. The sun, the moon, and the planets have facts too.
+- Galaxies, nebulae, and star clusters, for example the Andromeda Galaxy, the Orion Nebula, and the Pleiades: in the sky,
+  in the ring, and in the search, also by the number ("M31").
+- The settings have their own button, the gear at the top right. They are on one sheet, with the red light first.
+  The place button opens only the place.
+
 ## 0.3.0 - 2026-12-20
 
 - A new frame for the sky: the place is at the top left, the compass at the top right, and one panel at the

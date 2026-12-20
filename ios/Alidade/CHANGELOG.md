@@ -5,6 +5,9 @@ The changes in the iOS app Alidade that a user notices. Each release has the tag
 
 ## Unreleased
 
+- The settings have a button, the gear at the top right of the start page. They have the camera lens, the privacy policy,
+  and the sources.
+
 ## 0.2.0 - 2026-12-20
 
 - One sentence replaces the three ways and the numbered steps: "The moon behind Großglockner from where I am."

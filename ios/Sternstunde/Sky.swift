@@ -10,8 +10,8 @@ struct PlanetAt: Sendable {
     let mag: Double
 }
 
-/// The sky at one time and place: the directions of all stars, of the names of the constellations,
-/// and of the points of the Milky Way, the planets, the sun, the moon, and the center of the Milky
+/// The sky at one time and place: the directions of all stars, of the names of the constellations, of the
+/// galaxies, nebulae, and star clusters, and of the points of the Milky Way, the planets, the sun, the moon, and the center of the Milky
 /// Way. It takes a few milliseconds, so the screen makes it once per second; a frame only projects
 /// it.
 struct SkyAt: Sendable {
@@ -19,6 +19,7 @@ struct SkyAt: Sendable {
     let observer: Observer
     let stars: [Horizontal]
     let labels: [Horizontal]
+    let objects: [Horizontal]
     let dust: [Horizontal]
     let planets: [PlanetAt]
     let sun: Horizontal
@@ -33,6 +34,7 @@ struct SkyAt: Sendable {
                 unixUtc: unixUtc, observer: observer,
                 stars: try starPositions(data.catalog, unixUtc: unixUtc, observer: observer),
                 labels: try starPositions(data.labels, unixUtc: unixUtc, observer: observer),
+                objects: try starPositions(data.objectPlaces, unixUtc: unixUtc, observer: observer),
                 dust: try starPositions(milkyWay.catalog, unixUtc: unixUtc, observer: observer),
                 planets: try planetStyles.map {
                     PlanetAt(
@@ -74,6 +76,8 @@ enum Target: Hashable, Sendable {
     case moon
     case sun
     case constellation(Int)
+    /// A galaxy, a nebula, or a star cluster.
+    case object(Int)
     case galacticCenter
 
     func name(_ data: StarData) -> String {
@@ -83,6 +87,7 @@ enum Target: Hashable, Sendable {
         case .moon: "Moon"
         case .sun: "Sun"
         case .constellation(let i): data.constellations[i].name
+        case .object(let i): data.objects[i].name
         case .galacticCenter: "Center of the Milky Way"
         }
     }
@@ -94,6 +99,7 @@ enum Target: Hashable, Sendable {
         case .moon: sky.moon.direction
         case .sun: sky.sun
         case .constellation(let i): sky.labels[i]
+        case .object(let i): sky.objects[i]
         case .galacticCenter: sky.galacticCenter
         }
     }
@@ -113,6 +119,9 @@ enum Target: Hashable, Sendable {
         case .constellation(let i):
             let c = data.constellations[i]
             return try starPositions(StarCatalog(raDeg: [c.labelRaDeg], decDeg: [c.labelDecDeg]), unixUtc: unixUtc, observer: observer)[0]
+        case .object(let i):
+            let o = data.objects[i]
+            return try starPositions(StarCatalog(raDeg: [o.ra], decDeg: [o.dec]), unixUtc: unixUtc, observer: observer)[0]
         case .galacticCenter:
             return try galacticPosition(
                 longitudeDeg: galacticCenterLongitudeDeg, latitudeDeg: galacticCenterLatitudeDeg, unixUtc: unixUtc, observer: observer)
@@ -170,7 +179,7 @@ extension Target {
     var hasPath: Bool {
         switch self {
         case .sun, .moon, .planet: true
-        case .star, .constellation, .galacticCenter: false
+        case .star, .constellation, .object, .galacticCenter: false
         }
     }
 

@@ -40,7 +40,7 @@ final class YearAtMarkTests: XCTestCase {
         XCTAssertEqual(year(359, -2).direction, "Looking north, 2° down")
     }
 
-    func testTheBubble() throws {
+    func testTheBar() throws {
         // The sun is in the south at about 11:52, 18.4° high.
         let sun = try XCTUnwrap(
             findAzimuthTimes(observer: vienna, azimuthDeg: 180, startUtc: now - 43200, endUtc: now + 43200).first)
@@ -69,7 +69,7 @@ final class YearAtMarkTests: XCTestCase {
         let hidden = MarkText(sun, mark: Horizontal(azimuthDeg: 180, altitudeDeg: 15), timeZone: zone, roughMinutes: 41, terrainDeg: 25)
         XCTAssertEqual(hidden.title + "|" + hidden.detail, about + "|sun behind the mountains")
         XCTAssertEqual(text(nil, 15), "No sun here|on this day")
-        XCTAssertEqual(text(nil, nil), "Aim lower|at a place that the sun can reach")
+        XCTAssertEqual(text(nil, nil), "Aim at the sky|to see when the sun gets there")
     }
 
     func testTheSpeedOfTheSun() throws {
