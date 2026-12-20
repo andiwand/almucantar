@@ -383,7 +383,8 @@ const chapters: Record<string, (p: number) => Partial<Target>> = {
   compass: (p) => {
     const time = tonight(home);
     const scene = alignmentScene(time);
-    const aligned = ease(clamp((p - 0.45) / 0.12));
+    // The ring fills, and then the sky of the phone moves onto the real one.
+    const aligned = ease(clamp((p - 0.55) / 0.12));
     return {
       time,
       center: scene ? starDirection(scene.star, time, home.observer).azimuthDeg : 180,
@@ -391,7 +392,7 @@ const chapters: Record<string, (p: number) => Partial<Target>> = {
       names: 0.2,
       milkyWay: 0.5,
       alignment: scene
-        ? { ...scene, offsetDeg: 12 - 12 * aligned, tap: clamp((p - 0.45) / 0.1) }
+        ? { ...scene, offsetDeg: 12 - 12 * aligned, progress: clamp((p - 0.3) / 0.24) }
         : null,
     };
   },
@@ -412,7 +413,7 @@ function alignmentScene(t: number): { star: number; constellation: number } | nu
   const key = `${Math.round(t / 3600)}:${home.observer.latitudeDeg}:${home.observer.longitudeDeg}`;
   if (sceneCache.key === key) return sceneCache.value;
   let value = null;
-  for (const id of ["Cyg", "Ori", "UMa", "Leo", "Sco", "Cas", "Gem", "Tau", "Peg", "Lyr"]) {
+  for (const id of ["Ori", "Cyg", "UMa", "Leo", "Sco", "Cas", "Gem", "Tau", "Peg", "Lyr"]) {
     const constellation = constellationIndex(id);
     // The brightest star of the lines: the smallest index, because the stars are sorted.
     const star = Math.min(...stars.constellations[constellation].lines.flat());
@@ -640,15 +641,19 @@ function readouts(name: string, t: number, target: Target, limit: number) {
     );
   } else if (name === "compass") {
     const a = target.alignment;
-    const error = a?.offsetDeg ?? 0;
-    setText("compass-heading", error > 0.05 ? `${error.toFixed(0)}° off` : "Aligned");
+    const progress = a?.progress ?? 0;
+    const star = (a && stars.names.get(a.star)) ?? "the star";
+    setText(
+      "compass-heading",
+      progress >= 1 ? "Locked" : progress > 0 ? "Hold still" : `Put ${star} in the ring`,
+    );
     setText(
       "compass-detail",
       !a
         ? ""
-        : error > 6
-          ? `The compass of the phone draws ${stars.constellations[a.constellation].name} in the wrong place (dashed).`
-          : `One tap on ${stars.names.get(a.star) ?? "a bright star"}, and the phone draws the sky where it is.`,
+        : progress >= 1
+          ? "The sky was 12° off."
+          : `The compass draws ${stars.constellations[a.constellation].name} in the wrong place (dashed).`,
     );
   } else if (name === "play") {
     const planets = visiblePlanets(t, place);

@@ -12,7 +12,7 @@
     <meta property="og:description" content="The night sky over the real horizon." />
     <meta
       property="og:image"
-      content="https://andiwand.github.io/almucantar/sternstunde/images/logo.svg"
+      content="https://andiwand.github.io/almucantar/sternstunde/images/preview.jpg"
     />
     <meta name="theme-color" content="#050916" />
     <link rel="icon" href="images/logo.svg" type="image/svg+xml" />
@@ -64,7 +64,8 @@
           <h2>Lines between the stars</h2>
           <p>
             All 88 constellations, with their lines and names, and 5000 stars down to the faintest
-            that the eye sees under a dark sky. Tap a star, and Sternstunde tells you its name.
+            that the eye sees under a dark sky. Put one in the ring, and its name and its night are
+            on the screen.
           </p>
           <div class="readout">
             <div class="big" id="const-name">–</div>
@@ -79,7 +80,8 @@
           <h2>Everything turns around one point</h2>
           <p>
             In the north, the sky turns around the celestial pole, next to Polaris. Stars rise in
-            the east and set in the west. Sternstunde shows when each one rises and sets.
+            the east and set in the west. Drag the night at the bottom of the app, from dusk to
+            dawn.
           </p>
           <div class="readout">
             <div class="big" id="turns-time">–</div>
@@ -136,14 +138,12 @@
 
       <section class="chapter" data-chapter="compass">
         <div class="card">
-          <p class="step"><span>07</span>The compass</p>
-          <h2>Align with a star</h2>
+          <p class="step"><span>07</span>Line up</p>
+          <h2>Put a star in the ring</h2>
           <p>
-            The compass of a phone is often wrong by 10° or more, so the phone draws the stars in
-            the wrong place. Tap one bright star, a planet, or the moon, and Sternstunde puts the
-            whole sky where it really is, also when the compass is far off. It also shows how far it
-            can trust the heading. On Android, tap a few more stars near the edges, and the lens
-            check fits the camera to the sky.
+            The compass of a phone is often wrong by 10° or more. Put a bright star in the ring, tap
+            once, and hold still for one and a half seconds. The whole sky then moves to its place.
+            No star? Use the moon, the line of the mountains, or a landmark.
           </p>
           <div class="readout">
             <div class="big" id="compass-heading">–</div>
@@ -184,13 +184,50 @@
       </section>
 
       <div class="rest" data-chapter="rest">
+        <section class="look">
+          <h2>The app</h2>
+          <p>The sky fills the screen, and what is in the ring has a name.</p>
+          <div class="phones">
+            <figure>
+              <img
+                src="images/app-main.webp"
+                alt="Sternstunde at night: Orion, with a star in the ring and its height over the night"
+                width="560"
+                height="1250"
+                loading="lazy"
+              />
+              <figcaption>What is in the ring, and until when it is up.</figcaption>
+            </figure>
+            <figure>
+              <img
+                src="images/app-search.webp"
+                alt="The search of Sternstunde: the stars and the planets that are up now"
+                width="560"
+                height="1250"
+                loading="lazy"
+              />
+              <figcaption>
+                What is up now, the highest first, in fists at the arm&#39;s length.
+              </figcaption>
+            </figure>
+            <figure>
+              <img
+                src="images/app-red.webp"
+                alt="Sternstunde with the red light"
+                width="560"
+                height="1250"
+                loading="lazy"
+              />
+              <figcaption>Red light, so your eyes stay used to the dark.</figcaption>
+            </figure>
+          </div>
+        </section>
+
         <section>
           <h2>Precise where it matters</h2>
           <p>
-            The stars come with their proper motion, the precession, the nutation, the aberration,
-            and the refraction; the planets and the moon come from Astronomy Engine. A star on the
-            screen is a few pixels large, so the astronomy is not the limit: the compass is, and
-            Sternstunde shows how good it is.
+            The stars are in the right place to a hundredth of a degree. The limit is the compass of
+            the phone, so Sternstunde shows when it is not sure.
           </p>
           <table>
             <tr>
@@ -206,6 +243,7 @@
               <td>elevation data of 90 m within 100 km, offline for a kept place</td>
             </tr>
           </table>
+          <p><a href="../methods/">How it works, in interactive figures</a></p>
           <p class="muted small">The sky on this page comes from the same code as the app.</p>
         </section>
 
@@ -221,13 +259,24 @@
             </div>
             <div class="tile">
               <h3>Android</h3>
-              <p>The native app, with the camera image, is in testing. It comes to Google Play.</p>
+              <p>
+                The native app, with the camera image, is on
+                <a href="https://play.google.com/store/apps/details?id=at.stefl.sternstunde"
+                  >Google Play</a
+                >, free and without ads.
+              </p>
             </div>
             <div class="tile">
               <h3>iOS</h3>
               <p>
-                The native app in SwiftUI, with the camera image, is in testing. It comes to the App
-                Store.
+                The native app is in testing and comes to the App Store. Until then, the web app
+                works in Safari.
+              </p>
+            </div>
+            <div class="tile">
+              <h3>For developers</h3>
+              <p>
+                The core is an open-source library: <a href="../developers/">examples and API</a>.
               </p>
             </div>
           </div>

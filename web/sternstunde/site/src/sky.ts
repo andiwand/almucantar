@@ -32,8 +32,8 @@ export interface Alignment {
   offsetDeg: number;
   /** The visibility of the phone frame, from 0 to 1. */
   alpha: number;
-  /** A ring that shows the tap on the star, from 0 to 1. */
-  tap: number;
+  /** The progress of the hold of "Line up", from 0 to 1. */
+  progress: number;
 }
 
 export interface Frame {
@@ -340,8 +340,8 @@ export class Sky {
 
   /**
    * The compass chapter: the frame of a phone around one constellation. The phone draws the
-   * constellation where its compass says (dashed, off by the error); after a tap on the star it
-   * moves onto the real stars.
+   * constellation where its compass says (dashed, off by the error). The ring around the real star
+   * fills, and then the drawn one moves onto the real stars.
    */
   private alignment(p: Panorama, f: Frame, a: Alignment) {
     const ctx = this.ctx;
@@ -391,7 +391,7 @@ export class Sky {
       ctx.beginPath();
       ctx.arc(gx, sy, 9, 0, Math.PI * 2);
       ctx.stroke();
-      // The arrow from the drawn star to the real star: the correction of the tap.
+      // The arrow from the drawn star to the real star: the correction of the hold.
       if (Math.abs(gx - sx) > 24) {
         const dir = Math.sign(sx - gx);
         ctx.beginPath();
@@ -403,24 +403,33 @@ export class Sky {
         ctx.stroke();
       }
     }
-    // The crosshair on the real star, and the ring of the tap.
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.8)";
-    ctx.lineWidth = 1.5;
+    // The ring on the real star, as in the app: it fills, then it has a check.
+    const r = 24;
+    ctx.lineCap = "round";
+    ctx.strokeStyle = "#fff";
+    ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.moveTo(sx - 18, sy);
-    ctx.lineTo(sx - 8, sy);
-    ctx.moveTo(sx + 8, sy);
-    ctx.lineTo(sx + 18, sy);
-    ctx.moveTo(sx, sy - 18);
-    ctx.lineTo(sx, sy - 8);
-    ctx.moveTo(sx, sy + 8);
-    ctx.lineTo(sx, sy + 18);
+    ctx.arc(sx, sy, r, 0, Math.PI * 2);
     ctx.stroke();
-    if (a.tap > 0 && a.tap < 1) {
-      ctx.strokeStyle = `rgba(255, 255, 255, ${1 - a.tap})`;
-      ctx.lineWidth = 2;
+    if (a.progress > 0) {
+      ctx.strokeStyle = "#ffc83d";
+      ctx.lineWidth = 7;
       ctx.beginPath();
-      ctx.arc(sx, sy, 10 + a.tap * 40, 0, Math.PI * 2);
+      ctx.arc(sx, sy, r, -Math.PI / 2, -Math.PI / 2 + a.progress * Math.PI * 2);
+      ctx.stroke();
+    }
+    if (a.progress >= 1) {
+      ctx.fillStyle = "#ffc83d";
+      ctx.beginPath();
+      ctx.arc(sx + 19, sy - 19, 11, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#1a1400";
+      ctx.lineWidth = 2.6;
+      ctx.lineJoin = "round";
+      ctx.beginPath();
+      ctx.moveTo(sx + 14, sy - 19);
+      ctx.lineTo(sx + 18, sy - 15);
+      ctx.lineTo(sx + 24, sy - 23);
       ctx.stroke();
     }
     ctx.restore();
