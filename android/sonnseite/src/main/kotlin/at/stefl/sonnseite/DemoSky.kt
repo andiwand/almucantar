@@ -9,6 +9,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.unit.dp
 import at.stefl.almucantar.core.Horizontal
 import at.stefl.almucantar.core.ScreenPoint
 import at.stefl.almucantar.core.View
@@ -25,8 +26,27 @@ import kotlin.math.min
  * colors, the same stars, and the same skyline, from the same random generator.
  */
 @Composable
-fun DemoSky(modifier: Modifier, view: View, sun: Horizontal) {
-    Canvas(modifier) { drawDemoSky(view, sun) }
+fun DemoSky(modifier: Modifier, view: View, sun: Horizontal, realSun: Boolean = false) {
+    Canvas(modifier) {
+        drawDemoSky(view, sun)
+        // The sun as the camera sees it, for the scenes of the alignment.
+        if (realSun)
+            screenPoint(view, sun)?.let {
+                val radius = 90.dp.toPx()
+                drawCircle(
+                    Brush.radialGradient(
+                        0f to Color.White,
+                        0.16f to Color(0xFFFFFBE8),
+                        0.35f to Color(0x80FFEBB0),
+                        1f to Color(0x00FFEBB0),
+                        center = it,
+                        radius = radius,
+                    ),
+                    radius,
+                    it,
+                )
+            }
+    }
 }
 
 /**

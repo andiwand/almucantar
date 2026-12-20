@@ -51,11 +51,17 @@ class SkyDay(val observer: Observer, val startUtc: Double, val endUtc: Double, z
             .filter { ((it.unixUtc - startUtc) % 3600.0) == 0.0 && it.position.altitudeDeg > -6 }
             .map { HourMark(it.position, formatHour(it.unixUtc, zone)) }
 
-    private val events = sunEvents(observer, startUtc, endUtc)
+    private val sunEvents = sunEvents(observer, startUtc, endUtc)
+
+    /** The sunrises and the sunsets: the part of the day (0 to 1) and the time. */
+    val events: List<Pair<Float, Double>> =
+        sunEvents.crossings.map {
+            ((it.unixUtc - startUtc) / (endUtc - startUtc)).toFloat() to it.unixUtc
+        }
 
     /** The sunrises and sunsets, as marks on the horizon ("↑ 07:37", "↓ 17:30"). */
     val horizonMarks: List<HourMark> =
-        events.crossings.map {
+        sunEvents.crossings.map {
             HourMark(
                 sunPosition(it.unixUtc, observer),
                 (if (it.rising) "↑ " else "↓ ") + formatTime(it.unixUtc, zone),
@@ -64,11 +70,11 @@ class SkyDay(val observer: Observer, val startUtc: Double, val endUtc: Double, z
 
     /** For example "↑ 04:53 · ↓ 21:00", or "Polar day". */
     val summary: String =
-        when (events.kind) {
+        when (sunEvents.kind) {
             DayKind.POLAR_DAY -> "Polar day: the sun does not set"
             DayKind.POLAR_NIGHT -> "Polar night: the sun does not rise"
             DayKind.NORMAL ->
-                events.crossings.joinToString(" · ") {
+                sunEvents.crossings.joinToString(" · ") {
                     (if (it.rising) "Sunrise " else "Sunset ") + formatTime(it.unixUtc, zone)
                 }
         }

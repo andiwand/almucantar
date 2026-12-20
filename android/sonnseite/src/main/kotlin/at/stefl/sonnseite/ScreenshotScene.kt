@@ -2,11 +2,11 @@ package at.stefl.sonnseite
 
 import at.stefl.almucantar.core.HeadingEstimate
 import at.stefl.almucantar.core.Quaternion
+import at.stefl.almucantar.shared.LineUpDemo
 import at.stefl.almucantar.shared.Place
 import at.stefl.almucantar.shared.PlaceSource
 import at.stefl.almucantar.shared.VIENNA
 import at.stefl.almucantar.shared.upright
-import java.time.Instant
 import java.time.ZoneId
 
 /**
@@ -17,17 +17,20 @@ import java.time.ZoneId
  */
 data class ScreenshotScene(
     val name: String,
-    /** The shown time. The app also uses it as "now", so the time panel opens on its date. */
+    /** The shown time. The app also uses it as "now". */
     val unixUtc: Double,
     val zone: ZoneId,
     /** The azimuth of the back camera, in degrees from true north. */
     val azimuthDeg: Double,
     /** How far the back camera points up, in degrees. */
     val pitchDeg: Double,
-    /** The error of the heading that the status card shows. */
+    /** The error of the heading that the compass shows. */
     val headingSigmaDeg: Double = 0.5,
-    val showTime: Boolean = false,
-    val alignMenu: Boolean = false,
+    val yearOpen: Boolean = false,
+    /** A sheet or the alignment over the sky. */
+    val over: Over? = null,
+    val lineUp: LineUpDemo? = null,
+    val firstStart: Boolean = false,
     /** The horizontal field of view in portrait, in degrees. */
     val fovDeg: Double = 65.0,
 ) {
@@ -38,9 +41,4 @@ data class ScreenshotScene(
 
     val estimate: HeadingEstimate
         get() = HeadingEstimate(0.0, headingSigmaDeg * headingSigmaDeg)
-
-    /** The minute of the local day of [unixUtc], for the time panel. */
-    val minuteOfDay: Int
-        get() =
-            Instant.ofEpochSecond(unixUtc.toLong()).atZone(zone).let { it.hour * 60 + it.minute }
 }

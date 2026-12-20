@@ -6,6 +6,25 @@ Each release has the tag `sonnseite-android-vX.Y.Z`. The rules are the same as i
 
 ## Unreleased
 
+- A new look: the sky has the whole screen. The place is at the top left, the compass at the top
+  right, and the time is in a panel at the bottom.
+- The day is a strip with the height of the sun. Drag it to go to another time. Pull the panel up to
+  see the year and to go to another day. "Now" goes back to the present.
+- The time when the sun is at your mark stands beside the mark. Tap it to see the whole year: from
+  when to when the sun is above your mark, and the two dates when it goes through it.
+- A new alignment: tap the compass, put the sun in the ring, and hold still. There is nothing else to
+  tap. The app takes the moon, a bright planet, the mountains, or a landmark if it cannot use the
+  sun. If the camera cannot find the target, you tap "It's in the ring". "Undo" goes back to the
+  direction before.
+- The compass is yellow when it needs an alignment, and it tells the error in minutes of the sun. The
+  path is then a soft band, and the time at your mark is rounded.
+- The first start asks where you are, and it asks for a permission only after your tap.
+- The settings are in the panel of the place. You can switch off the paths of the longest and the
+  shortest day. The lens check is now under "Camera lens, privacy, sources", and also the old
+  alignment, as "Line up with a tap".
+- The time at your mark also tells when the sun is behind the mountains.
+- The strips work with a screen reader and with a keyboard.
+
 ## 0.6.0 - 2026-12-19
 
 - The sky points in the right direction after you leave the app and open it again. Before, it could be
