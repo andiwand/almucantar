@@ -5,6 +5,8 @@ The changes in the iOS app Sonnseite that a user notices. Each release has the t
 
 ## Unreleased
 
+## 0.4.0 - 2026-12-20
+
 - A new frame for the sky: the place is at the top left, the compass at the top right, and the time at the
   bottom. The menus and the two rows of buttons are gone.
 - The day is a strip with the height of the sun. Drag it to choose a time, or tap "Now". Pull the panel up
