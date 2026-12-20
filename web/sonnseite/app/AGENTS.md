@@ -10,7 +10,7 @@ npm workspace `web/` (see [`../AGENTS.md`](../../AGENTS.md)). GitHub Pages serve
 | Path            | What                                                                                                   |
 | --------------- | ------------------------------------------------------------------------------------------------------ |
 | `src/main.ts`   | The app: the markup of the screens, state, the frame (projection and drawing), the strips, the sheets. |
-| `src/mark.ts`   | The text of the bubble at the mark.                                                                    |
+| `src/mark.ts`   | The text of the bar above the dock: the answer for the mark.                                           |
 | `src/year.ts`   | The answer for the whole year: the seasons with the sun above the mark.                                |
 | `src/style.css` | The colors of the day and the answer. The frame is `@almucantar/web-shared/frame.css`.                 |
 | `public/`       | The manifest, the icon (`assets/sonnseite-logo.svg`), and the service worker.                          |
@@ -35,7 +35,10 @@ npm run format:check -w sonnseite/app
   `deviceorientation` with `webkitCompassHeading` (iOS, after a permission prompt). Both are
   magnetic, so the heading offset starts at the declination, and "Line up" corrects it through the
   heading filter of the core (`lineUp.ts`, `aimHold.ts`, and `heading.ts` of the shared package).
-- The browser gives no camera calibration, so the field of view is a slider ("Camera lens").
+- The browser gives no camera calibration, so the field of view is a slider ("Camera lens" in the
+  settings, behind the gear).
+- Nothing moves by itself: the bar `#answer` and the dock keep their size and their place while the
+  phone turns, the time changes, or the terrain arrives. Only a pull or a tap on the dock opens `#fold`.
 - Without sensors (a computer), the user drags or uses the arrow keys to look around.
 - The app asks for a permission only after a tap: the location and the sensors at the first start,
   the camera at the camera button or at "Line up".

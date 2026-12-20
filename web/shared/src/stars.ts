@@ -1,5 +1,6 @@
 // The star data of sternstunde (assets/stars/stars.json, made by scripts/stars/build_stars.py): the
-// stars as typed columns for the core, their names, and the constellations. And how a star looks:
+// stars as typed columns for the core, their names, the constellations, the galaxies, nebulae, and
+// star clusters, and the facts. And how a star looks:
 // its size from the magnitude, its color from the B-V color index, and the faintest magnitude that
 // the eye sees in a sky of a given darkness. The app and the website of sternstunde use this module.
 
@@ -16,10 +17,33 @@ export interface StarsJson {
     mag: number[];
     bv: number[];
     hr: number[];
+    ly: number[];
   };
   names: [number, string][];
   constellations: { id: string; name: string; label: [number, number]; lines: number[][] }[];
+  objects: SkyObject[];
+  facts: Record<string, Fact[]>;
   attribution: string;
+}
+
+/** A label and a short text, for example ["Age", "about 240 million years"]. */
+export type Fact = [label: string, text: string];
+
+/** A galaxy, a nebula, or a star cluster. */
+export interface SkyObject {
+  /** The number in a catalogue, for example "M31". */
+  id: string;
+  name: string;
+  /** "Galaxy", "Nebula", or "Star cluster". */
+  kind: string;
+  /** The id of the constellation. */
+  con: string;
+  /** The position (J2000) and the largest width, in degrees. */
+  ra: number;
+  dec: number;
+  mag: number;
+  size: number;
+  facts: Fact[];
 }
 
 export interface Constellation {
@@ -44,9 +68,15 @@ export interface Stars {
   bv: Float32Array;
   /** The number of each star in the Bright Star Catalogue (HR). */
   hr: Int32Array;
+  /** The distance in light years, or 0 if it is not known well. */
+  ly: Float64Array;
   /** The proper name of a star, by its index. */
   names: Map<number, string>;
   constellations: Constellation[];
+  /** Sorted by magnitude, the brightest first. */
+  objects: SkyObject[];
+  /** The facts that are written by hand, by the name of the thing. */
+  facts: Map<string, Fact[]>;
   attribution: string;
 }
 
@@ -63,6 +93,7 @@ export function decodeStars(json: StarsJson): Stars {
     mag: Float32Array.from(s.mag),
     bv: Float32Array.from(s.bv),
     hr: Int32Array.from(s.hr),
+    ly: Float64Array.from(s.ly),
     names: new Map(json.names),
     constellations: json.constellations.map((c) => ({
       id: c.id,
@@ -71,6 +102,8 @@ export function decodeStars(json: StarsJson): Stars {
       labelDecDeg: c.label[1],
       lines: c.lines,
     })),
+    objects: json.objects,
+    facts: new Map(Object.entries(json.facts)),
     attribution: json.attribution,
   };
 }

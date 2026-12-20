@@ -16,7 +16,10 @@ test("the button says the error, or that there is no direction yet", () => {
   });
   const label = () => {
     button.update(null);
-    return page.element("compass").innerHTML.match(/<span>(.*)<\/span>/)?.[1];
+    return page
+      .element("compass")
+      .innerHTML.match(/<span>(.*)<\/span>/)?.[1]
+      .replace(/<\/?i>/g, "");
   };
   expect(label()).toBe("Line up · no direction yet");
   heading.sigmaDeg = 15;

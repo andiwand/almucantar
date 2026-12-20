@@ -6,6 +6,14 @@ same as in `core/CHANGELOG.md`.
 
 ## Unreleased
 
+- The panel at the bottom keeps its size and its place while the phone turns or the time changes. The
+  open panel, too. "Now" comes and goes in its own place.
+- The answer is in a bar above the panel, and no longer in a box beside the mark. A tap on it shows the
+  whole year, as before.
+- A new button at the top right opens the settings. Before, they were behind the place. The sheet of the
+  place now has only the place.
+- The sky below high mountains has no gap.
+
 ## 0.5.0 - 2026-12-20
 
 - A new design. The sky fills the screen, with a small set of buttons: the place, the compass, and

@@ -1,10 +1,8 @@
-// The text of the bubble at the mark. Pure functions.
+// The texts of the bar above the dock: when the sun is at the mark. Pure functions.
 
 export interface MarkText {
   title: string;
   text: string;
-  /** True for a title that is not an exact time. */
-  small: boolean;
 }
 
 export function markText(o: {
@@ -18,7 +16,7 @@ export function markText(o: {
   time(unixS: number): string;
 }): MarkText {
   const { crossing, roughMinutes } = o;
-  if (!crossing) return { title: "No sun here", text: "on this day", small: true };
+  if (!crossing) return { title: "No sun here", text: "on this day" };
   // A sun that nobody sees comes before the error of its time.
   const unseen =
     crossing.altitudeDeg < 0
@@ -34,7 +32,6 @@ export function markText(o: {
         (roughMinutes <= 90
           ? `${Math.round(roughMinutes)} min either way`
           : "the compass is too rough"),
-      small: true,
     };
   }
   const above = crossing.altitudeDeg - o.markAltitudeDeg;
@@ -45,5 +42,5 @@ export function markText(o: {
       : above > 0
         ? "sun above your mark"
         : "sun below your mark");
-  return { title: o.time(crossing.unixUtc), text, small: false };
+  return { title: o.time(crossing.unixUtc), text };
 }

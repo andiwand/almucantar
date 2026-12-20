@@ -17,6 +17,8 @@ export interface YearStripDeps {
 }
 
 export interface YearStrip {
+  /** True while the user drags the strip. */
+  readonly dragging: boolean;
   render(): void;
 }
 
@@ -94,6 +96,9 @@ export function setupYearStrip(deps: YearStripDeps): YearStrip {
     0,
   );
   return {
+    get dragging() {
+      return strip.dragging;
+    },
     render() {
       const { latitudeDeg, longitudeDeg } = deps.observer();
       // The app can stay open over midnight.

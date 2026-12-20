@@ -59,7 +59,7 @@ export function setupSheet(element: HTMLElement, onClose: () => void = () => {})
 
 /**
  * The dock: a vertical pull that starts anywhere on it, also on its strip. The grab handle has its
- * own pull. A pull that starts on a button is not a tap on the button.
+ * own pull, and the open part (`.fold`) scrolls. A pull that starts on a button is not a tap on the button.
  */
 export function onDockPull(dock: HTMLElement, pull: (up: boolean) => void) {
   let start: { x: number; y: number } | null = null;
@@ -67,8 +67,8 @@ export function onDockPull(dock: HTMLElement, pull: (up: boolean) => void) {
   let pulled = false;
   dock.addEventListener("pointerdown", (e) => {
     pulled = vertical = false;
-    const onGrip = (e.target as HTMLElement | null)?.closest?.(".grip");
-    start = onGrip ? null : { x: e.clientX, y: e.clientY };
+    const own = (e.target as HTMLElement | null)?.closest?.(".grip, .fold");
+    start = own ? null : { x: e.clientX, y: e.clientY };
   });
   window.addEventListener("pointermove", (e) => {
     if (!start) return;

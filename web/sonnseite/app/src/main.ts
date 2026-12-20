@@ -33,15 +33,15 @@ import type { StoredPlace } from "@almucantar/web-shared/place";
 import { PLACE_PANEL_HTML, setupPlacePanel } from "@almucantar/web-shared/placePanel";
 import type { PanelStart } from "@almucantar/web-shared/placePanel";
 import { CameraView, Sensors } from "@almucantar/web-shared/sensors";
+import { PLACE_SHEET_HTML, placeSource, setupPlaceSheet } from "@almucantar/web-shared/placeSheet";
 import {
+  SETTINGS_BUTTON_HTML,
   TERRAIN_SWITCH,
-  lensSheetHtml,
-  placeSheetHtml,
-  placeSource,
-  setupPlaceSheet,
+  settingsSheetHtml,
+  setupSettings,
   setupSwitch,
   switchRow,
-} from "@almucantar/web-shared/placeSheet";
+} from "@almucantar/web-shared/settingsSheet";
 import { onDockPull, onPull, setupSheet } from "@almucantar/web-shared/sheet";
 import { PLANETS } from "@almucantar/web-shared/stars";
 import { Strip, drawCurve, drawLabels } from "@almucantar/web-shared/strip";
@@ -69,26 +69,35 @@ const almucantar = await load();
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
 $("ui").innerHTML = `
-<div class="top-bar frame">
+<div class="top-bar apart frame">
   <button id="place" class="pill">${icon("pin")}<span id="place-name"></span></button>
-  ${COMPASS_HTML}
+  ${COMPASS_HTML}${SETTINGS_BUTTON_HTML}
 </div>
-<button id="answer" class="glass frame hidden"></button>
+<div id="column" class="frame">
+<button id="answer" class="glass">${icon("mark")}<span><b id="answer-time" class="line">…</b><span id="answer-text" class="line">…</span></span>${icon("chevron")}</button>
 <div id="dock" class="glass">
   <button id="pull" class="grip" aria-label="The year" aria-expanded="false"></button>
   <div class="dock-head">
-    <div class="grow"><span id="time" class="time"></span><span id="date" class="soft"></span></div>
-    <button id="now" class="now hidden">Now</button>
+    <div class="grow"><span id="time" class="time line"></span><span id="date" class="soft line"></span></div>
+    <button id="now" class="now away">Now</button>
     <button id="camera-button" class="round" aria-label="Camera" aria-pressed="false">${icon("camera")}</button>
   </div>
   <canvas id="day-strip" class="strip"></canvas>
-  <canvas id="year-strip" class="strip hidden"></canvas>
+  <div id="fold" class="fold hidden">
+    <canvas id="year-strip" class="strip"></canvas>
+    <p id="day-sun" class="soft line"></p>
+    <p id="day-terrain" class="soft line"></p>
+  </div>
+</div>
 </div>
 ${LINE_UP_HTML}
 ${firstStartHtml("The sun takes a different path in every place.")}
 <div id="scrim" class="hidden"></div>
-${placeSheetHtml(TERRAIN_SWITCH + switchRow("guides-on", "Longest and shortest day"))}
-${lensSheetHtml("the sun", "")}
+${PLACE_SHEET_HTML}
+${settingsSheetHtml({
+  view: TERRAIN_SWITCH + switchRow("guides-on", "Longest and shortest day"),
+  tap: "the sun",
+})}
 <section id="year-sheet" class="sheet hidden" role="dialog" aria-label="The sun at your mark" tabindex="-1">
   <button class="grip" aria-label="Close"></button>
   <h2>The sun at your mark</h2>
@@ -168,9 +177,9 @@ function terrainStatus(): string {
     case "failed":
       return `Not loaded yet: ${s.message}`;
     case "ready":
-      return s.missing ? `${s.missing} tiles are missing` : "";
+      return s.missing ? `${s.missing} tiles are missing` : "Loaded";
     default:
-      return "";
+      return "…";
   }
 }
 
@@ -287,7 +296,7 @@ function computeDay(): Day {
 function currentView(): View {
   const width = canvas.clientWidth;
   const height = canvas.clientHeight;
-  const fov = camera.on ? placeSheet.fovDeg : width < height ? 60 : 90;
+  const fov = camera.on ? settings.fovDeg : width < height ? 60 : 90;
   const q = sensors.deviceToEnu;
   return {
     deviceToEnu: q ?? upright(dragAzimuth, dragPitch),
@@ -365,7 +374,7 @@ function drawMoon(view: View, moon: MoonAt, sun: Horizontal, x: number, y: numbe
 
 /**
  * Draws the terrain horizon: a line, and in the sky view (without the camera) a fill below
- * it. The fill is a band down to 10° below the terrain, in steps of 1° of azimuth.
+ * it. The fill is a band down to 10° below the terrain and the horizon, in steps of 1° of azimuth.
  */
 function drawTerrain(view: View, profile: HorizonProfile) {
   const line = terrainLine(almucantar, profile, 1);
@@ -377,8 +386,11 @@ function drawTerrain(view: View, profile: HorizonProfile) {
       const corners = [
         line[i],
         line[i + 1],
-        { azimuthDeg: line[i + 1].azimuthDeg, altitudeDeg: line[i + 1].altitudeDeg - 10 },
-        { azimuthDeg: line[i].azimuthDeg, altitudeDeg: line[i].altitudeDeg - 10 },
+        {
+          azimuthDeg: line[i + 1].azimuthDeg,
+          altitudeDeg: Math.min(line[i + 1].altitudeDeg, 0) - 10,
+        },
+        { azimuthDeg: line[i].azimuthDeg, altitudeDeg: Math.min(line[i].altitudeDeg, 0) - 10 },
       ].map((h) => almucantar.project(view, h));
       if (!corners.every((p) => p.valid)) continue;
       corners.forEach((p, k) =>
@@ -592,22 +604,22 @@ function draw(
   ctx.shadowBlur = 0;
 }
 
-// --- The answer at the mark ---------------------------------------------------------------------
+// --- The answer for the mark ---------------------------------------------------------------------
 
 const answer = $("answer");
 let answerKey = "";
 
+/** The bar above the dock. Its size and its place are fixed, only the two texts change. */
 function showAnswer(
-  view: View,
   center: Horizontal,
   crossing: AzimuthCrossing | null,
   unsure: boolean,
   perDegree: number,
 ) {
   const profile = terrainProfile();
-  const { title, text, small } =
+  const { title, text } =
     Math.abs(center.altitudeDeg) > MAX_MARK_ALTITUDE_DEG
-      ? { title: "Aim at the sky", text: "to see when the sun gets there", small: true }
+      ? { title: "Aim at the sky", text: "to see when the sun gets there" }
       : markText({
           crossing: crossing && {
             unixUtc: crossing.unixUtc,
@@ -622,34 +634,11 @@ function showAnswer(
           time: (t) => clock.hhmm(t),
         });
   const key = [title, text].join("|");
-  if (key !== answerKey) {
-    answerKey = key;
-    answer.innerHTML = `<span><b class="${small ? "small" : ""}">${title}</b><span>${text}</span></span>${icon("chevron")}`;
-    answer.setAttribute("aria-label", `${title}, ${text}. Show the whole year`);
-    answer.classList.remove("hidden");
-  }
-  // The bubble is next to the point of the path, but always on the screen.
-  const { cx, cy, width, height } = view.camera;
-  const p =
-    crossing && crossing.sun.altitudeDeg >= 0 ? almucantar.project(view, crossing.sun) : null;
-  const at = p?.valid ? p.point : { x: cx, y: cy };
-  const [bw, bh] = [answer.offsetWidth, answer.offsetHeight];
-  const dock = $("dock").getBoundingClientRect();
-  const beside = dock.width < width * 0.6;
-  const bottom = beside ? height - bh - 12 : dock.top - bh - 10;
-  let x = at.x + 18;
-  let y = at.y - bh * 0.6;
-  if (x + bw > width - 10) x = at.x - 18 - bw;
-  if (x < 10) {
-    // A narrow screen: above the point.
-    x = Math.min(width - bw - 10, Math.max(10, at.x - bw / 2));
-    y = at.y - bh - 18;
-  }
-  y = Math.min(bottom, Math.max(68, y));
-  // It does not cover the mark.
-  if (x < cx + 24 && x + bw > cx - 24 && y < cy + 24 && y + bh > cy - 24)
-    y = at.y <= cy ? Math.max(68, cy - 30 - bh) : Math.min(bottom, cy + 30);
-  answer.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+  if (key === answerKey) return;
+  answerKey = key;
+  setText("answer-time", title);
+  setText("answer-text", text);
+  answer.setAttribute("aria-label", `${title}, ${text}. Show the whole year`);
 }
 
 // --- The strips ---------------------------------------------------------------------------------
@@ -683,7 +672,7 @@ const yearStrip = setupYearStrip({
 });
 
 function showYearStrip(open: boolean) {
-  $("year-strip").classList.toggle("hidden", !open);
+  $("fold").classList.toggle("hidden", !open);
   $("pull").setAttribute("aria-expanded", String(open));
 }
 onDockPull($("dock"), showYearStrip);
@@ -726,19 +715,19 @@ function frame() {
   tapMode.check(camera.on && clock.isNow && !lineUp.active);
 
   if (!lineUp.active) {
-    showAnswer(view, center, crossing, unsure, perDegree);
+    showAnswer(center, crossing, unsure, perDegree);
     setText("time", clock.hhmm(time));
     setText("date", clock.date(time));
-    $("now").classList.toggle("hidden", clock.isNow);
+    $("now").classList.toggle("away", clock.isNow);
+    setText("day-sun", d.summary);
+    setText("day-terrain", overTerrain(d));
+    $("day-terrain").classList.toggle("hidden", !terrainOn);
     const minute = clock.minute;
     dayStrip.render(minute, d.key);
     yearStrip.render();
-    // On a low screen, the dock is on the side away from the sun.
-    const s = almucantar.project(view, sun);
-    if (s.valid && Math.abs(s.point.x - view.camera.cx) > 60)
-      $("dock").classList.toggle("right", s.point.x < view.camera.cx);
   }
-  if (placeSheet.sheet.open) showPlaceSheet(d);
+  if (placeSheet.open) showPlaceSheet(d);
+  if (settings.sheet.open) setText("terrain-status", terrainStatus());
   requestAnimationFrame(frame);
 }
 
@@ -935,15 +924,20 @@ $("now").addEventListener("click", () => clock.setNow());
 const placeSheet = setupPlaceSheet({
   panel: () => placePanel,
   useLocation: () => void useLocation(),
-  tapAlign: () => void startTapAlignment(),
-  fovKey: "sonnseite-fov",
 });
+const settings = setupSettings("sonnseite-fov", () => void startTapAlignment());
+$("settings").addEventListener("click", () => settings.sheet.show());
+
+/** The times over the terrain. The line keeps its space until the terrain is there. */
+function overTerrain(d: Day): string {
+  if (d.terrainSummary) return d.terrainSummary;
+  return terrain.state.kind === "failed" ? "The mountains are not loaded yet" : "…";
+}
 
 function showPlaceSheet(d: Day) {
   setText("sheet-place", placeLabel(place));
   setText("sheet-source", placeSource(place));
-  setText("sheet-day", [d.summary, d.terrainSummary].filter(Boolean).join(". "));
-  setText("terrain-status", terrainStatus());
+  setText("sheet-day", terrainOn ? `${d.summary}\n${overTerrain(d)}` : d.summary);
 }
 
 setupSwitch("terrain-on", TERRAIN_SETTING, terrainOn, (on) => {

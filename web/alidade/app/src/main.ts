@@ -30,7 +30,7 @@ import { milkyWayDust } from "@almucantar/web-shared/milkyway";
 import { discCoverage, drawPhoto, lensSpanDeg } from "@almucantar/web-shared/photo";
 import type { PhotoFrame, PhotoTrack } from "@almucantar/web-shared/photo";
 import { probablePlace } from "@almucantar/web-shared/place";
-import { PRIVACY_ROW } from "@almucantar/web-shared/placeSheet";
+import { settingsSheetHtml, setupSettings } from "@almucantar/web-shared/settingsSheet";
 import { setupSheet } from "@almucantar/web-shared/sheet";
 import { decodeStars, limitingMagnitude } from "@almucantar/web-shared/stars";
 import type { Stars, StarsJson } from "@almucantar/web-shared/stars";
@@ -111,8 +111,8 @@ $("ui").innerHTML = `
   <div id="countdown" class="glass frame"><b id="count-value"></b><span id="count-text"></span></div>
   <div id="dock" class="glass">
     <div class="dock-head">
-      <div class="grow"><span id="live-time" class="time"></span><span id="live-date" class="soft"></span></div>
-      <button id="live-now" class="now hidden">Now</button>
+      <div class="grow"><span id="live-time" class="time line"></span><span id="live-date" class="soft line"></span></div>
+      <button id="live-now" class="now away">Now</button>
       <button id="camera-button" class="round" aria-label="Camera" aria-pressed="false">${icon("camera")}</button>
     </div>
     <canvas id="live-strip" class="strip"></canvas>
@@ -124,6 +124,7 @@ ${firstStartHtml("Alidade shows what rises over the mountains of your place, and
 ${sheetHtml("word-sheet", "Change the plan")}
 ${sheetHtml("kept-sheet", "Kept shots and places")}
 ${sheetHtml("details-sheet", "The shot")}
+${settingsSheetHtml({ sources: '<span id="credits"></span>' })}
 <div id="message" class="glass hidden" role="status"></div>`;
 
 const page = $("page");
@@ -131,6 +132,8 @@ const mapCard = $("map-card");
 const wordSheet = setupSheet($("word-sheet"));
 const keptSheet = setupSheet($("kept-sheet"));
 const detailsSheet = setupSheet($("details-sheet"));
+const settings = setupSettings("alidade-fov");
+const sheets = [wordSheet, keptSheet, detailsSheet, settings.sheet];
 
 // --- State --------------------------------------------------------------------------------------
 
@@ -160,7 +163,6 @@ const STATE_KEY = "alidade-state-v2";
 const EYE_HEIGHT_M = 1.6;
 const LINE_DISTANCE_M = 30_000;
 const GRID_ZOOM = 11;
-const FOV_KEY = "alidade-fov";
 /** The name of a spot that follows the phone. The page shows it only while the app can look. */
 const HERE = "where I am";
 
@@ -328,7 +330,7 @@ type Screen =
 let stack: Screen[] = [];
 
 function go(screen: Screen) {
-  for (const sheet of [wordSheet, keptSheet, detailsSheet]) sheet.hide();
+  for (const sheet of sheets) sheet.hide();
   stack.push(screen);
   history.pushState(stack.length, "");
   render();
@@ -339,13 +341,13 @@ function go(screen: Screen) {
 window.addEventListener("popstate", (e) => {
   const length = typeof e.state === "number" ? e.state : 1;
   if (length < stack.length) stack.length = Math.max(1, length);
-  for (const sheet of [wordSheet, keptSheet, detailsSheet]) sheet.hide();
+  for (const sheet of sheets) sheet.hide();
   render();
 });
 for (const id of ["map-back", "shot-back", "live-back"])
   $(id).addEventListener("click", () => history.back());
 window.addEventListener("keydown", (e) => {
-  const sheet = wordSheet.open || keptSheet.open || detailsSheet.open;
+  const sheet = sheets.some((s) => s.open);
   if (e.key === "Escape" && !e.defaultPrevented && !sheet && stack.length > 1) {
     // The alignment has its own Escape.
     if (!document.body.classList.contains("lining-up")) history.back();
@@ -456,12 +458,13 @@ function home() {
     )
     .join("");
   page.innerHTML = `
-    <div class="home-head">${round("kept", "Kept shots and places", "bookmark")}</div>
+    <div class="home-head">${round("kept", "Kept shots and places", "bookmark")}${round("settings", "Settings", "gear")}</div>
     <h1 class="sentence">${parts}.</h1>
     ${old ? '<p class="note">This is your last location. <button class="small" id="look-again">Use my location</button></p>' : ""}
     <div id="status" class="note"></div>
     <div id="answer"></div>`;
   on("#kept", openKept);
+  on("#settings", openSettings);
   on("#look-again", () => void useLocation());
   on("[data-word]", (el) => openWord(el.dataset.word as WordId));
   // The first start asks for the place.
@@ -892,9 +895,7 @@ function openKept() {
           <button class="round" data-remove="${i}" aria-label="Remove ${escape(p.name)}">${icon("trash")}</button></div>`,
       )
       .join("")}
-    ${kept.places.length ? "" : `<p class="soft">Keep a spot or a landmark on its map.</p>`}
-    <h3>This app</h3>
-    ${row('id="lens"', "lens", "Camera lens, privacy, sources")}`;
+    ${kept.places.length ? "" : `<p class="soft">Keep a spot or a landmark on its map.</p>`}`;
   const body = $("kept-sheet-body");
   const place = (el: HTMLElement, name: string) => kept.places[Number(el.dataset[name])];
   on("[data-from]", (el) => (keptSheet.hide(), setSpot({ ...place(el, "from") })), body);
@@ -907,7 +908,6 @@ function openKept() {
     },
     body,
   );
-  on("#lens", () => (keptSheet.hide(), openLens()), body);
   on(
     "[data-remove]",
     (el) => {
@@ -1793,26 +1793,11 @@ function openDetails() {
   detailsSheet.show();
 }
 
-/** "Camera lens, privacy, sources", from the sheet of the kept shots and places. */
-function openLens() {
-  const body = $("details-sheet-body");
-  body.innerHTML = `<h2>Camera lens</h2>
-    <label><span class="soft">If the live view fits in the middle of the camera image but not at its edges, change the field of view: <b id="fov-label">${fovDeg()}°</b></span>
-      <input id="fov" type="range" min="40" max="100" value="${fovDeg()}" /></label>
-    <h3>Privacy</h3>
-    ${PRIVACY_ROW}
-    <h3>Sources</h3>
-    <p class="soft">Terrain: <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener">Terrain Tiles on AWS</a>
-      (<a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">sources and attribution</a>).
-      Map: Natural Earth. <span id="credits"></span></p>`;
-  $("credits").textContent = stars?.attribution ?? "";
-  $("fov").addEventListener("input", (e) => {
-    localStorage.setItem(FOV_KEY, (e.target as HTMLInputElement).value);
-    $("fov-label").textContent = `${fovDeg()}°`;
-  });
-  detailsSheet.show();
+/** The gear of the start page: the lens of the camera, the privacy, and the sources. */
+function openSettings() {
+  void loadStars().then(() => ($("credits").textContent = stars?.attribution ?? ""));
+  settings.sheet.show();
 }
-const fovDeg = () => Number(localStorage.getItem(FOV_KEY)) || 65;
 
 /** Shares the photo with the time and the spot, or copies the text. */
 async function share(shot: Shot, t: number, focal: number, horizon: Horizon | null) {
@@ -1861,7 +1846,7 @@ const live = setupLive({
   accuracyM: () => here?.accuracyM ?? Infinity,
   askLocation: readLocation,
   format: (t, at, parts) => formatTime(t, zoneAt(at), parts),
-  fovDeg,
+  fovDeg: () => settings.fovDeg,
 });
 
 async function liveScreen(shot: Shot) {

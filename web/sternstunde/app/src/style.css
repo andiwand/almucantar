@@ -12,54 +12,168 @@ body {
   background: #050916;
 }
 
+/* The dock: three lines, the time, the strip, and the open part. Each height is fixed. */
 #name {
-  display: block;
-  width: 100%;
+  align-self: stretch;
   padding: 0;
   border: 0;
   background: none;
   text-align: left;
 }
 #name b {
-  display: block;
-  font-size: 1.45rem;
-  line-height: 1.2;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  font-size: 1.3rem;
+  line-height: 1.25;
 }
-#name span {
-  display: block;
-  /* A long text takes a second line, and does not go below the buttons. */
-  white-space: normal;
-  text-wrap: balance;
+/* The cross comes and goes beside the two lines, so the name and the height do not change. */
+#object-row {
+  position: relative;
+}
+#object-lines {
+  cursor: pointer;
+}
+#object-row.held #object-lines {
+  padding-right: 54px;
+}
+#let-go {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  width: 36px;
+  min-width: 0;
+  height: 36px;
+  min-height: 0;
+  transform: translateY(-50%);
+}
+/* The circle is small, so it does not touch the camera button. The place for the finger is not. */
+#let-go::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
 }
 .time-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  min-height: 34px;
+  height: max(34px, 2.1rem);
   margin-top: 4px;
 }
 .time-row b {
+  display: inline-block;
+  margin-right: 9px;
   font-variant-numeric: tabular-nums;
 }
 .time-row .now {
+  flex: none;
   min-height: 34px;
   padding: 2px 15px;
 }
 #night-strip {
   height: 74px;
 }
-
-#object-curve {
-  display: block;
-  width: 100%;
-  height: min(170px, 26vh);
-  margin-top: 10px;
+#dock > .fold {
+  flex-basis: 19rem;
+  margin-top: 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.13);
+}
+#details-slot {
+  position: relative;
+}
+#no-details {
+  position: absolute;
+  inset: 0;
+  margin: 12px 0;
+}
+#details dl {
+  margin: 0;
+}
+#details dl div {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 10px;
+  padding: 7px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.13);
+}
+#details dt {
+  flex: none;
+  width: 5.1rem;
+  color: var(--soft);
+}
+/* If the value has no space beside its name, it is below it. This comes from the size of the
+   screen and of the text, not from the value. */
+#details dd {
+  flex: 1 1 13.5rem;
+  min-width: 0;
+  margin: 0;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* The direction in words and in degrees. */
+#details #fact-where {
+  height: 2.8em;
+  white-space: normal;
+}
+#about .ic {
+  transform: rotate(90deg);
+}
+#about[aria-expanded="true"] .ic {
+  transform: rotate(-90deg);
+}
+#about:disabled,
+#best:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+/* The space of four facts, so the button and the year below them keep their place. */
+#about-facts {
+  min-height: calc(4 * (1.4rem + 15px) + 2.8rem);
+}
+#details #about-facts dt {
+  width: 7.4rem;
+}
+#details #about-facts dd {
+  flex-basis: 10.2rem;
+  height: auto;
+  white-space: normal;
+}
+#best {
+  margin: 12px 0 10px;
 }
 #year-strip {
   height: 62px;
+}
+/* A narrow screen or a large text: a line that can be long has the space of two. */
+@media (max-width: 22rem), (max-height: 520px) and (max-width: 48rem) {
+  #object-when {
+    height: 2.8em;
+    white-space: normal;
+  }
+  #details dd {
+    height: 2.8em;
+    white-space: normal;
+  }
+  #about-facts {
+    min-height: calc(4 * (2.8rem + 15px) + 1.4rem);
+  }
+  .time-row b {
+    margin-right: 5px;
+  }
+  .time-row .soft {
+    font-size: 0.85em;
+  }
+  .time-row .now {
+    padding: 2px 11px;
+  }
+}
+@media (max-height: 520px) {
+  #name b {
+    font-size: 1.25rem;
+  }
+  #night-strip {
+    height: 62px;
+  }
 }
 
 /* The search fills the screen. */

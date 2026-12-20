@@ -7,42 +7,73 @@ body {
   background: #4f86c6;
 }
 
-/* The answer sits at the mark. */
-#answer {
+/* The column at the bottom: the answer for the mark, and the dock below it. */
+#column {
   position: fixed;
-  z-index: 1;
-  top: 0;
-  left: 0;
+  z-index: 2;
+  left: 50%;
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  width: min(440px, calc(100% - 24px));
+  max-height: calc(
+    100% - max(82px, 3.9rem) - env(safe-area-inset-top) - env(safe-area-inset-bottom)
+  );
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+#column #dock {
+  position: static;
+  transform: none;
+  width: 100%;
+  min-height: 0;
+  max-height: none;
+}
+#answer {
+  flex: none;
   display: flex;
   align-items: center;
-  gap: 8px;
-  max-width: calc(100% - 20px);
-  min-height: 58px;
-  padding: 7px 10px 8px 15px;
-  border-radius: 20px;
+  gap: 12px;
+  padding: 8px 14px 9px 16px;
+  border-radius: 24px;
   text-align: left;
 }
-#answer b {
-  display: block;
-  font-size: 1.7rem;
-  line-height: 1.15;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
+#answer > span {
+  flex: 1;
+  min-width: 0;
 }
-#answer b.small {
-  font-size: 1.1rem;
-  line-height: 1.4;
+#answer b {
+  font-size: 1.125rem;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
 }
 #answer span span {
-  display: block;
-  font-size: 0.84rem;
-  line-height: 1.25;
+  font-size: 0.88rem;
+  line-height: 1.3;
   color: var(--soft);
 }
-#answer .ic {
+#answer .ic:first-child {
+  width: 26px;
+  height: 26px;
+}
+#answer .ic:last-child {
   width: 17px;
   height: 17px;
   opacity: 0.7;
+}
+#fold p {
+  margin: 3px 0 0;
+  font-variant-numeric: tabular-nums;
+}
+/* A narrow screen or a large text: each line has the space of two. */
+@media (max-width: 22rem), (max-height: 520px) and (max-width: 48rem) {
+  #fold p {
+    height: 2.8em;
+    white-space: normal;
+  }
+}
+#sheet-day {
+  white-space: pre-line;
 }
 
 #year-strip {
@@ -66,4 +97,27 @@ body {
 #year-text {
   font-size: 1.05rem;
   margin: 6px 0 16px;
+}
+
+/* A low screen: the column is at the left. */
+@media (max-height: 520px) {
+  #column {
+    left: calc(14px + env(safe-area-inset-left));
+    bottom: calc(10px + env(safe-area-inset-bottom));
+    transform: none;
+    width: min(350px, 46%);
+    max-height: calc(100% - 20px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    gap: 6px;
+  }
+  #year-strip {
+    height: 54px;
+  }
+  #fold p {
+    margin: 0;
+    line-height: 1.3;
+  }
+  #answer {
+    padding: 5px 14px 6px;
+    border-radius: 20px;
+  }
 }

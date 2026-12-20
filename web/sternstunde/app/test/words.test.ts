@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { between, crossings } from "../src/night";
-import { planetKind, starColorWord } from "../src/words";
+import { needsBinoculars, planetKind, starColorWord } from "../src/words";
 
 test("the colors of the stars", () => {
   expect([-0.03, -0.02, 0.3, 0.99, 1, 1.6].map(starColorWord)).toEqual([
@@ -16,6 +16,7 @@ test("the colors of the stars", () => {
 test("a weak planet needs binoculars", () => {
   expect(planetKind(5.2)).toBe("Planet");
   expect(planetKind(5.3)).toBe("Planet for binoculars");
+  expect([5.8, 5.29, null].map(needsBinoculars)).toEqual([true, false, false]);
 });
 
 // The sun from noon to noon.

@@ -51,7 +51,9 @@ export function setupCompassButton(
       const text = m === "start" ? "Follow the phone" : m === "unsure" ? "Line up" : "";
       button.innerHTML =
         compassIcon(m !== "sure") +
-        (text ? `<span>${text}${m === "unsure" ? ` · ${error}` : ""}</span>` : "");
+        (text
+          ? `<span>${text}${m === "unsure" ? `<i> · </i>${error.replace(" min", "&nbsp;min")}` : ""}</span>`
+          : "");
       button.setAttribute(
         "aria-label",
         m === "sure"

@@ -33,6 +33,7 @@ body {
 .home-head {
   display: flex;
   justify-content: flex-end;
+  gap: 10px;
 }
 .sentence {
   margin: 6px auto 16px;

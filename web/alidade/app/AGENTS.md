@@ -36,7 +36,8 @@ the same drawing as the website) on the full screen. A drag turns the view, a pi
 zooms it, and a double tap aims it again. A dial sets the focal length, and the strip of the light
 sets the time. The **one main button** follows the plan: "Keep this shot", then "Navigate", then
 "Live view" when the phone is within 300 m of the spot (or within the error of its location). "More"
-has "Share", "On the map", and "Details" (the numbers, and all three actions at any time). The bookmark on the start page opens the kept shots and places.
+has "Share", "On the map", and "Details" (the numbers, and all three actions at any time). The bookmark on the start page opens the kept shots and places, and the gear next to it opens the
+settings (the lens of the camera, the privacy policy, and the sources).
 
 The **live view** is the frame of the other apps (`@almucantar/web-shared/frame.css`): the camera or a
 drawn sky, the path of the subject, a ring where it meets the landmark, and the time until then. The

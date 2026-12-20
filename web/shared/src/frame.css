@@ -1,5 +1,8 @@
 /* The frame that the apps share: the sky fills the screen, with the place at the top left, the
-   compass at the top right, and the dock at the bottom. An app sets the colors. */
+   compass and the settings at the top right, and the dock at the bottom. An app sets the colors.
+
+   Nothing moves by itself: a part that can be away keeps its space (`.away`), and a text of a fixed
+   slot has one line (`.line`). */
 :root {
   --glass: rgba(17, 26, 43, 0.86);
   --glass-line: rgba(255, 255, 255, 0.16);
@@ -24,6 +27,15 @@ body.sky {
 }
 .hidden {
   display: none !important;
+}
+.away {
+  visibility: hidden;
+}
+.line {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .sky button,
 .sky input {
@@ -76,12 +88,18 @@ body.sky {
   right: calc(14px + env(safe-area-inset-right));
   display: flex;
   justify-content: space-between;
-  align-items: center;
+  align-items: flex-start;
   gap: 10px;
   pointer-events: none;
 }
 .top-bar > * {
   pointer-events: auto;
+}
+/* The name of the place gives way to the compass. The controls at the right do not move. */
+.top-bar #place {
+  flex: 0 1000 auto;
+  min-width: 92px;
+  margin-right: auto;
 }
 .pill,
 .round {
@@ -117,10 +135,28 @@ body.sky {
   color: #1b2433;
 }
 #compass {
-  flex: none;
-  padding: 8px 9px;
+  flex: 0 1 auto;
+  padding: 3px 9px;
+  line-height: 1.12;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+#compass span {
+  white-space: normal;
+}
+#compass i {
+  font-style: normal;
+}
+/* A narrow bar: the error is below "Line up", so the place keeps its space. */
+@media (max-width: 27rem), (max-height: 520px) and (max-width: 56rem) {
+  #compass i {
+    display: block;
+    height: 0;
+    overflow: hidden;
+  }
 }
 #compass .needle {
+  flex: none;
   width: 27px;
   height: 27px;
 }
@@ -173,8 +209,13 @@ body.sky {
   background: rgba(255, 255, 255, 0.42);
 }
 
-/* The dock: the time and its strip. */
+/* The dock: the time and its strip. The open part (`.fold`) gets the space that is left. */
 #dock {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(
+    100% - max(82px, 3.9rem) - env(safe-area-inset-top) - env(safe-area-inset-bottom)
+  );
   position: fixed;
   z-index: 2;
   left: 50%;
@@ -184,6 +225,16 @@ body.sky {
   padding: 10px 16px 12px;
   border-radius: 32px;
 }
+#dock > * {
+  flex: none;
+}
+#dock > .fold {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
 .dock-head {
   display: flex;
   align-items: center;
@@ -192,19 +243,14 @@ body.sky {
 .dock-head .grow {
   flex: 1;
   min-width: 0;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  column-gap: 9px;
 }
 .dock-head .time {
-  font-size: 1.85rem;
+  display: block;
+  /* With a large text, the time still has the space for all its digits. */
+  font-size: min(1.85rem, 8.4vw);
   line-height: 1.15;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-}
-.dock-head .soft {
-  white-space: nowrap;
 }
 .soft {
   color: var(--soft);
@@ -283,8 +329,9 @@ body.sky {
   border-radius: 34px 34px 0 0;
   background: var(--sheet, #141d2c);
 }
-/* In a sheet, a vertical pull on a strip scrolls the sheet. */
-.sheet .strip {
+/* In a sheet and in the open part of the dock, a vertical pull on a strip scrolls. */
+.sheet .strip,
+.fold .strip {
   touch-action: pan-y;
 }
 .sheet h2 {
@@ -327,6 +374,9 @@ a.row {
 }
 .row > .ic:last-child {
   opacity: 0.6;
+}
+.sources {
+  margin-top: 12px;
 }
 .field {
   width: 100%;
@@ -546,12 +596,16 @@ body.lining-up .frame {
     width: min(350px, 46%);
     left: calc(14px + env(safe-area-inset-left));
     transform: none;
+    max-height: calc(100% - 20px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
     padding: 6px 14px 8px;
     border-radius: 26px;
   }
-  #dock.right {
-    left: auto;
-    right: calc(14px + env(safe-area-inset-right));
+  /* The dock can be as high as the screen, so the place is beside it. */
+  .top-bar.apart {
+    left: calc(28px + env(safe-area-inset-left) + min(350px, 46%));
+  }
+  .dock-head .time {
+    font-size: min(1.85rem, 4.1vw);
   }
   .strip {
     height: 62px;

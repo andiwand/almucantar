@@ -18,6 +18,7 @@ test("the star data decodes into columns of the same length", () => {
     stars.mag,
     stars.bv,
     stars.hr,
+    stars.ly,
   ]) {
     expect(column.length).toBe(n);
   }
@@ -36,6 +37,19 @@ test("the star data decodes into columns of the same length", () => {
   const names = new Set(orion.lines.flat().map((i) => stars.names.get(i)));
   expect(names.has("Betelgeuse")).toBe(true);
   expect(names.has("Rigel")).toBe(true);
+});
+
+test("the distances, the objects, and the facts", () => {
+  const stars = decodeStars(json);
+  expect(stars.ly[0]).toBeCloseTo(8.6, 6);
+  expect(stars.facts.get("Sirius")).toEqual([["Age", "about 240 million years"]]);
+  const andromeda = stars.objects.find((o) => o.id === "M31")!;
+  expect(andromeda).toMatchObject({ name: "Andromeda Galaxy", kind: "Galaxy", con: "And" });
+  expect(andromeda.facts[0]).toEqual(["Distance", "about 2.5 million light years"]);
+  const ids = new Set(stars.constellations.map((c) => c.id));
+  for (const o of stars.objects) expect(ids.has(o.con)).toBe(true);
+  const mags = stars.objects.map((o) => o.mag);
+  expect(mags).toEqual([...mags].sort((a, b) => a - b));
 });
 
 test("an unknown version is rejected", () => {

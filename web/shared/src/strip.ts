@@ -67,6 +67,8 @@ export function gestureOf(dx: number, dy: number): "drag" | "pull" | null {
 const PAD = 9;
 
 export class Strip {
+  /** True while the user drags the strip. */
+  dragging = false;
   private value: number;
   private key = "";
 
@@ -80,7 +82,6 @@ export class Strip {
     canvas.setAttribute("role", "slider");
     this.aria();
     let start: { x: number; y: number; value: number } | null = null;
-    let dragging = false;
     const perPixel = () =>
       (this.options.max - this.options.min) / Math.max(1, this.canvas.clientWidth - 2 * PAD);
     const take = (raw: number) => {
@@ -97,24 +98,28 @@ export class Strip {
     };
     canvas.addEventListener("pointerdown", (e) => {
       start = { x: e.clientX, y: e.clientY, value: this.value };
-      dragging = false;
+      this.dragging = false;
     });
     canvas.addEventListener("pointermove", (e) => {
       if (!start) return;
-      if (!dragging) {
+      if (!this.dragging) {
         const gesture = gestureOf(e.clientX - start.x, e.clientY - start.y);
         if (gesture === "pull") start = null;
         if (gesture !== "drag") return;
-        dragging = true;
+        this.dragging = true;
         canvas.setPointerCapture(e.pointerId);
       }
       take(this.options.dial ? start!.value - (e.clientX - start!.x) * perPixel() : valueAt(e));
     });
     canvas.addEventListener("pointerup", (e) => {
-      if (start && !dragging) take(valueAt(e));
+      if (start && !this.dragging) take(valueAt(e));
       start = null;
+      this.dragging = false;
     });
-    canvas.addEventListener("pointercancel", () => (start = null));
+    canvas.addEventListener("pointercancel", () => {
+      start = null;
+      this.dragging = false;
+    });
     canvas.addEventListener("keydown", (e) => {
       const next = keyValue(e.key, this.value, this.options);
       if (next === null) return;

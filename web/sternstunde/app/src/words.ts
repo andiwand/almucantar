@@ -8,6 +8,8 @@ export function starColorWord(bv: number): string {
   return bv < 1.6 ? "Orange" : "Red";
 }
 
-/** A planet that the eye does not see easily needs binoculars. */
+/** A thing that the eye does not see easily needs binoculars. */
+export const needsBinoculars = (mag: number | null): boolean => mag !== null && mag >= 5.3;
+
 export const planetKind = (mag: number): string =>
-  mag >= 5.3 ? "Planet for binoculars" : "Planet";
+  needsBinoculars(mag) ? "Planet for binoculars" : "Planet";

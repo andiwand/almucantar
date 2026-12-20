@@ -5,6 +5,18 @@ The changes in the PWA of sternstunde that a user notices. Each release has the 
 
 ## Unreleased
 
+- The panel at the bottom keeps its size and its place while the phone turns or the time changes. The
+  open panel, too: it scrolls, and it shows the details, the night, and the year.
+- The name in the panel is calm: another object must be in the ring for a quarter of a second. While the
+  panel is open, or at another time than now, the object stays, and the ring follows it. An object from a
+  tap or from the search stays until a tap on the cross.
+- "About Sirius" folds out the facts: the distance, when its light left, the true brightness, and the
+  age, if it is known. There are facts for the stars, the planets, the sun, and the moon.
+- 15 galaxies, nebulae, and star clusters, for example the Andromeda Galaxy and the Orion Nebula: in the
+  sky, in the ring, and in the search, also by their number ("M31").
+- A new button at the top right opens the settings, with the red light first. Before, they were behind
+  the place. The sheet of the place now has only the place.
+
 ## 0.4.0 - 2026-12-20
 
 - A new design. The sky fills the screen, and the object in the ring gets its name without a tap: the

@@ -18,8 +18,16 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 function stubStars() {
-  const none = { ra: [], dec: [], pm_ra: [], pm_dec: [], mag: [], bv: [], hr: [] };
-  const json = { version: 1, stars: none, names: [], constellations: [], attribution: "" };
+  const none = { ra: [], dec: [], pm_ra: [], pm_dec: [], mag: [], bv: [], hr: [], ly: [] };
+  const json = {
+    version: 1,
+    stars: none,
+    names: [],
+    constellations: [],
+    objects: [],
+    facts: {},
+    attribution: "",
+  };
   vi.stubGlobal("fetch", async () => ({ json: async () => json }));
 }
 

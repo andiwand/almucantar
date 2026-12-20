@@ -341,7 +341,7 @@ export function setupLive(deps: LiveDeps): Live {
     setText("live-time", deps.format(t, shot.spot, "time"));
     const where = deps.near(shot) ? "you are at the spot" : "from the spot";
     setText("live-date", `${deps.format(t, shot.spot, "date")}, ${where}`);
-    $("live-now").classList.toggle("hidden", selected === null);
+    $("live-now").classList.toggle("away", selected === null);
     strip?.render(t);
   }
 
