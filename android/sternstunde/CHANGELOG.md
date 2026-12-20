@@ -5,6 +5,8 @@ The changes in the Android app Sternstunde that a user notices. Each release has
 
 ## Unreleased
 
+## 0.6.0 - 2026-12-20
+
 - A new look: the sky has the whole screen. The place is at the top left, the compass at the top
   right, and the rest is in a panel at the bottom.
 - Point the phone at something, and the panel tells its name, what it is, and until when it is up. Its
