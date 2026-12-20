@@ -137,7 +137,7 @@ fun LiveScreen(model: Model, shot: Shot, startUtc: Double, locationGranted: Bool
     // The distance from the phone to the spot: the view is true only at the spot.
     val here by
         produceState<Observer?>(null, locationGranted) {
-            if (locationGranted) value = deviceLocation(context)
+            if (locationGranted) value = deviceLocation(context)?.observer
         }
 
     var size by remember { mutableStateOf(IntSize.Zero) }

@@ -282,7 +282,7 @@ fun SpotScreen(model: Model, purpose: Screen.Purpose, locationGranted: Boolean) 
                     hint = "No location access. Tap the map."
                 } else {
                     scope.launch {
-                        val at = deviceLocation(context)
+                        val at = deviceLocation(context)?.observer
                         if (at == null) hint = "No location. Tap the map."
                         else {
                             model.map.center(at, 12.0)

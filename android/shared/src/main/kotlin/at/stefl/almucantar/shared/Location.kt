@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationManager
 import android.os.Build
+import android.os.SystemClock
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -148,6 +149,10 @@ class PlaceState(initial: Place) {
     /** True after "Use my location": the next device location replaces also a manual place. */
     internal var wantsDevice by mutableStateOf(false)
 
+    /** True while the device looks for its location after "Use my location". */
+    val locating: Boolean
+        get() = wantsDevice
+
     /** Counts the requests of "Use my location", so each one asks for a new location. */
     internal var deviceRequests by mutableIntStateOf(0)
 
@@ -198,7 +203,7 @@ fun rememberPlace(
         if (!locationGranted || !hasPermission(context)) {
             if (state.wantsDevice) {
                 state.wantsDevice = false
-                message("No location access: the place stays.")
+                message("No access to the location. Choose a place instead.")
             }
             return@LaunchedEffect
         }
@@ -221,20 +226,29 @@ fun rememberPlace(
         current?.let { use(it) }
         if (last == null && current == null && state.wantsDevice) {
             state.wantsDevice = false
-            message("No location: the place stays.")
+            message("No location found. Try again, or choose a place.")
         }
     }
     return state
 }
 
 /**
- * The location of the device: the last known location, else one current location. Null without the
- * permission or without an enabled provider.
+ * The location of the device with its accuracy: the last known location if it is at most [maxAgeS]
+ * old, else one current location, else the old one. Null without the permission or without an
+ * enabled provider.
  */
-suspend fun deviceLocation(context: Context): Observer? =
-    (lastKnownLocation(context) ?: currentLocation(context))?.let {
-        Observer(it.latitude, it.longitude)
+suspend fun deviceLocation(context: Context, maxAgeS: Double = Double.MAX_VALUE): Place? {
+    val last = lastKnownLocation(context)
+    val age = last?.let { (SystemClock.elapsedRealtimeNanos() - it.elapsedRealtimeNanos) / 1e9 }
+    val location = if (age != null && age <= maxAgeS) last else currentLocation(context) ?: last
+    return location?.let {
+        Place(
+            Observer(it.latitude, it.longitude),
+            PlaceSource.DEVICE,
+            if (it.hasAccuracy()) it.accuracy.toDouble() else null,
+        )
     }
+}
 
 /** The enabled location providers, the best first. */
 private fun providers(manager: LocationManager): List<String> = buildList {
@@ -284,24 +298,3 @@ private suspend fun townName(context: Context, observer: Observer): String? =
 private fun hasPermission(context: Context) =
     ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) ==
         PackageManager.PERMISSION_GRANTED
-
-/**
- * The location error as a power of ten (±1 m, ±10 m, ... ±100 km), and the error that it causes on
- * the sky: moving by d on the Earth tilts the local vertical by d / 6371 km, which is about 1° per
- * 111 km.
- */
-fun errorScale(accuracyM: Double): String {
-    val exponent = kotlin.math.ceil(kotlin.math.log10(accuracyM.coerceIn(1.0, 1e5))).toInt()
-    val label =
-        when (exponent) {
-            0 -> "±1 m"
-            1 -> "±10 m"
-            2 -> "±100 m"
-            3 -> "±1 km"
-            4 -> "±10 km"
-            else -> "±100 km"
-        }
-    val skyDeg = Math.pow(10.0, exponent.toDouble()) / 111_195.0
-    val sky = if (skyDeg < 0.01) "< 0.01°" else "%.2f°".format(Locale.ROOT, skyDeg)
-    return "$label (sky $sky)"
-}

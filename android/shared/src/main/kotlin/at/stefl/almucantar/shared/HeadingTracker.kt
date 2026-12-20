@@ -7,6 +7,7 @@ import android.hardware.SensorManager
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -75,7 +76,33 @@ internal data class LearnedBias(val biasUt: Vector3, val varianceUt2: Double) {
  * The screens draw with [shownOffsetDeg], not with the offset of [estimate]: it glides to each new
  * offset of the filter (see [OffsetGlide]), so the sky does not jump once per second.
  */
-class HeadingTracker {
+class HeadingTracker
+internal constructor(
+    private val predict: (HeadingFilter, Double) -> HeadingFilter,
+    private val update: (HeadingFilter, HeadingMeasurement) -> HeadingFilter,
+) {
+    constructor() :
+        this({ f, dt -> headingFilterPredict(f, dt) }, { f, m -> headingFilterUpdate(f, m) })
+
+    /** The state of the filter before a lock, for "Undo". */
+    class Snapshot
+    internal constructor(
+        internal val filter: HeadingFilter?,
+        internal val elapsedS: Double,
+        internal val frameEpoch: Int,
+        internal val shownOffsetDeg: Double,
+    )
+
+    /**
+     * Counts the orientation frames. After a change, every stored orientation of the frame before
+     * is wrong, so an alignment in progress starts again.
+     */
+    var frameEpoch by mutableIntStateOf(0)
+        private set
+
+    /** The time that the sensors ran, in seconds. */
+    private var elapsedS = 0.0
+
     var deviceToFrame by mutableStateOf<Quaternion?>(null)
         private set
 
@@ -129,6 +156,7 @@ class HeadingTracker {
         filter?.let { learnedBias = LearnedBias.of(it) }
         filter = null
         estimate = HeadingEstimate()
+        frameEpoch++
     }
 
     internal fun onOrientation(values: FloatArray, timestampNs: Long) {
@@ -137,7 +165,10 @@ class HeadingTracker {
         var dt = 0.0
         if (lastOrientationNs != 0L) {
             dt = (timestampNs - lastOrientationNs) / 1e9
-            if (dt > 0) pendingDtS += dt
+            if (dt > 0) {
+                pendingDtS += dt
+                elapsedS += dt
+            }
         }
         lastOrientationNs = timestampNs
         // The prediction needs the core, so it runs at most ten times per second.
@@ -200,28 +231,64 @@ class HeadingTracker {
     internal fun fix(q: Quaternion, fixed: HeadingEstimate) {
         deviceToFrame = q
         estimate = fixed
-        glide.jump(fixed.offsetDeg)
-        shownOffsetDeg = glide.offsetDeg
+        show(fixed.offsetDeg)
     }
 
     /** Combines a measurement with the filter, for example from a sun tap. */
     fun apply(measurement: HeadingMeasurement) {
         val start = filter ?: headingFilterStart(Vector3(), UNKNOWN_BIAS_SIGMA_UT)
-        set(headingFilterUpdate(predicted(start), measurement))
+        set(update(predicted(start), measurement))
+    }
+
+    /** The state now, so [restore] can undo a calibration. */
+    fun snapshot(): Snapshot =
+        Snapshot(filter?.let { predicted(it) }, elapsedS, frameEpoch, shownOffsetDeg)
+
+    /**
+     * Puts the filter back to [snapshot], with the time since then as a prediction step. The view
+     * goes back at once: the line of the ridge starts at [shownOffsetDeg], so it must not glide.
+     * Nothing changes if the sensors started again after the snapshot, because its offset belongs
+     * to an old frame.
+     */
+    fun restore(snapshot: Snapshot) {
+        if (snapshot.frameEpoch != frameEpoch) return
+        pendingDtS = 0.0
+        val old = snapshot.filter
+        if (old == null) {
+            filter = null
+            estimate = HeadingEstimate()
+            show(snapshot.shownOffsetDeg)
+            return
+        }
+        val dt = elapsedS - snapshot.elapsedS
+        set(if (dt > 0) predict(old, dt) else old)
+        show(estimate.offsetDeg)
+    }
+
+    /** Shows an offset without a glide. */
+    private fun show(offsetDeg: Double) {
+        glide.jump(offsetDeg)
+        shownOffsetDeg = glide.offsetDeg
+    }
+
+    /** Sets a first state, for the tests. */
+    internal fun start(f: HeadingFilter) = set(f)
+
+    /** Lets [seconds] pass without a sensor, for the tests. */
+    internal fun pass(seconds: Double) {
+        pendingDtS += seconds
+        elapsedS += seconds
     }
 
     private fun predicted(f: HeadingFilter): HeadingFilter {
         val dt = pendingDtS
         pendingDtS = 0.0
-        return if (dt > 0) headingFilterPredict(f, dt) else f
+        return if (dt > 0) predict(f, dt) else f
     }
 
     private fun set(f: HeadingFilter) {
         // The first offset of the filter replaces the arbitrary offset 0 at once.
-        if (filter == null) {
-            glide.jump(f.estimate.offsetDeg)
-            shownOffsetDeg = glide.offsetDeg
-        }
+        if (filter == null) show(f.estimate.offsetDeg)
         filter = f
         estimate = f.estimate
     }

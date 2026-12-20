@@ -106,7 +106,6 @@ import at.stefl.almucantar.shared.drawArrow
 import at.stefl.almucantar.shared.drawPolylines
 import at.stefl.almucantar.shared.drawUprightText
 import at.stefl.almucantar.shared.edgeIndicator
-import at.stefl.almucantar.shared.errorScale
 import at.stefl.almucantar.shared.fillRings
 import at.stefl.almucantar.shared.finishLensCheck
 import at.stefl.almucantar.shared.fitLens
@@ -1162,6 +1161,27 @@ private fun DrawScope.drawSky(
     val arm = 16 * px
     drawLine(ink, Offset(c.x - arm, c.y), Offset(c.x + arm, c.y), strokeWidth = 1.5f * px)
     drawLine(ink, Offset(c.x, c.y - arm), Offset(c.x, c.y + arm), strokeWidth = 1.5f * px)
+}
+
+/**
+ * The location error as a power of ten (±1 m, ±10 m, ... ±100 km), and the error that it causes on
+ * the sky: moving by d on the Earth tilts the local vertical by d / 6371 km, which is about 1° per
+ * 111 km.
+ */
+private fun errorScale(accuracyM: Double): String {
+    val exponent = kotlin.math.ceil(kotlin.math.log10(accuracyM.coerceIn(1.0, 1e5))).toInt()
+    val label =
+        when (exponent) {
+            0 -> "±1 m"
+            1 -> "±10 m"
+            2 -> "±100 m"
+            3 -> "±1 km"
+            4 -> "±10 km"
+            else -> "±100 km"
+        }
+    val skyDeg = Math.pow(10.0, exponent.toDouble()) / 111_195.0
+    val sky = if (skyDeg < 0.01) "< 0.01°" else "%.2f°".format(Locale.ROOT, skyDeg)
+    return "$label (sky $sky)"
 }
 
 private fun placeText(place: Place): String {

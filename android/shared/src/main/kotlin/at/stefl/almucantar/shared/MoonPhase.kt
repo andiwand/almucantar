@@ -5,6 +5,7 @@ import kotlin.math.PI
 import kotlin.math.asin
 import kotlin.math.atan2
 import kotlin.math.cos
+import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
 
@@ -41,6 +42,9 @@ object MoonPhase {
             Math.toDegrees(asin(p[2].coerceIn(-1.0, 1.0))),
         )
     }
+
+    /** "67% lit". */
+    fun litText(fraction: Double): String = "${(fraction * 100).roundToInt()}% lit"
 
     /**
      * The outline of the lit part on a unit disc, as points (x, y). The x axis points to the sun.

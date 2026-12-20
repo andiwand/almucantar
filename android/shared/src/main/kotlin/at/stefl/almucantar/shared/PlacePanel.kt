@@ -24,8 +24,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Surface
@@ -43,8 +41,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -359,7 +359,7 @@ private fun PlaceCard(place: Place, deviceZone: ZoneId, offline: Boolean, attrib
  * there and did not choose them.
  */
 @Composable
-private fun OfflineSection(place: Place) {
+internal fun OfflineSection(place: Place) {
     val context = LocalContext.current.applicationContext
     val job by OfflinePlaces.job.collectAsState()
     val version by OfflinePlaces.version.collectAsState()
@@ -367,27 +367,13 @@ private fun OfflineSection(place: Place) {
         produceState(emptyList<KeptPlaceStatus>(), version) {
             value = withContext(Dispatchers.IO) { OfflinePlaces.list(context) }
         }
-    HorizontalDivider(Modifier.padding(vertical = 8.dp), color = PanelColors.divider)
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        val running = job?.finished == false
-        if (place.isKnown) {
-            FilledTonalButton(
-                onClick = { OfflinePlaces.keep(context, place.observer, keptName(place)) },
-                enabled = !running,
-            ) {
-                Text("Keep offline")
-            }
-        }
-        Text(
-            job?.text ?: "Keep the terrain of this place for a trip without a network.",
-            color = PanelColors.muted,
-            fontSize = 13.sp,
-            modifier = Modifier.weight(1f),
-        )
-    }
+    val running = job?.finished == false
+    Text(
+        job?.text ?: "Keep the terrain of this place for a trip without a network.",
+        Modifier.padding(top = 8.dp),
+        color = PanelColors.muted,
+        fontSize = 14.sp,
+    )
     if (kept.isNotEmpty()) {
         Text(
             "Kept offline",
@@ -414,20 +400,33 @@ private fun OfflineSection(place: Place) {
                         )
                     }
                     TextButton(onClick = { OfflinePlaces.remove(context, k.place.id) }) {
-                        Text("Remove")
+                        Text("Remove", color = LocalSkin.current.accent)
                     }
                 }
             }
         }
     }
+    if (place.isKnown) {
+        WideButton(
+            "Keep this place offline",
+            { OfflinePlaces.keep(context, place.observer, keptName(place)) },
+            Modifier.padding(vertical = 8.dp).fillMaxWidth(),
+            primary = false,
+            enabled = !running,
+        )
+    }
 }
 
-/** The colors of the surfaces of the panel. */
+/** The colors of the surfaces of the panel: those of the app. */
 private object PanelColors {
-    val surface = Color(0xFF1B2433)
-    val text = Color(0xFFE8ECF2)
-    val muted = Color(0xFFA9B3C2)
-    val divider = Color(0x33FFFFFF)
+    val surface
+        @Composable get() = LocalSkin.current.sheet
+
+    val text
+        @Composable get() = LocalSkin.current.ink
+
+    val muted
+        @Composable get() = LocalSkin.current.soft
 }
 
 enum class GlyphKind {
@@ -438,6 +437,16 @@ enum class GlyphKind {
     LOCATE,
     PIN,
     MORE,
+    SEARCH,
+    CAMERA,
+    GO,
+    DOWNLOAD,
+    MAP,
+    CHECK,
+    BOOKMARK,
+    BOOKMARK_FILLED,
+    NAVIGATE,
+    SHARE,
 }
 
 /** A small line icon of 24 dp. The app draws its few icons itself, so it needs no icon library. */
@@ -482,6 +491,81 @@ fun Glyph(kind: GlyphKind, description: String?, tint: Color = PanelColors.text)
                     2f * u,
                     Offset(12f * u, y * u),
                 )
+            GlyphKind.SEARCH -> {
+                drawCircle(tint, 6f * u, Offset(10.5f * u, 10.5f * u), style = stroke)
+                line(15f, 15f, 20f, 20f)
+            }
+            GlyphKind.CAMERA -> {
+                val body =
+                    Path().apply {
+                        addRoundRect(
+                            RoundRect(3f * u, 7f * u, 21f * u, 19f * u, CornerRadius(3f * u))
+                        )
+                        moveTo(8.5f * u, 7f * u)
+                        lineTo(10f * u, 4.5f * u)
+                        lineTo(14f * u, 4.5f * u)
+                        lineTo(15.5f * u, 7f * u)
+                    }
+                drawPath(body, tint, style = stroke)
+                drawCircle(tint, 3f * u, Offset(12f * u, 13f * u), style = stroke)
+            }
+            GlyphKind.GO -> {
+                line(9f, 6f, 15f, 12f)
+                line(15f, 12f, 9f, 18f)
+            }
+            GlyphKind.DOWNLOAD -> {
+                line(12f, 4f, 12f, 15f)
+                line(7f, 10.5f, 12f, 15.5f)
+                line(17f, 10.5f, 12f, 15.5f)
+                line(5f, 20f, 19f, 20f)
+            }
+            GlyphKind.MAP -> {
+                for ((x, y) in listOf(3f to 1f, 9f to -1f, 15f to 1f, 21f to -1f)) {
+                    line(x, 6f + y, x, 18f + y)
+                }
+                for (y in listOf(6f, 18f)) {
+                    line(3f, y + 1f, 9f, y - 1f)
+                    line(9f, y - 1f, 15f, y + 1f)
+                    line(15f, y + 1f, 21f, y - 1f)
+                }
+            }
+            GlyphKind.CHECK -> {
+                line(5f, 12.5f, 10f, 17.5f)
+                line(10f, 17.5f, 19f, 7f)
+            }
+            GlyphKind.BOOKMARK,
+            GlyphKind.BOOKMARK_FILLED -> {
+                val mark =
+                    Path().apply {
+                        moveTo(7f * u, 4f * u)
+                        lineTo(17f * u, 4f * u)
+                        lineTo(17f * u, 20f * u)
+                        lineTo(12f * u, 15.5f * u)
+                        lineTo(7f * u, 20f * u)
+                        close()
+                    }
+                if (kind == GlyphKind.BOOKMARK_FILLED) drawPath(mark, tint)
+                drawPath(mark, tint, style = stroke)
+            }
+            GlyphKind.NAVIGATE -> {
+                val arrow =
+                    Path().apply {
+                        moveTo(20f * u, 4f * u)
+                        lineTo(4f * u, 11f * u)
+                        lineTo(11.5f * u, 12.5f * u)
+                        lineTo(13f * u, 20f * u)
+                        close()
+                    }
+                drawPath(arrow, tint, style = stroke)
+            }
+            GlyphKind.SHARE -> {
+                line(12f, 4f, 12f, 14f)
+                line(8f, 8f, 12f, 4f)
+                line(16f, 8f, 12f, 4f)
+                line(5f, 13f, 5f, 20f)
+                line(5f, 20f, 19f, 20f)
+                line(19f, 20f, 19f, 13f)
+            }
             GlyphKind.PIN -> {
                 drawPath(pinPath(Offset(12f * u, 21f * u), 6.5f * u), tint, style = stroke)
                 drawCircle(tint, 2f * u, Offset(12f * u, 9.5f * u))

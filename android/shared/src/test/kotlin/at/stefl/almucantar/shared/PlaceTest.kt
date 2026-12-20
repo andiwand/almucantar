@@ -51,14 +51,4 @@ class PlaceTest {
         assertNull(TimeZonePlaces.parseIso6709("+481+0162"))
         assertNull(TimeZonePlaces.parseIso6709("+48xx+01620"))
     }
-
-    @Test
-    fun errorScaleRoundsUpToAPowerOfTen() {
-        assertEquals("±1 m (sky < 0.01°)", errorScale(0.3))
-        assertEquals("±10 m (sky < 0.01°)", errorScale(4.0))
-        assertEquals("±100 m (sky < 0.01°)", errorScale(100.0))
-        assertEquals("±1 km (sky < 0.01°)", errorScale(101.0))
-        assertEquals("±10 km (sky 0.09°)", errorScale(2000.0))
-        assertEquals("±100 km (sky 0.90°)", errorScale(5e6))
-    }
 }

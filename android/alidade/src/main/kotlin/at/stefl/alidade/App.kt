@@ -246,7 +246,7 @@ class Model(context: Context, private val persistent: Boolean = true) {
      */
     suspend fun centerOnDevice() {
         if (!mapGuessed) return
-        val at = deviceLocation(app) ?: return
+        val at = deviceLocation(app)?.observer ?: return
         if (mapGuessed && spot == null && landmark == null) {
             map.center(at, 11.0)
             save()
