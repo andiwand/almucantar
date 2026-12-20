@@ -19,30 +19,62 @@ object ScreenshotMode {
             .toEpochSecond()
             .toDouble()
 
-    /** The screens of "I have a landmark" up to the dates of the spot. */
-    private fun toDates() =
-        listOf(
-            Screen.Subject,
-            Screen.Landmark,
-            Screen.From,
-            Screen.Spot(Screen.Purpose.DATES),
-            Screen.Dates,
-        )
+    private val ALL = Plan(What.ALL)
 
     val SCENES: Map<String, ScreenshotScene> =
         listOf(
-                ScreenshotScene("01-home", NOW, Flow.LANDMARK) { emptyList() },
-                ScreenshotScene("02-dates", NOW, Flow.LANDMARK) { toDates() },
-                ScreenshotScene("03-shot", NOW, Flow.LANDMARK) {
-                    toDates() + Screen.ShotView(ScreenshotScene.moonShot())
+                ScreenshotScene("01-home", NOW),
+                ScreenshotScene("02-dates", NOW, ALL),
+                ScreenshotScene("03-shot", NOW) {
+                    listOf(Screen.ShotView(ScreenshotScene.moonShot()))
                 },
-                ScreenshotScene("04-eclipses", NOW, Flow.ECLIPSE) { listOf(Screen.Eclipses) },
+                ScreenshotScene("04-eclipses", NOW, Plan(What.ECLIPSE)),
             )
             .associateBy { it.name }
+
+    /** More scenes to look at a screen during the development. The store does not show them. */
+    private val MORE: Map<String, ScreenshotScene> =
+        listOf(
+                ScreenshotScene("first", NOW, firstStart = true),
+                ScreenshotScene("what", NOW, word = Word.WHAT),
+                ScreenshotScene("behind", NOW, word = Word.BEHIND),
+                ScreenshotScene("from", NOW, word = Word.FROM),
+                ScreenshotScene("days", NOW, ALL, word = Word.DAYS),
+                ScreenshotScene(
+                    "moments",
+                    NOW,
+                    Plan(What.SUBJECT, SubjectId.MOON, behindLandmark = true, wherever = true),
+                ),
+                ScreenshotScene("spots", NOW) {
+                    listOf(Screen.Spots(ScreenshotScene.MOONRISE_UTC))
+                },
+                ScreenshotScene("kept", NOW, kept = ::keptShots) { listOf(Screen.Kept) },
+                ScreenshotScene("landmark", NOW) { listOf(Screen.Landmark) },
+                ScreenshotScene("spot", NOW) { listOf(Screen.Spot) },
+                ScreenshotScene("map", NOW) {
+                    listOf(Screen.ShotMapView(ScreenshotScene.moonShot()))
+                },
+                // The live view 24 minutes before the shot.
+                ScreenshotScene(
+                    "live",
+                    ScreenshotScene.MOONRISE_UTC - 24 * 60,
+                    live = LiveDemo(64.0, 6.0),
+                ) {
+                    listOf(Screen.Live(ScreenshotScene.moonShot()))
+                },
+            )
+            .associateBy { it.name }
+
+    private fun keptShots(): List<Shot> {
+        val shot = ScreenshotScene.moonShot()
+        return listOf(shot, shot.copy(unixUtc = shot.unixUtc + 55 * 86_400.0))
+    }
 
     /** The scene that [intent] asks for, or null for the normal app. */
     fun scene(intent: Intent?): ScreenshotScene? =
         intent?.getStringExtra(EXTRA)?.let {
-            requireNotNull(SCENES[it]) { "no screenshot scene $it: one of ${SCENES.keys}" }
+            requireNotNull(SCENES[it] ?: MORE[it]) {
+                "no screenshot scene $it: one of ${SCENES.keys}"
+            }
         }
 }

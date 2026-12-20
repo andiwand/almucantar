@@ -102,10 +102,10 @@ private fun drawCard(context: Context, card: ShareCard): Bitmap {
     val photo = RectF(0f, 0f, CARD_WIDTH.toFloat(), photoHeight)
     canvas.withClip(photo) { PhotoPainter(CARD_DENSITY).draw(this, photo, frame) }
 
-    // The title in the serif face of the app, and the step label above it.
+    // The title in the serif face of the app, and the label above it.
     val label =
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Shade.rose.toArgb()
+            color = Shade.accent.toArgb()
             typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
             textSize = 30f
             letterSpacing = 0.12f

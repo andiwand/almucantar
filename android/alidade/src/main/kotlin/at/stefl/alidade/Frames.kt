@@ -158,10 +158,11 @@ fun frameOf(
         moon = moon,
         moonFraction = fraction,
         terrain = horizon.terrain(),
-        track = track ?: trackOf(shot, zone),
+        // A small photo has no room for the path and the names.
+        track = if (thumb) null else track ?: trackOf(shot, zone),
         body =
             if (s.body == Body.MOON || s.body == Body.GALACTIC_CENTER) null
-            else PhotoBody(s.body == Body.SUN, body, s.name),
+            else PhotoBody(s.body == Body.SUN, body, if (thumb) "" else s.name),
         stars =
             if (night && stars != null && !thumb)
                 PhotoStars(stars, starPositions(stars.catalog, t, at), limit)
@@ -222,10 +223,13 @@ fun totality(shot: Shot, t: Double): Boolean {
 
 // --- The formats ---------------------------------------------------------------------------
 
+/** The formats have no seconds, so 17:07:59 is 17:08. */
+fun nearestMinute(unix: Double): Long = Math.round(unix / 60) * 60
+
 /** A format in the locale of now, so a change of the locale applies at once. */
 private fun format(pattern: String, unix: Double, zone: ZoneId): String =
     DateTimeFormatter.ofPattern(pattern, Locale.getDefault())
-        .format(Instant.ofEpochSecond(unix.toLong()).atZone(zone))
+        .format(Instant.ofEpochSecond(nearestMinute(unix)).atZone(zone))
 
 fun date(unix: Double, zone: ZoneId): String = format("EEE d MMM yyyy", unix, zone)
 

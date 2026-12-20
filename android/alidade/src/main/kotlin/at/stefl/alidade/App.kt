@@ -1,29 +1,13 @@
 package at.stefl.alidade
 
+import android.Manifest
 import android.content.Context
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -31,28 +15,31 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontFamily
 import androidx.core.content.edit
 import at.stefl.almucantar.core.Observer
 import at.stefl.almucantar.core.Site
 import at.stefl.almucantar.shared.BaseMap
 import at.stefl.almucantar.shared.BaseMapStore
+import at.stefl.almucantar.shared.Geo
+import at.stefl.almucantar.shared.LocalSkin
 import at.stefl.almucantar.shared.MilkyWay
+import at.stefl.almucantar.shared.OnPermissionRead
+import at.stefl.almucantar.shared.Skin
 import at.stefl.almucantar.shared.deviceLocation
 import at.stefl.almucantar.shared.fallbackPlace
+import at.stefl.almucantar.shared.rememberPermission
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Locale
+import kotlin.math.max
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
@@ -62,14 +49,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
-// The state of alidade and the screens. Every way through the app ends in the shot: the
-// first-person photo from the spot, with the terrain, the landmark, and the subject.
-//
-// - "From where I am": the place and the days, then the sky of the place (each subject over the
-//   real horizon) and the shots behind the peaks of its horizon.
-// - "I have a landmark": the subject, the landmark on the map, then "I know my spot" (the dates)
-//   or "Find me a spot" (a moment, then the line of the spots on the map).
-// - "An eclipse": the next eclipses, the path of the shadow on the map of the Earth, and the shot.
+// The state of alidade and the screens. The start page is the plan as one sentence: what, behind
+// what, and from where. The dates follow it at once. Every way ends in the shot: the first-person
+// photo from the spot, with the terrain, the landmark, and the subject.
 
 /** A place that the user tapped, with the height of the ground once it is known. */
 data class Point(
@@ -77,6 +59,8 @@ data class Point(
     val longitudeDeg: Double,
     val name: String,
     val groundM: Double?,
+    /** The name that the user gave it, for example "Großglockner". */
+    val label: String? = null,
 ) {
     val observer
         get() = Observer(latitudeDeg, longitudeDeg)
@@ -87,88 +71,31 @@ data class Point(
 const val EYE_HEIGHT_M = 1.6
 
 sealed interface Screen {
+    /** The plan as a sentence, and its dates. */
     data object Home : Screen
 
-    data object Subject : Screen
+    /** The kept shots and places. */
+    data object Kept : Screen
 
     data object Landmark : Screen
 
-    data object From : Screen
+    data object Spot : Screen
 
-    enum class Purpose {
-        DATES,
-        PLACE,
-        ECLIPSE,
-    }
-
-    data class Spot(val purpose: Purpose) : Screen
-
-    data object Dates : Screen
-
-    data object Moments : Screen
-
-    data class Spots(val moment: Double) : Screen
-
-    data object When : Screen
-
-    data object Place : Screen
+    /** The line of the spots at a moment, or at the next good one. */
+    data class Spots(val moment: Double?) : Screen
 
     data class ShotView(val shot: Shot) : Screen
 
     data class ShotMapView(val shot: Shot) : Screen
 
-    /** The shot in first person through the camera, at the time [unixUtc]. */
-    data class Live(val shot: Shot, val unixUtc: Double) : Screen
-
-    data object Eclipses : Screen
+    /**
+     * The shot in first person through the camera. It opens at the time [unixUtc] that the user
+     * chose, or null for now.
+     */
+    data class Live(val shot: Shot, val unixUtc: Double? = null) : Screen
 
     data class EclipseMap(val event: Eclipse) : Screen
 }
-
-enum class Flow(val steps: List<String>) {
-    LANDMARK(listOf("Subject", "Landmark", "From where", "Shots")),
-    PLACE(listOf("Place", "Days", "Shots")),
-    ECLIPSE(listOf("Eclipses", "The map", "Shot")),
-    /** A favorite of the start page. */
-    SAVED(listOf("Saved", "Shot")),
-}
-
-/** The step of the strip of film for a screen, or -1. */
-private fun stepOf(flow: Flow, screen: Screen): Int =
-    when (screen) {
-        is Screen.ShotView,
-        is Screen.ShotMapView,
-        is Screen.Live -> flow.steps.size - 1
-        else ->
-            when (flow) {
-                Flow.LANDMARK ->
-                    when (screen) {
-                        Screen.Subject -> 0
-                        Screen.Landmark -> 1
-                        Screen.From,
-                        is Screen.Spot,
-                        Screen.Moments -> 2
-                        is Screen.Spots,
-                        Screen.Dates -> 3
-                        else -> -1
-                    }
-                Flow.PLACE ->
-                    when (screen) {
-                        is Screen.Spot -> 0
-                        Screen.When -> 1
-                        Screen.Place -> 2
-                        else -> -1
-                    }
-                Flow.ECLIPSE ->
-                    when (screen) {
-                        Screen.Eclipses,
-                        is Screen.Spot -> 0
-                        is Screen.EclipseMap -> 1
-                        else -> -1
-                    }
-                Flow.SAVED -> if (screen == Screen.Home) 0 else -1
-            }
-    }
 
 /**
  * The state of the app: the choices of the user (kept on the disk), and the loaded data. If
@@ -180,11 +107,23 @@ class Model(context: Context, private val persistent: Boolean = true) {
     private val prefs = app.getSharedPreferences("alidade", Context.MODE_PRIVATE)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
-    var subject by mutableStateOf(SubjectId.MOON)
+    var plan by mutableStateOf(Plan())
+        private set
+
+    /** The open sheet of the sentence. */
+    var word by mutableStateOf<Word?>(null)
     var landmark by mutableStateOf<Point?>(null)
     var extraM by mutableIntStateOf(0)
     var spot by mutableStateOf<Point?>(null)
-    /** The days of "From where I am": the first day, or null for now. */
+
+    /** True if the spot is the location of the phone: the sentence says "where I am". */
+    var spotIsHere by mutableStateOf(false)
+
+    /** True while the phone looks for its location. */
+    var locating by mutableStateOf(false)
+        private set
+
+    /** The days of a plan over the horizon: the first day, or null for now. */
     var fromDay by mutableStateOf<LocalDate?>(null)
     var days by mutableIntStateOf(14)
     /** The map. Without a saved map, it shows the most probable place (see [load]). */
@@ -197,7 +136,6 @@ class Model(context: Context, private val persistent: Boolean = true) {
     var sky by mutableStateOf<Sky?>(null)
 
     val stack = mutableStateListOf<Screen>(Screen.Home)
-    var flow by mutableStateOf(Flow.LANDMARK)
 
     /** The time of the demo mode, or null for the clock of the device. */
     var clockUtc by mutableStateOf<Double?>(null)
@@ -267,21 +205,93 @@ class Model(context: Context, private val persistent: Boolean = true) {
         stack += Screen.Home
     }
 
-    /** Opens a favorite place: the days of "From where I am" at this place. */
-    fun openPlace(p: Point) {
-        spot = p
+    /** Changes the plan. [changed] is the word that the user changed. */
+    fun change(changed: Word, next: Plan) {
+        plan = settle(next, changed)
         save()
-        flow = Flow.PLACE
-        home()
-        stack += Screen.Spot(Screen.Purpose.PLACE)
-        stack += Screen.When
     }
 
-    /** Opens a favorite shot. */
-    fun openShot(s: Shot) {
-        flow = Flow.SAVED
+    /** Sets the spot and loads its height. */
+    fun setSpot(at: Observer, name: String, here: Boolean = false) {
+        spot = Point(at.latitudeDeg, at.longitudeDeg, name, null)
+        spotIsHere = here
+        mapGuessed = false
+        if (plan.wherever) change(Word.FROM, plan.copy(wherever = false))
+        save()
+        scope.launch(Dispatchers.Main) { loadGrounds() }
+    }
+
+    fun setLandmark(at: Observer, name: String) {
+        landmark = Point(at.latitudeDeg, at.longitudeDeg, name, null)
+        save()
+        scope.launch(Dispatchers.Main) { loadGrounds() }
+    }
+
+    /** True if the height of the spot or of the landmark did not load. */
+    var groundsFailed by mutableStateOf(false)
+        private set
+
+    /** Loads the heights that are missing. */
+    suspend fun loadGrounds() {
+        groundsFailed = false
+        var failed = false
+        landmark?.let { p ->
+            if (p.groundM == null) {
+                val g = ground(p.observer)
+                if (landmark?.observer == p.observer) landmark = landmark?.copy(groundM = g)
+                failed = g == null
+            }
+        }
+        spot?.let { p ->
+            if (p.groundM == null) {
+                val g = ground(p.observer)
+                if (spot?.observer == p.observer) spot = spot?.copy(groundM = g)
+                failed = failed || g == null
+            }
+        }
+        groundsFailed = failed
+        save()
+    }
+
+    /** The location of the phone becomes the spot. Returns false if there is none. */
+    suspend fun useDevice(): Boolean {
+        locating = true
+        val at =
+            try {
+                deviceLocation(app)?.observer
+            } finally {
+                locating = false
+            }
+        if (at == null) return false
+        map.center(at, max(map.zoom, 11.0))
+        setSpot(at, nameNear(at), here = true)
+        return true
+    }
+
+    /** "Where I am" follows the phone: after a start at another place, the spot is there. */
+    suspend fun followDevice() {
+        val last = spot
+        if (!spotIsHere || last == null) return
+        val phone = deviceLocation(app) ?: return
+        val at = phone.observer
+        val moved = !atSpot(Geo.distanceM(at, last.observer), phone.accuracyM)
+        if (spotIsHere && spot == last && moved) setSpot(at, nameNear(at), here = true)
+    }
+
+    /** Opens a kept place: what is over its horizon. */
+    fun openPlace(p: Point) {
+        spot = p
+        spotIsHere = false
+        change(
+            Word.BEHIND,
+            plan.copy(
+                what = if (plan.what == What.ECLIPSE) What.ALL else plan.what,
+                behindLandmark = false,
+                wherever = false,
+            ),
+        )
         home()
-        stack += Screen.ShotView(s)
+        if (p.groundM == null) scope.launch(Dispatchers.Main) { loadGrounds() }
     }
 
     fun isFavorite(p: Point) = favoritePlaces.any { placeKey(it) == placeKey(p) }
@@ -308,11 +318,31 @@ class Model(context: Context, private val persistent: Boolean = true) {
         prefs.edit { putString(FAVORITES_KEY, text) }
     }
 
-    /** Goes back to the last screen of a done step of the strip. */
-    fun backToStep(step: Int) {
-        val index = stack.indexOfLast { stepOf(flow, it) == step }
-        if (index >= 0) stack.removeRange(index + 1, stack.size)
-    }
+    /** The landmark in the sentence. */
+    val landmarkWord: String
+        get() {
+            val l = landmark ?: return "a landmark"
+            return l.label ?: if (l.name.isEmpty()) "my landmark" else "the landmark near ${l.name}"
+        }
+
+    /** The name of the landmark in a shot. */
+    val landmarkTitle: String
+        get() {
+            val l = landmark ?: return "Landmark"
+            return l.label ?: if (l.name.isEmpty()) "Landmark" else "Landmark near ${l.name}"
+        }
+
+    /** The spot in the sentence. */
+    val spotWord: String
+        get() {
+            val s = spot
+            return when {
+                s == null -> "where?"
+                spotIsHere -> "where I am"
+                s.name.isEmpty() -> "my spot"
+                else -> "near ${s.name}"
+            }
+        }
 
     /** The time zone of a place: all dates and times of a shot use the zone of its spot. */
     fun zoneAt(at: Observer?): ZoneId =
@@ -389,20 +419,18 @@ class Model(context: Context, private val persistent: Boolean = true) {
             }
         }
         // The heights of the saved points come back once their tiles are on the disk.
-        landmark?.let { p ->
-            if (p.groundM == null) ground(p.observer)?.let { landmark = p.copy(groundM = it) }
-        }
-        spot?.let { p ->
-            if (p.groundM == null) ground(p.observer)?.let { spot = p.copy(groundM = it) }
-        }
-        save()
+        loadGrounds()
     }
 
     fun save() {
         if (!persistent) return
         val json =
             JSONObject().apply {
-                put("subject", subject.name)
+                put("what", plan.what.name)
+                put("subject", plan.subject.name)
+                put("behindLandmark", plan.behindLandmark)
+                put("wherever", plan.wherever)
+                put("spotIsHere", spotIsHere)
                 landmark?.let { put("landmark", pointJson(it)) }
                 put("extraM", extraM)
                 spot?.let { put("spot", pointJson(it)) }
@@ -421,7 +449,6 @@ class Model(context: Context, private val persistent: Boolean = true) {
         val text = prefs.getString(STATE_KEY, null) ?: return false
         return try {
             val json = JSONObject(text)
-            subject = SubjectId.valueOf(json.optString("subject", "MOON"))
             landmark = json.optJSONObject("landmark")?.let(::pointOf)
             extraM = json.optInt("extraM", 0)
             spot = json.optJSONObject("spot")?.let(::pointOf)
@@ -431,6 +458,18 @@ class Model(context: Context, private val persistent: Boolean = true) {
             )
             fromDay = json.optString("fromDay").takeIf { it.isNotEmpty() }?.let(LocalDate::parse)
             days = json.optInt("days", 14)
+            spotIsHere = json.optBoolean("spotIsHere")
+            // The versions before 0.5.0 had no sentence: a landmark was the way through the app.
+            val behind = json.optBoolean("behindLandmark", landmark != null)
+            plan =
+                Plan(
+                    What.valueOf(
+                        json.optString("what", if (behind) What.SUBJECT.name else What.ALL.name)
+                    ),
+                    SubjectId.valueOf(json.optString("subject", "MOON")),
+                    behind,
+                    json.optBoolean("wherever"),
+                )
             true
         } catch (_: Exception) {
             // A damaged entry: start again.
@@ -444,13 +483,73 @@ class Model(context: Context, private val persistent: Boolean = true) {
     }
 }
 
+/** The colors of the controls of alidade: the dusk of its logo, and serif titles. */
+val AlidadeSkin =
+    Skin(
+        glass = Color(0xE01C1530),
+        sheet = Color(0xFF32264A),
+        ink = Shade.ink,
+        soft = Shade.inkSoft,
+        accent = Shade.accent,
+        onAccent = Shade.onAccent,
+        titleFont = FontFamily.Serif,
+    )
+
+/** The location of the phone for the screens. */
+class Here(
+    /** True if the user allowed the location. */
+    val allowed: Boolean,
+    /** What went wrong, for the user. */
+    val message: String?,
+    /** Makes the location the spot. The app asks for the permission at this tap, not before. */
+    val use: () -> Unit,
+    /** Asks for the location without a change of the spot, for the live view. */
+    val ask: () -> Unit,
+    /** Changes with each answer to [ask], so a screen looks for the location again. */
+    val asked: Int,
+    /** Why the app has no location after [ask], for the user. */
+    val askMessage: String?,
+)
+
 @Composable
-fun AlidadeApp(locationGranted: Boolean, scene: ScreenshotScene? = null) {
+fun AlidadeApp(locationAllowed: Boolean, scene: ScreenshotScene? = null) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     // The demo mode of the store screenshots: a fixed time and a fixed stack of screens.
     val model = remember { Model(context, persistent = scene == null).also { scene?.apply(it) } }
-    LaunchedEffect(Unit) { model.loadData() }
-    LaunchedEffect(locationGranted) { if (locationGranted) model.centerOnDevice() }
+    var allowed by remember { mutableStateOf(locationAllowed) }
+    var message by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) {
+        model.loadData()
+        if (allowed && scene == null) {
+            model.centerOnDevice()
+            model.followDevice()
+        }
+    }
+    val use =
+        rememberPermission(Manifest.permission.ACCESS_COARSE_LOCATION) { granted ->
+            if (granted) {
+                allowed = true
+                message = null
+                scope.launch {
+                    if (!model.useDevice())
+                        message = "The phone has no location now. Choose a place instead."
+                }
+            } else message = "No access to the location. Choose a place instead."
+        }
+    var asked by remember { mutableIntStateOf(0) }
+    var askMessage by remember { mutableStateOf<String?>(null) }
+    val ask =
+        rememberPermission(Manifest.permission.ACCESS_COARSE_LOCATION) { granted ->
+            allowed = granted
+            askMessage =
+                if (granted) "The phone has no location now"
+                else "Allow the location in the Android settings"
+            asked++
+        }
+    // The user can also change the permission in the settings of Android.
+    OnPermissionRead(Manifest.permission.ACCESS_COARSE_LOCATION) { allowed = it }
+    val here = Here(allowed && scene == null, message, use, ask, asked, askMessage)
     val screen = model.stack.last()
     BackHandler(enabled = model.stack.size > 1) { model.back() }
     // Each screen of the stack keeps its saved state (for example the scroll position of a list)
@@ -463,10 +562,11 @@ fun AlidadeApp(locationGranted: Boolean, scene: ScreenshotScene? = null) {
         known.clear()
         known += keys
     }
-    ShotTheme {
-        Box(Modifier.fillMaxSize().background(Shade.paper)) {
-            states.SaveableStateProvider(keys.last()) { ScreenOf(model, screen, locationGranted) }
-            Bar(model, screen, Modifier.align(Alignment.TopStart))
+    CompositionLocalProvider(LocalSkin provides AlidadeSkin) {
+        ShotTheme {
+            Box(Modifier.fillMaxSize().background(Shade.paper)) {
+                states.SaveableStateProvider(keys.last()) { ScreenOf(model, screen, here, scene) }
+            }
         }
     }
 }
@@ -474,130 +574,20 @@ fun AlidadeApp(locationGranted: Boolean, scene: ScreenshotScene? = null) {
 /** The key of the saved state of the screen at [index] of the stack. */
 private fun stateKey(index: Int, screen: Screen) = "$index:${screen.hashCode()}"
 
-/** The top bar: back, the logo, and the strip of film with the steps of the way. */
 @Composable
-private fun Bar(model: Model, screen: Screen, modifier: Modifier) {
-    val overlay = isMapScreen(screen)
-    Row(
-        modifier
-            .fillMaxWidth()
-            .let { if (overlay) it else it.background(Shade.paper) }
-            .safeDrawingPadding()
-            .heightIn(min = 64.dp)
-            .padding(start = 4.dp, end = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (model.stack.size > 1) {
-            // On the map and on the camera image, the button has a background, so it shows on
-            // any picture.
-            IconButton(
-                onClick = model::back,
-                colors =
-                    if (overlay)
-                        IconButtonDefaults.filledIconButtonColors(
-                            containerColor = Shade.print,
-                            contentColor = Shade.ink,
-                        )
-                    else IconButtonDefaults.iconButtonColors(contentColor = Shade.ink),
-            ) {
-                Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = "Back")
-            }
-        } else {
-            Spacer(Modifier.width(8.dp))
-        }
-        Row(
-            Modifier.clip(RoundedCornerShape(12.dp))
-                .clickable(onClickLabel = "Start page") { model.home() }
-                .padding(4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Image(
-                painterResource(R.drawable.logo),
-                contentDescription = "Alidade",
-                Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)),
-            )
-            if (screen == Screen.Home) {
-                Spacer(Modifier.width(12.dp))
-                Text("Alidade", color = Shade.ink, style = MaterialTheme.typography.titleLarge)
-            }
-        }
-        Spacer(Modifier.weight(1f))
-        if (screen != Screen.Home && screen !is Screen.Live) {
-            Trail(model.flow, stepOf(model.flow, screen), model::backToStep)
-        }
-    }
-}
-
-/** The strip of film: the steps of the way. A tap on a done step goes back to it. */
-@Composable
-private fun Trail(flow: Flow, at: Int, onStep: (Int) -> Unit) {
-    Row(
-        Modifier.background(Shade.night, RoundedCornerShape(8.dp)).padding(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(3.dp),
-    ) {
-        flow.steps.forEachIndexed { i, step ->
-            val active = i == at
-            val done = i < at
-            Row(
-                Modifier.clip(RoundedCornerShape(5.dp))
-                    .let { if (done) it.clickable { onStep(i) } else it }
-                    .border(
-                        1.dp,
-                        Shade.cream.copy(alpha = if (active) 0.6f else 0.14f),
-                        RoundedCornerShape(5.dp),
-                    )
-                    .background(if (active) Shade.rose else Shade.night, RoundedCornerShape(5.dp))
-                    .padding(horizontal = 6.dp, vertical = 3.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    "%02d".format(Locale.ROOT, i + 1),
-                    color = Shade.cream.copy(alpha = if (active || done) 0.95f else 0.45f),
-                    fontFamily = Mono,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                if (active) {
-                    Spacer(Modifier.width(5.dp))
-                    Text(
-                        step.uppercase(),
-                        color = Shade.cream,
-                        fontFamily = Mono,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                    )
-                }
-            }
-        }
-    }
-}
-
-fun isMapScreen(screen: Screen) =
-    screen == Screen.Landmark ||
-        screen is Screen.Spot ||
-        screen is Screen.Spots ||
-        screen is Screen.ShotMapView ||
-        screen is Screen.EclipseMap ||
-        screen is Screen.Live
-
-@Composable
-private fun ScreenOf(model: Model, screen: Screen, locationGranted: Boolean) {
+private fun ScreenOf(model: Model, screen: Screen, here: Here, scene: ScreenshotScene?) {
     when (screen) {
-        Screen.Home -> HomeScreen(model)
-        Screen.Subject -> SubjectScreen(model)
+        Screen.Home ->
+            // Each shot needs a spot, so the first start asks for it.
+            if (model.spot == null && !model.plan.wherever) StartScreen(model, here)
+            else HomeScreen(model, here)
+        Screen.Kept -> KeptScreen(model)
         Screen.Landmark -> LandmarkScreen(model)
-        Screen.From -> FromScreen(model)
-        is Screen.Spot -> SpotScreen(model, screen.purpose, locationGranted)
-        Screen.Dates -> DatesScreen(model)
-        Screen.Moments -> MomentsScreen(model)
+        Screen.Spot -> SpotScreen(model, here)
         is Screen.Spots -> SpotsScreen(model, screen.moment)
-        Screen.When -> WhenScreen(model)
-        Screen.Place -> PlaceScreen(model)
-        is Screen.ShotView -> ShotScreen(model, screen.shot)
+        is Screen.ShotView -> ShotScreen(model, screen.shot, here)
         is Screen.ShotMapView -> ShotMapScreen(model, screen.shot)
-        is Screen.Live -> LiveScreen(model, screen.shot, screen.unixUtc, locationGranted)
-        Screen.Eclipses -> EclipsesScreen(model)
+        is Screen.Live -> LiveScreen(model, screen.shot, screen.unixUtc, here, scene?.live)
         is Screen.EclipseMap -> EclipseScreen(model, screen.event)
     }
 }

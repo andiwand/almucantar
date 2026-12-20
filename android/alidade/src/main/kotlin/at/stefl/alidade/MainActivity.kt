@@ -4,14 +4,7 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
 import at.stefl.almucantar.shared.UserAgent
 import at.stefl.almucantar.shared.drawBehindSystemBars
@@ -20,30 +13,14 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         UserAgent.init(this)
-        // The app is on a light paper, so the icons of the system bars are dark.
-        drawBehindSystemBars(lightBars = true)
+        // The app is always dark, so the icons of the system bars are always light.
+        drawBehindSystemBars(lightBars = false)
         // The demo mode of the store screenshots, only in a debug build.
         val scene = ScreenshotMode.scene(intent)
-        setContent {
-            var granted by remember {
-                mutableStateOf(
-                    ContextCompat.checkSelfPermission(
-                        this,
-                        Manifest.permission.ACCESS_COARSE_LOCATION,
-                    ) == PackageManager.PERMISSION_GRANTED
-                )
-            }
-            val launcher =
-                rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
-                    granted = it
-                }
-            LaunchedEffect(Unit) {
-                // The demo mode uses no location, so it asks for no permission.
-                if (!granted && scene == null) {
-                    launcher.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
-                }
-            }
-            AlidadeApp(locationGranted = granted, scene = scene)
-        }
+        // The app asks for the location only when the user taps "Use my location".
+        val allowed =
+            ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) ==
+                PackageManager.PERMISSION_GRANTED
+        setContent { AlidadeApp(locationAllowed = allowed, scene = scene) }
     }
 }

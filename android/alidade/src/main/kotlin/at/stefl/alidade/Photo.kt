@@ -10,6 +10,7 @@ import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
+import androidx.compose.ui.graphics.Color
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.withTranslation
 import at.stefl.almucantar.core.Horizontal
@@ -172,6 +173,12 @@ private fun skyPair(sunAltitudeDeg: Double): Pair<Rgb, Rgb> {
     }
     return SKY.last().second to SKY.last().third
 }
+
+/** The color of the low sky for an altitude of the sun, for the strip of the light. */
+fun stripColor(sunAltitudeDeg: Double): Color = Color(argb(skyPair(sunAltitudeDeg).second))
+
+/** The color of the top of the sky for an altitude of the sun. */
+fun zenithColor(sunAltitudeDeg: Double): Color = Color(argb(skyPair(sunAltitudeDeg).first))
 
 private val BELT = rgb(236, 168, 172)
 private val SHADOW = rgb(84, 82, 130)

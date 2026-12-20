@@ -1,19 +1,25 @@
 package at.stefl.alidade
 
+import android.content.res.Configuration
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
@@ -32,9 +38,17 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -53,7 +67,12 @@ import at.stefl.almucantar.core.eclipseCentralLine
 import at.stefl.almucantar.core.lineOfSight
 import at.stefl.almucantar.core.moonPosition
 import at.stefl.almucantar.core.sight
-import at.stefl.almucantar.shared.deviceLocation
+import at.stefl.almucantar.shared.GlyphKind
+import at.stefl.almucantar.shared.LocalSkin
+import at.stefl.almucantar.shared.RoundButton
+import at.stefl.almucantar.shared.SearchField
+import at.stefl.almucantar.shared.WideButton
+import at.stefl.almucantar.shared.onSky
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.hypot
@@ -71,7 +90,10 @@ import kotlinx.coroutines.withContext
 private const val LINE_DISTANCE_M = 30_000.0
 private val ORANGE = Shade.apricot.copy(alpha = 0.95f)
 
-/** The map with the search of places at the top and a card at the bottom. */
+/**
+ * The map with the way back and the search of places at the top, and a card at the bottom. In
+ * landscape they are on the left, so the map stays free.
+ */
 @Composable
 fun MapPage(
     model: Model,
@@ -79,26 +101,29 @@ fun MapPage(
     onTap: (Observer, androidx.compose.ui.geometry.Offset) -> Unit = { _, _ -> },
     card: @Composable ColumnScope.() -> Unit,
 ) {
+    val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     Box(Modifier.fillMaxSize()) {
         ShotMap(model.map, marks, onTap = onTap)
+        // The map is light and the icons of the status bar are light too.
+        Box(
+            Modifier.fillMaxWidth()
+                .windowInsetsTopHeight(WindowInsets.statusBars)
+                .background(Brush.verticalGradient(listOf(Color(0xB31C1530), Color(0x661C1530))))
+        )
         Column(
-            Modifier.fillMaxSize()
-                .safeDrawingPadding()
-                .padding(start = 12.dp, end = 12.dp, top = 76.dp, bottom = 12.dp)
+            Modifier.onSky()
+                .fillMaxHeight()
+                .then(if (landscape) Modifier.width(360.dp) else Modifier.fillMaxWidth())
         ) {
             PlaceSearch(model)
-            Box(Modifier.weight(1f))
-            Text(
-                "© OpenStreetMap contributors",
-                Modifier.align(Alignment.End)
-                    .background(Color(0xCCFFFFFF))
-                    .padding(horizontal = 4.dp),
-                fontSize = 10.sp,
-                color = Shade.ink,
-            )
-            Print(Modifier.fillMaxWidth().heightIn(max = 380.dp), padding = 16.dp) {
+            Spacer(Modifier.weight(1f).heightIn(min = 8.dp))
+            Credit(Modifier.align(if (landscape) Alignment.Start else Alignment.End))
+            Print(
+                Modifier.fillMaxWidth().heightIn(max = if (landscape) 250.dp else 400.dp),
+                padding = 0.dp,
+            ) {
                 Column(
-                    Modifier.verticalScroll(rememberScrollState()),
+                    Modifier.verticalScroll(rememberScrollState()).padding(18.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                     content = card,
                 )
@@ -107,47 +132,52 @@ fun MapPage(
     }
 }
 
-/** The search of the places of the base map: a tap on a result moves the map there. */
+@Composable
+private fun Credit(modifier: Modifier) {
+    Text(
+        "© OpenStreetMap contributors",
+        modifier.background(Color(0xCCFFFFFF)).padding(horizontal = 4.dp),
+        fontSize = 10.sp,
+        color = Shade.night,
+    )
+}
+
+/** Back, and the search of the places of the base map: a tap on a result moves the map there. */
 @Composable
 private fun PlaceSearch(model: Model) {
     var text by remember { mutableStateOf("") }
     val found = remember(text, model.baseMap) { model.baseMap?.search(text, 5).orEmpty() }
-    Column(Modifier.fillMaxWidth()) {
-        Box(
-            Modifier.fillMaxWidth()
-                .background(Shade.print, RoundedCornerShape(28.dp))
-                .border(1.dp, Shade.line, RoundedCornerShape(28.dp))
-                .padding(horizontal = 20.dp, vertical = 14.dp)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        RoundButton(GlyphKind.BACK, "Back", { model.back() })
+        SearchField(
+            text,
+            { text = it },
+            "Search a place",
+            Modifier.weight(1f).background(LocalSkin.current.glass, CircleShape),
+        )
+    }
+    if (found.isNotEmpty()) {
+        Column(
+            Modifier.padding(top = 6.dp)
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(20.dp))
+                .background(Shade.print)
         ) {
-            if (text.isEmpty()) Text("Search a place", color = Shade.muted, fontSize = 15.sp)
-            BasicTextField(
-                text,
-                { text = it },
-                Modifier.fillMaxWidth(),
-                singleLine = true,
-                textStyle = TextStyle(color = Shade.ink, fontSize = 15.sp),
-            )
-        }
-        if (found.isNotEmpty()) {
-            Column(
-                Modifier.padding(top = 4.dp)
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(Shade.print)
-            ) {
-                for (p in found) {
-                    Text(
-                        "${p.name}  ${p.country}",
-                        Modifier.fillMaxWidth()
-                            .clickable {
-                                model.map.center(p.observer, 11.0)
-                                text = ""
-                            }
-                            .padding(horizontal = 20.dp, vertical = 12.dp),
-                        color = Shade.ink,
-                        fontSize = 15.sp,
-                    )
-                }
+            for (p in found) {
+                Text(
+                    "${p.name}  ${p.country}",
+                    Modifier.fillMaxWidth()
+                        .clickable(role = Role.Button) {
+                            model.map.center(p.observer, 11.0)
+                            text = ""
+                        }
+                        .padding(horizontal = 20.dp, vertical = 14.dp),
+                    color = Shade.ink,
+                    fontSize = 16.sp,
+                )
             }
         }
     }
@@ -166,160 +196,158 @@ fun LandmarkScreen(model: Model) {
             val radius = min(300.0, 14 * model.map.metersPerPixel())
             scope.launch {
                 val top = model.summit(at, radius) ?: at
-                model.landmark = Point(top.latitudeDeg, top.longitudeDeg, model.nameNear(at), null)
-                model.save()
-                val ground = model.ground(top)
-                if (model.landmark?.observer == top) {
-                    model.landmark = model.landmark?.copy(groundM = ground)
-                    model.save()
-                }
+                model.setLandmark(top, model.nameNear(at))
             }
         },
     ) {
-        Step("02", "The landmark")
-        Title(
-            if (l == null) "Tap the landmark"
-            else if (l.name.isNotEmpty()) "Near ${l.name}" else "Your landmark",
-            size = 22,
-        )
+        Title(if (l == null) "Tap the landmark" else model.landmarkTitle, size = 23)
         if (l == null) {
             Muted("A summit, a tower, a church. A tap snaps to the highest point nearby.")
         } else {
-            Exif(
-                listOf(
-                    "Ground" to (l.groundM?.let { "${it.roundToInt()} m" } ?: "…"),
-                    "Place" to "%.4f°, %.4f°".format(Locale.ROOT, l.latitudeDeg, l.longitudeDeg),
-                )
-            )
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Muted("A building on it", Modifier.weight(1f))
-                StepButton("−", "10 m lower") {
-                    model.extraM = max(0, model.extraM - 10)
-                    model.save()
-                }
-                Text("  ${model.extraM} m  ", fontFamily = Mono, color = Shade.ink)
-                StepButton("+", "10 m higher") {
-                    model.extraM = min(900, model.extraM + 10)
-                    model.save()
-                }
+            Muted(heightText(l, model.groundsFailed))
+            NameField(l.label ?: "", "Its name") { name ->
+                model.landmark = model.landmark?.copy(label = name.trim().ifEmpty { null })
+                model.save()
             }
-        }
-        ShotButton(
-            "Next: from where?",
-            Modifier.fillMaxWidth(),
-            primary = true,
-            enabled = l?.groundM != null,
-        ) {
-            model.go(Screen.From)
+            BuildingRow(model)
+            WideButton(
+                "Use this landmark",
+                {
+                    model.change(Word.BEHIND, model.plan.copy(behindLandmark = true))
+                    model.home()
+                },
+                Modifier.fillMaxWidth(),
+                enabled = l.groundM != null,
+            )
         }
     }
 }
 
+private fun heightText(p: Point, failed: Boolean): String {
+    val place = "%.4f°, %.4f°".format(Locale.ROOT, p.latitudeDeg, p.longitudeDeg)
+    val height =
+        p.groundM?.let { "${it.roundToInt()} m" }
+            ?: if (failed) "no height without the network" else "…"
+    return "$height · $place"
+}
+
+/** The name of a landmark. The map has no names of the summits, so the user can give one. */
 @Composable
-fun SpotScreen(model: Model, purpose: Screen.Purpose, locationGranted: Boolean) {
-    val scope = rememberCoroutineScope()
-    val context = LocalContext.current
-    var hint by remember { mutableStateOf("Tap the map, or use the location of your phone.") }
+private fun NameField(name: String, hint: String, onName: (String) -> Unit) {
+    BasicTextField(
+        name,
+        onName,
+        Modifier.fillMaxWidth().semantics { contentDescription = hint },
+        singleLine = true,
+        textStyle = TextStyle(color = Shade.ink, fontSize = 17.sp),
+        cursorBrush = SolidColor(Shade.ink),
+        decorationBox = { field ->
+            Box(
+                Modifier.fillMaxWidth()
+                    .background(Color(0x14FFFFFF), RoundedCornerShape(14.dp))
+                    .padding(horizontal = 14.dp, vertical = 13.dp)
+            ) {
+                if (name.isEmpty()) Text(hint, color = Shade.muted, fontSize = 17.sp)
+                field()
+            }
+        },
+    )
+}
+
+@Composable
+fun SpotScreen(model: Model, here: Here) {
     LaunchedEffect(Unit) { model.spot?.let { model.map.center(it.observer) } }
     val s = model.spot
-    fun setSpot(at: Observer, name: String) {
-        model.spot = Point(at.latitudeDeg, at.longitudeDeg, name, null)
-        model.save()
-        scope.launch {
-            val ground = model.ground(at)
-            if (model.spot?.observer == at) {
-                model.spot = model.spot?.copy(groundM = ground)
-                model.save()
-            }
-        }
-    }
     MapPage(
         model,
         MapMarks(
-            landmark = if (purpose == Screen.Purpose.DATES) model.landmark?.observer else null,
+            landmark = model.landmark?.observer.takeIf { model.plan.behindLandmark },
             spot = s?.observer,
         ),
-        onTap = { at, _ -> setSpot(at, model.nameNear(at)) },
+        onTap = { at, _ -> model.setSpot(at, model.nameNear(at)) },
     ) {
-        val dates = purpose == Screen.Purpose.DATES
-        Step(if (dates) "03" else "01", if (dates) "Your spot" else "The place")
         Row(verticalAlignment = Alignment.CenterVertically) {
             Title(
                 when {
-                    s != null -> if (s.name.isNotEmpty()) "Near ${s.name}" else "Your spot"
-                    dates -> "Where do you stand?"
-                    else -> "Where are you, or where will you be?"
+                    s == null -> "Tap your place"
+                    model.spotIsHere -> "Where you are"
+                    s.name.isNotEmpty() -> "Near ${s.name}"
+                    else -> "Your spot"
                 },
                 Modifier.weight(1f),
-                size = 22,
+                size = 23,
             )
-            if (s != null) FavoriteButton(model.isFavorite(s), "place") { model.toggleFavorite(s) }
+            if (s != null) KeepButton(model.isFavorite(s), "place") { model.toggleFavorite(s) }
         }
-        // The favorite places: a tap makes one the spot.
+        Muted(
+            here.message
+                ?: if (s == null) "Where you are, or where you will be."
+                else heightText(s, model.groundsFailed)
+        )
+        // The kept places: a tap makes one the spot.
         if (model.favoritePlaces.isNotEmpty()) {
             ChipRow {
                 for (p in model.favoritePlaces) {
                     Chip(p.name.ifEmpty { "A place" }, s != null && placeKey(p) == placeKey(s)) {
-                        model.spot = p
-                        model.save()
+                        model.setSpot(p.observer, p.name)
                         model.map.center(p.observer, max(model.map.zoom, 12.0))
-                        if (p.groundM == null) setSpot(p.observer, p.name)
                     }
                 }
             }
         }
-        if (s == null) Muted(hint)
-        else
-            Exif(
-                listOf(
-                    "Ground" to (s.groundM?.let { "${it.roundToInt()} m" } ?: "…"),
-                    "Place" to "%.4f°, %.4f°".format(Locale.ROOT, s.latitudeDeg, s.longitudeDeg),
-                )
-            )
-        ButtonRow {
-            ShotButton("My location", Modifier.weight(1f), icon = R.drawable.ic_my_location) {
-                if (!locationGranted) {
-                    hint = "No location access. Tap the map."
-                } else {
-                    scope.launch {
-                        val at = deviceLocation(context)?.observer
-                        if (at == null) hint = "No location. Tap the map."
-                        else {
-                            model.map.center(at, 12.0)
-                            setSpot(at, "your location")
-                        }
-                    }
-                }
-            }
-            ShotButton(
-                when (purpose) {
-                    Screen.Purpose.DATES -> "Find the dates"
-                    Screen.Purpose.ECLIPSE -> "Use this place"
-                    Screen.Purpose.PLACE -> "Next: the days"
-                },
-                Modifier.weight(1f),
-                primary = true,
-                enabled = s?.groundM != null || (purpose == Screen.Purpose.ECLIPSE && s != null),
-            ) {
-                when (purpose) {
-                    Screen.Purpose.ECLIPSE -> model.back()
-                    Screen.Purpose.DATES -> model.go(Screen.Dates)
-                    Screen.Purpose.PLACE -> model.go(Screen.When)
-                }
-            }
-        }
+        WideButton(
+            if (model.locating) "Looking …" else "Use my location",
+            here.use,
+            Modifier.fillMaxWidth(),
+            primary = false,
+            glyph = GlyphKind.LOCATE,
+        )
+        WideButton(
+            "Use this place",
+            { model.home() },
+            Modifier.fillMaxWidth(),
+            enabled = s != null,
+        )
     }
+}
+
+@Composable
+private fun ShotButton(text: String, enabled: Boolean = true, onClick: () -> Unit) {
+    WideButton(text, onClick, Modifier.fillMaxWidth(), enabled = enabled)
 }
 
 /** The line of spots at a time, and which spots have a clear view of the landmark. */
 private class Spots(val line: AlignmentLine?, val clear: Map<LinePoint, Boolean>)
 
 @Composable
-fun SpotsScreen(model: Model, moment: Double) {
+fun SpotsScreen(model: Model, moment: Double?) {
     val landmark = model.landmark ?: return
     val at = landmark.observer
+    val subject = model.plan.subject
+    // Without a moment, the next good one: the same list as on the start page.
+    val moments =
+        rememberCached(
+            model.results,
+            listOf("moments", subject, at),
+            ready = moment == null,
+        ) {
+            momentsFor(subject, at, model.now())
+        }
+    val start = moment ?: moments?.firstOrNull()?.unixUtc
+    if (start == null) {
+        LaunchedEffect(Unit) { model.map.center(at, max(model.map.zoom, 11.0)) }
+        MapPage(model, MapMarks(landmark = at)) {
+            if (moments == null) Developing("Searching the next good moment…")
+            else Muted("No good moment in the next months.")
+        }
+    } else SpotsAt(model, landmark, start)
+}
+
+@Composable
+private fun SpotsAt(model: Model, landmark: Point, moment: Double) {
+    val at = landmark.observer
     val target = landmark.site(model.extraM.toDouble()) ?: return
-    val s = subjectOf(model.subject)
+    val s = subjectOf(model.plan.subject)
     val zone = model.zoneAt(at)
     val context = LocalContext.current
     var shift by remember { mutableFloatStateOf(0f) }
@@ -382,6 +410,17 @@ fun SpotsScreen(model: Model, moment: Double) {
                 }
         }
     val line = spots?.line
+    // The first line of a moment must be on the screen: its spots can be far from the landmark.
+    var shown by remember { mutableStateOf(false) }
+    LaunchedEffect(spots) {
+        val found = spots?.takeIf { it.line != null } ?: return@LaunchedEffect
+        if (shown) return@LaunchedEffect
+        shown = true
+        val spot =
+            found.line!!.spots.firstOrNull { found.clear[it] == true }
+                ?: found.line.spots.firstOrNull()
+        if (spot != null) model.map.fit(spot.place, at)
+    }
     val toward = line?.points?.firstOrNull()?.body?.azimuthDeg
     val marks =
         MapMarks(
@@ -427,35 +466,45 @@ fun SpotsScreen(model: Model, moment: Double) {
         val clear = spots?.clear?.values?.count { it } ?: 0
         val summary =
             when {
-                spots == null -> "…"
-                line == null -> if (body.altitudeDeg < -0.5) "below the horizon" else "none"
-                else -> "$clear clear · ${line.spots.size - clear} blocked"
+                spots == null -> "Searching the spots…"
+                line == null ->
+                    if (body.altitudeDeg < -0.5) "It is below the horizon." else "No spots."
+                else ->
+                    "$clear ${if (clear == 1) "spot" else "spots"} with a clear view, ${line.spots.size - clear} blocked."
             }
-        Step("04", "The spots")
         Row(verticalAlignment = Alignment.Bottom) {
-            Title(clock(t, zone), size = 26)
-            Text("  ${date(t, zone)}", color = Shade.muted, fontSize = 14.sp)
+            Text(
+                clock(t, zone),
+                color = Shade.ink,
+                fontSize = 28.sp,
+                fontWeight = FontWeight.Bold,
+            )
+            Text(
+                "  ${date(t, zone)}",
+                Modifier.padding(bottom = 4.dp),
+                color = Shade.inkSoft,
+                fontSize = 15.sp,
+            )
         }
         Slider(
             shift,
             { shift = it },
+            Modifier.semantics {
+                contentDescription = "Time"
+                stateDescription = clock(moment + shift.roundToInt() * 60.0, zone)
+            },
             valueRange = -120f..120f,
             steps = 119,
             onValueChangeFinished = { t = moment + shift.roundToInt() * 60.0 },
             colors = sliderColors(),
         )
-        Exif(
-            listOf(
-                s.name to "${deg(body.azimuthDeg, 0)} · ${deg(body.altitudeDeg)} up",
-                "Spots" to summary,
-            )
-        )
+        Muted("${s.name} ${deg(body.altitudeDeg)} up in the ${compass(body.azimuthDeg)}. $summary")
         val p = selected
-        if (p == null) Muted("The full dots have a clear view of the landmark. Tap one.")
+        if (p == null) Muted("A full dot has a clear view. Tap one to stand there.")
         else {
             Text(
                 "A spot ${km(p.distanceM)} from the landmark",
-                fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                fontWeight = FontWeight.SemiBold,
                 color = Shade.ink,
             )
             Muted(
@@ -463,7 +512,7 @@ fun SpotsScreen(model: Model, moment: Double) {
                     if (spots?.clear?.get(p) == true) "clear view"
                     else "the terrain blocks the view"
             )
-            ShotButton("See the shot", Modifier.fillMaxWidth(), primary = true) {
+            ShotButton("See the shot") {
                 val eye =
                     Site(
                         p.place.latitudeDeg,
@@ -474,8 +523,7 @@ fun SpotsScreen(model: Model, moment: Double) {
                 val tg =
                     Target(
                         view.direction,
-                        if (landmark.name.isNotEmpty()) "Landmark near ${landmark.name}"
-                        else "Landmark",
+                        model.landmarkTitle,
                         view.distanceM,
                         target.elevationM,
                         at,
@@ -521,13 +569,12 @@ fun ShotMapScreen(model: Model, shot: Shot) {
                 ),
         ),
     ) {
-        Step("◉", "On the map")
         Title("${s.name} at ${clock(shot.unixUtc, zone)}", size = 22)
         Muted(
             "The line goes from your spot${if (shot.target != null) " over the landmark" else ""} to the " +
                 "${s.name.lowercase()}, at the azimuth ${deg(body.azimuthDeg)}."
         )
-        ShotButton("Back to the shot", Modifier.fillMaxWidth()) { model.back() }
+        WideButton("Back to the shot", { model.back() }, Modifier.fillMaxWidth(), primary = false)
     }
 }
 
@@ -582,7 +629,7 @@ fun EclipseScreen(model: Model, e: Eclipse) {
                                     widthDp = 4f,
                                     widthM = 2 * radius * 1000,
                                 )
-                            lines += MapLine(places, Shade.ink, widthDp = 1.5f)
+                            lines += MapLine(places, Shade.night, widthDp = 1.5f)
                         }
                         dots += MapDot(e.peakPlace, true)
                         center = e.peakPlace
@@ -617,24 +664,15 @@ fun EclipseScreen(model: Model, e: Eclipse) {
             value = at?.let { withContext(Dispatchers.Default) { localEclipse(e, it) } }
         }
     val horizon = rememberHorizon(model, if (local?.visible == true) at else null)
-    val scope = rememberCoroutineScope()
     MapPage(
         model,
         MapMarks(spot = at, lines = marks?.lines.orEmpty(), dots = marks?.dots.orEmpty()),
         onTap = { p, _ ->
-            model.spot = Point(p.latitudeDeg, p.longitudeDeg, model.nameNear(p), null)
-            model.save()
-            scope.launch {
-                val g = model.ground(p)
-                if (model.spot?.observer == p) {
-                    model.spot = model.spot?.copy(groundM = g)
-                    model.save()
-                }
-            }
+            model.setSpot(p, model.nameNear(p))
         },
     ) {
-        Step("02", date(e.peakUtc, zone))
-        Title(eclipseName(e), size = 22)
+        Title(eclipseName(e), size = 23)
+        Muted(date(e.peakUtc, zone))
         Muted(
             if (e.solar) {
                 if (e.peakPlace != null)
@@ -672,12 +710,7 @@ fun EclipseScreen(model: Model, e: Eclipse) {
                         "Terrain" to terrain,
                     )
                 )
-                ShotButton(
-                    "See the shot",
-                    Modifier.fillMaxWidth(),
-                    primary = true,
-                    enabled = l.visible,
-                ) {
+                ShotButton("See the shot", enabled = l.visible) {
                     val best =
                         if (l.peak.altitudeDeg > 0) l.peak
                         else l.phases.first { it.altitudeDeg > 0 }

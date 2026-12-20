@@ -16,23 +16,33 @@ class ScreenshotScene(
     val name: String,
     /** The time of the app ("now"), in seconds since 1970. */
     private val nowUtc: Double,
-    private val flow: Flow,
+    private val plan: Plan = Plan(What.SUBJECT, SubjectId.MOON, behindLandmark = true),
+    /** The open sheet of the sentence. */
+    private val word: Word? = null,
+    /** True for the first start, before the user chose a place. */
+    private val firstStart: Boolean = false,
+    /** The direction of the live view. */
+    val live: LiveDemo? = null,
+    /** The kept shots. */
+    private val kept: () -> List<Shot> = { emptyList() },
     /** The screens on top of [Screen.Home], the last one is shown. */
-    private val screens: () -> List<Screen>,
+    private val screens: () -> List<Screen> = { emptyList() },
 ) {
     fun apply(model: Model) {
         model.clockUtc = nowUtc
-        model.subject = SubjectId.MOON
         model.landmark = GLOCKNER
-        model.spot = RIDGE
+        if (!firstStart) model.spot = RIDGE
+        model.change(Word.WHAT, plan)
+        model.change(Word.BEHIND, plan)
+        model.word = word
         model.map.center(GLOCKNER.observer, 12.0)
-        model.flow = flow
+        model.favoriteShots += kept()
         model.stack += screens()
     }
 
     companion object {
         /** The summit of the Großglockner, 3798 m. */
-        val GLOCKNER = Point(47.07457, 12.69434, "Großglockner", 3798.0)
+        val GLOCKNER = Point(47.07457, 12.69434, "Großglockner", 3798.0, "Großglockner")
 
         /** The spot of the website: a ridge above Kals, 7.35 km from the summit. */
         val RIDGE = Point(47.045689, 12.607105, "Kals am Großglockner", 2482.1)
@@ -48,7 +58,7 @@ class ScreenshotScene(
             val target =
                 Target(
                     view.direction,
-                    "Landmark near ${GLOCKNER.name}",
+                    GLOCKNER.name,
                     view.distanceM,
                     GLOCKNER.groundM,
                     GLOCKNER.observer,

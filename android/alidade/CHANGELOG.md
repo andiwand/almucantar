@@ -5,6 +5,28 @@ The changes in the Android app Alidade that a user notices. Each release has the
 
 ## Unreleased
 
+- The start page is one sentence: "The moon behind Großglockner from where I am." A tap on an
+  underlined word changes it, and the dates follow at once. The three ways and the numbered steps
+  are gone. Without a landmark, the sentence says "over the horizon", and the list shows what rises
+  over the real horizon of your place in the next days.
+- "Wherever it works" draws the line of the places on the map where the subject is behind your
+  landmark, for the next good moment or for a time that you choose.
+- The shot fills the screen. A dial sets each focal length from 24 to 600 mm, and a strip with the
+  colors of the sky sets the time. One button shows the next step: keep the shot, navigate to the
+  spot, or open the live view when you are there. Share, the map, and the details are behind the three
+  dots.
+- The live view counts the time until the subject meets the landmark, and an arrow leads to the
+  place in the sky.
+- The compass button turns yellow when the direction is rough. "Line up" puts it right with the
+  sun, the moon, a planet, the ridge of the mountains, or a landmark. It needs the location of your
+  phone and asks for it.
+- The bookmark opens your kept shots and places, with the next shot first. You can give a landmark
+  its own name.
+- The app asks "Where are you?" at the first start, and it asks for the location only when you tap
+  "Use my location".
+- The app is dark, with the colors of the dusk. It works on its side, with large text, and with a
+  screen reader.
+
 ## 0.4.0 - 2026-12-19
 
 - The live view points in the right direction after you leave the app and open it again. Before, it
