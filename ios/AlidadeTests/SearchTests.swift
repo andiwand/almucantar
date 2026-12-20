@@ -130,3 +130,128 @@ final class FavoritesTests: XCTestCase {
         XCTAssertEqual(second.favoritePlaces, [ScreenshotScene.glockner])
     }
 }
+
+final class PlanTests: XCTestCase {
+    func testTheMainButtonFollowsThePlan() {
+        XCTAssertEqual(ShotScreen.Step.next(kept: false, atSpot: true), .keep)
+        XCTAssertEqual(ShotScreen.Step.next(kept: true, atSpot: false), .navigate)
+        XCTAssertEqual(ShotScreen.Step.next(kept: true, atSpot: true), .live)
+    }
+
+    func testThePhoneIsAtTheSpotWithinTheAccuracy() {
+        let spot = ScreenshotScene.ridge.observer
+        func here(_ distanceM: Double, _ accuracyM: Double) -> Bool {
+            Here(observer: destination(spot, azimuthDeg: 40, distanceM: distanceM), accuracyM: accuracyM).isAt(spot)
+        }
+        XCTAssertTrue(here(280, 10))
+        XCTAssertFalse(here(350, 10))
+        XCTAssertTrue(here(1200, 1500))
+        XCTAssertFalse(here(1700, 1500))
+    }
+
+    func testTheWordsOfTheLightAndTheMoon() {
+        XCTAssertEqual(
+            [(3.0, true), (-4, true), (-10, false), (-19, true)].map { Light.word(sunDeg: $0.0, sinks: $0.1) },
+            ["Daylight", "Dusk", "Dawn", "Night"])
+        // 24 November 2026, 17:08 in Kals: the sun has set.
+        XCTAssertEqual(Light(1_795_536_480, at: ScreenshotScene.ridge.observer).word, "Dusk")
+        XCTAssertEqual([0.97, 0.969, 0.78, 0.1, 0.09].map(moonWord), ["full moon", "97% lit", "78% lit", "10% lit", "thin crescent"])
+    }
+
+    func testTheTitleAndTheCountdownNameTheLandmark() throws {
+        let shot = try XCTUnwrap(ScreenshotScene.moonShot())
+        XCTAssertEqual(shot.title, "Moon behind Großglockner")
+        XCTAssertEqual(LiveScreen.event(shot, left: 1440), "until the moon meets Großglockner")
+        XCTAssertEqual(LiveScreen.event(shot, left: 20), "the moon meets Großglockner")
+        XCTAssertEqual(inSentence("Peak to the ENE"), "the peak to the ENE")
+        XCTAssertEqual([SubjectId.sun, .milkyWay, .venus].map(theSubject), ["the sun", "the Milky Way", "Venus"])
+    }
+
+    func testTheLiveViewFollowsTheClockOnlyInThePathOfTheShot() throws {
+        let shot = try XCTUnwrap(ScreenshotScene.moonShot())
+        XCTAssertTrue(LiveScreen.follows(shot.unixUtc - 1800, shot))
+        XCTAssertFalse(LiveScreen.follows(shot.unixUtc - 86400, shot))
+    }
+
+    func testTheLabelsOfTheLiveViewDoNotCoverEachOther() {
+        var room = LiveScreen.LabelRoom()
+        XCTAssertTrue(room.take(CGRect(x: 0, y: 0, width: 100, height: 50)))
+        XCTAssertFalse(room.take(CGRect(x: 90, y: 40, width: 30, height: 14)))
+        XCTAssertTrue(room.take(CGRect(x: 90, y: 60, width: 30, height: 14)))
+        XCTAssertEqual(room.taken.count, 2)
+    }
+
+    func testTheSharedLinkWorksOnEachPhone() {
+        XCTAssertEqual(
+            ShotScreen.sharedLink(Observer(latitudeDeg: 47.045689, longitudeDeg: 12.607)),
+            "https://www.openstreetmap.org/?mlat=47.04569&mlon=12.60700#map=15/47.04569/12.60700")
+    }
+
+    func testTheOrderOfTheSubjects() {
+        XCTAssertEqual(Subject.all.map(\.id), [.moon, .sun, .milkyWay, .venus, .jupiter, .saturn, .mars])
+        XCTAssertEqual(Subject.all.map(\.id), SubjectId.allCases)
+    }
+
+    @MainActor
+    func testTheLastWordOfTheUserWins() throws {
+        let name = "AlidadeWordTests"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        defaults.removePersistentDomain(forName: name)
+        let model = Model(defaults: defaults)
+        model.choose(.subject, .venus)
+        XCTAssertTrue(model.overHorizon)
+        model.chooseWherever()
+        XCTAssertFalse(model.overHorizon, "the line of the spots needs a landmark")
+        model.chooseHorizon()
+        XCTAssertFalse(model.wherever)
+        model.choose(.everything)
+        model.chooseLandmark()
+        XCTAssertEqual(model.what, .subject)
+        XCTAssertFalse(Model(defaults: defaults).overHorizon)
+        model.choose(.eclipse)
+        XCTAssertTrue(Model(defaults: defaults).overHorizon)
+    }
+
+    func testTheDialSnapsToTheUsualLenses() {
+        XCTAssertEqual(LensDial.snap(296), 300)
+        XCTAssertEqual(LensDial.snap(200), 200)
+        XCTAssertEqual(LensDial.snap(5), 24)
+        XCTAssertEqual(LensDial.snap(5_000), 600)
+        XCTAssertEqual(LensDial.next(300, up: true), 600)
+        XCTAssertEqual(LensDial.next(200, up: false), 135)
+        XCTAssertEqual(LensDial.next(600, up: true), 600)
+        // The middle is the one of the real width, not of one phone.
+        XCTAssertFalse(LensDial.isUp(x: 200, width: 500))
+        XCTAssertTrue(LensDial.isUp(x: 170, width: 320))
+    }
+
+    func testTheCountdown() {
+        XCTAssertEqual(LiveScreen.countdown(24 * 60), "24 min")
+        XCTAssertEqual(LiveScreen.countdown(95 * 60), "1 h 35 min")
+        XCTAssertEqual(LiveScreen.countdown(12 * 86400), "12 days")
+        XCTAssertEqual(LiveScreen.countdown(30), "Now")
+        XCTAssertEqual(LiveScreen.countdown(-300), "5 min ago")
+    }
+
+    func testTheLightGoesFromDayToNight() {
+        XCTAssertEqual(LightStrip.color(-30), LightStrip.color(-18))
+        XCTAssertGreaterThan(LightStrip.color(20).b, LightStrip.color(-15).b)
+    }
+
+    /// The choices of version 0.1.0 have no first word: a landmark means the sentence with the landmark.
+    @MainActor
+    func testTheChoicesOfTheOldVersionGiveTheSentence() throws {
+        let name = "AlidadePlanTests"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        defaults.removePersistentDomain(forName: name)
+        XCTAssertEqual(Model(defaults: defaults).what, .everything)
+        let old = #"{"subject":"sun","extraM":0,"landmark":{"latitudeDeg":47,"longitudeDeg":12,"name":"Kals"}}"#
+        defaults.set(Data(old.utf8), forKey: "state-v1")
+        let model = Model(defaults: defaults)
+        XCTAssertEqual(model.what, .subject)
+        XCTAssertEqual(model.subject, .sun)
+        XCTAssertEqual(model.landmarkName, "a peak near Kals")
+        model.wherever = true
+        XCTAssertTrue(Model(defaults: defaults).wherever)
+    }
+}

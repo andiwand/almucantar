@@ -9,6 +9,8 @@ struct Point: Codable, Hashable, Sendable {
     var latitudeDeg, longitudeDeg: Double
     var name: String
     var groundM: Double?
+    /// The name that the user gave, for example "Großglockner".
+    var label: String?
 
     init(_ at: Observer, name: String, groundM: Double? = nil) {
         latitudeDeg = at.latitudeDeg

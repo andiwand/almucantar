@@ -7,13 +7,12 @@ import Foundation
 // and sorts. The Android app (Search.kt) and the PWA (search.ts) have the same rules.
 
 enum SubjectId: String, CaseIterable, Codable, Sendable {
-    case moon, milkyWay, sun, venus, jupiter, saturn, mars
+    case moon, sun, milkyWay, venus, jupiter, saturn, mars
 }
 
 struct Subject: Sendable {
     let id: SubjectId
     let name: String
-    let note: String
     let body: Almucantar.Body
     /// A match puts the center of the subject this near to the landmark.
     let maxSeparationDeg: Double
@@ -21,22 +20,37 @@ struct Subject: Sendable {
     let maxSunDeg: Double?
 
     static let all: [Subject] = [
-        Subject(id: .moon, name: "Moon", note: "rising, setting, the full moon", body: .moon, maxSeparationDeg: 0.3, maxSunDeg: nil),
-        Subject(
-            id: .milkyWay, name: "Milky Way", note: "its bright center, in a dark sky", body: .galacticCenter,
-            maxSeparationDeg: 2, maxSunDeg: -15),
-        Subject(id: .sun, name: "Sun", note: "sunrise and sunset", body: .sun, maxSeparationDeg: 0.3, maxSunDeg: nil),
-        Subject(
-            id: .venus, name: "Venus", note: "the evening and the morning star", body: .venus, maxSeparationDeg: 0.4, maxSunDeg: -4),
-        Subject(
-            id: .jupiter, name: "Jupiter", note: "the bright planet of the night", body: .jupiter, maxSeparationDeg: 0.4,
-            maxSunDeg: -6),
-        Subject(
-            id: .saturn, name: "Saturn", note: "the planet with the rings", body: .saturn, maxSeparationDeg: 0.4, maxSunDeg: -8),
-        Subject(id: .mars, name: "Mars", note: "the red planet", body: .mars, maxSeparationDeg: 0.4, maxSunDeg: -6),
+        Subject(id: .moon, name: "Moon", body: .moon, maxSeparationDeg: 0.3, maxSunDeg: nil),
+        Subject(id: .sun, name: "Sun", body: .sun, maxSeparationDeg: 0.3, maxSunDeg: nil),
+        Subject(id: .milkyWay, name: "Milky Way", body: .galacticCenter, maxSeparationDeg: 2, maxSunDeg: -15),
+        Subject(id: .venus, name: "Venus", body: .venus, maxSeparationDeg: 0.4, maxSunDeg: -4),
+        Subject(id: .jupiter, name: "Jupiter", body: .jupiter, maxSeparationDeg: 0.4, maxSunDeg: -6),
+        Subject(id: .saturn, name: "Saturn", body: .saturn, maxSeparationDeg: 0.4, maxSunDeg: -8),
+        Subject(id: .mars, name: "Mars", body: .mars, maxSeparationDeg: 0.4, maxSunDeg: -6),
     ]
 
     static func of(_ id: SubjectId) -> Subject { all.first { $0.id == id }! }
+}
+
+/// The subject in a sentence: "the moon", "the Milky Way", but "Venus".
+func theSubject(_ id: SubjectId) -> String {
+    let name = Subject.of(id).name
+    return switch id {
+    case .moon, .sun: "the " + name.lowercased()
+    case .milkyWay: "the " + name
+    default: name
+    }
+}
+
+/// The name of a landmark in a sentence: "the peak to the ENE". A name of the user stays as it is.
+func inSentence(_ name: String) -> String {
+    if name.hasPrefix("Landmark") || name == "Your landmark" { return "the landmark" }
+    return name.hasPrefix("Peak to ") ? "the p" + name.dropFirst() : name
+}
+
+/// The light of the moon: "full moon", "thin crescent", or "78% lit".
+func moonWord(_ fraction: Double) -> String {
+    fraction >= 0.97 ? "full moon" : fraction < 0.1 ? "thin crescent" : "\(Int((fraction * 100).rounded()))% lit"
 }
 
 /// The landmark of a shot: its direction from the spot, its name, and its distance.
@@ -133,7 +147,7 @@ struct Shot: Sendable {
     var title: String {
         let name = Subject.of(subject).name
         if let eclipse { return eclipse.event.name(eclipse.local.kind) }
-        if let target { return "\(name) behind \(target.name.hasPrefix("Peak") ? target.name : "the landmark")" }
+        if let target { return "\(name) behind \(inSentence(target.name))" }
         return "\(name) over the horizon"
     }
 }
@@ -147,10 +161,25 @@ extension Shot: Hashable, Identifiable {
 /// The light of the sky from the airless altitude of the sun.
 struct Light {
     let sunDeg: Double
+    /// The exact name of the twilight, for the details.
     let label: String
+    private let unixUtc: Double
+    private let place: Observer
+
+    /// One word for the light: "Daylight", "Dusk", "Night", or "Dawn".
+    var word: String { Self.word(sunDeg: sunDeg, sinks: Self.sunDeg(unixUtc + 60, at: place) < sunDeg) }
+
+    static func word(sunDeg: Double, sinks: Bool) -> String {
+        sunDeg >= 0 ? "Daylight" : sunDeg < -18 ? "Night" : sinks ? "Dusk" : "Dawn"
+    }
+
+    private static func sunDeg(_ unixUtc: Double, at: Observer) -> Double {
+        (try? sunPosition(unixUtc, observer: at, options: SunOptions(refraction: false)).altitudeDeg) ?? 0
+    }
 
     init(_ unixUtc: Double, at: Observer) {
-        sunDeg = (try? sunPosition(unixUtc, observer: at, options: SunOptions(refraction: false)).altitudeDeg) ?? 0
+        (self.unixUtc, place) = (unixUtc, at)
+        sunDeg = Self.sunDeg(unixUtc, at: at)
         label =
             switch sunDeg {
             case 0...: "Daylight"
@@ -379,17 +408,17 @@ enum Search {
             low = min(low, d)
             high = max(high, d)
         }
-        let name = s.name == "Milky Way" ? s.name : s.name.lowercased()
+        let name = theSubject(subject)
         let range = String(format: "%.1f° to %.1f°", low, high)
         if dec < low - s.maxSeparationDeg || dec > high + s.maxSeparationDeg {
-            return "The \(name) never comes to this direction in the next 12 months: the landmark is at the declination "
+            return name.prefix(1).uppercased() + name.dropFirst() + " never comes to this direction in the next 12 months: the landmark is at the declination "
                 + String(format: "%.1f°", dec)
-                + ", and the \(name) stays between \(range). Look from another side of the landmark, or from higher up."
+                + ", and \(name) stays between \(range). Look from another side of the landmark, or from higher up."
         }
         if subject == .milkyWay {
             return "No dark night with the center of the Milky Way behind the landmark in the next 12 months."
         }
-        return "No match in the next 12 months, although the landmark is in the path of the \(name) (\(range)). "
+        return "No match in the next 12 months, although the landmark is in the path of \(name) (\(range)). "
             + "Another spot, a little to the side, can work."
     }
 

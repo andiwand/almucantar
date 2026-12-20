@@ -3,35 +3,52 @@ import CoreLocation
 import Observation
 import SwiftUI
 
-// The state of alidade and its screens. Every way through the app ends in the shot: the first-person
-// photo from the spot, with the terrain, the landmark, and the subject.
-//
-// - "From where I am": the place and the days, then the sky of the place (each subject over the real
-//   horizon) and the shots behind the peaks of its horizon.
-// - "I have a landmark": the subject, the landmark on the map, then "I know my spot" (the dates) or
-//   "Find me a spot" (a moment, then the line of the spots on the map).
-// - "An eclipse": the next eclipses, the path of the shadow on the map of the Earth, and the shot.
+// The state of alidade and its screens. The start page is one sentence: what, behind what, from where. Each
+// underlined word opens a sheet, and the dates follow the sentence at once. Every way ends in the shot: the
+// first-person photo from the spot, with the terrain, the landmark, and the subject.
 
 /// The screens on top of the start page.
 enum Screen: Hashable {
-    enum Purpose { case dates, place, eclipse }
-
-    case subject, landmark, from, dates, moments, when, eclipses
-    case spot(Purpose)
+    /// The line of the spots at a moment.
     case spots(moment: Double)
-    /// The shots of the place from a time (nil for now) for some days.
-    case place(startUtc: Double?, days: Int)
     case shot(Shot)
     case shotMap(Shot)
     /// The shot in first person through the camera.
     case live(Shot, unixUtc: Double)
     case eclipse(Eclipse)
+    /// The kept shots and places.
+    case kept
+}
+
+/// The first word of the sentence: one subject, everything in the sky of a place, or an eclipse.
+enum What: String, Codable {
+    case subject, eclipse
+    /// The stored name is the one of an earlier version.
+    case everything = "anything"
+}
+
+/// The words of the sentence that open a sheet.
+enum Word: String, Identifiable, CaseIterable {
+    case what, landmark, place, days
+    var id: String { rawValue }
 }
 
 /// The choices of the user (kept on the device) and the loaded data.
 @MainActor @Observable
 final class Model {
     var path: [Screen] = []
+    /// The open sheet of the sentence.
+    var sheet: Word?
+    var what = What.everything { didSet { save() } }
+    /// The subject is over the horizon with all its peaks, not behind the landmark.
+    var overHorizon = true { didSet { save() } }
+    /// The sentence ends in "wherever it works": the app looks for the spot.
+    var wherever = false { didSet { save() } }
+    /// The spot is the location of the device, so the sentence says "where I am".
+    var spotIsHere = false { didSet { save() } }
+    /// The days of a plan over the horizon: from a time (nil for now), and how many.
+    var startUtc: Double?
+    var days = 14
     var subject = SubjectId.moon { didSet { save() } }
     var landmark: Point? { didSet { save() } }
     /// The height of a building on the landmark.
@@ -59,6 +76,9 @@ final class Model {
         var landmark: Point?
         var extraM: Int
         var spot: Point?
+        // Not in the choices of version 0.1.0.
+        var what: What?
+        var wherever, spotIsHere, overHorizon: Bool?
     }
     private static let choicesKey = "state-v1"
     private static let favoritesKey = "favorites-v1"
@@ -72,6 +92,12 @@ final class Model {
             landmark = ScreenshotScene.glockner
             spot = ScreenshotScene.ridge
             path = scene.path
+            what = scene.what
+            overHorizon = scene.what != .subject
+            sheet = scene.sheet
+            if scene.keeps, let shot = ScreenshotScene.moonShot() {
+                (favoriteShots, favoritePlaces) = ([shot], [ScreenshotScene.ridge])
+            }
         } else if let data = defaults.data(forKey: Self.choicesKey),
             let choices = try? JSONDecoder().decode(Choices.self, from: data)
         {
@@ -79,6 +105,10 @@ final class Model {
             landmark = choices.landmark
             extraM = choices.extraM
             spot = choices.spot
+            what = choices.what ?? (landmark != nil ? .subject : .everything)
+            overHorizon = choices.overHorizon ?? (what != .subject)
+            wherever = choices.wherever ?? false
+            spotIsHere = choices.spotIsHere ?? false
         }
     }
 
@@ -87,7 +117,9 @@ final class Model {
 
     private func save() {
         guard scene == nil else { return }
-        let choices = Choices(subject: subject, landmark: landmark, extraM: extraM, spot: spot)
+        let choices = Choices(
+            subject: subject, landmark: landmark, extraM: extraM, spot: spot, what: what, wherever: wherever, spotIsHere: spotIsHere,
+            overHorizon: overHorizon)
         if let data = try? JSONEncoder().encode(choices) { defaults.set(data, forKey: Self.choicesKey) }
     }
 
@@ -111,6 +143,30 @@ final class Model {
         await loadGround(\.spot)
     }
 
+    // MARK: - The plan
+
+    // Not each combination of the words has an answer. The last change of the user wins.
+
+    /// Chooses the first word. A landmark needs one subject.
+    func choose(_ what: What, _ subject: SubjectId? = nil) {
+        if let subject { self.subject = subject }
+        self.what = what
+        if what != .subject { (overHorizon, wherever) = (true, false) }
+    }
+
+    func chooseHorizon() { (overHorizon, wherever) = (true, false) }
+
+    func chooseLandmark() {
+        overHorizon = false
+        if what != .subject { what = .subject }
+    }
+
+    /// The line of the spots starts at the landmark.
+    func chooseWherever() {
+        chooseLandmark()
+        wherever = true
+    }
+
     // MARK: - The places
 
     /// The time zone of a place: all dates and times of a shot use the zone of its spot.
@@ -119,14 +175,17 @@ final class Model {
         return at.flatMap { baseMap?.timeZone(at: $0) } ?? .current
     }
 
-    func setSpot(_ at: Observer, name: String? = nil) {
+    func setSpot(_ at: Observer, name: String? = nil, here: Bool = false) {
         spot = Point(at, name: name ?? nameNear(at))
+        spotIsHere = here
+        wherever = false
         Task { await loadGround(\.spot) }
     }
 
     /// Sets the landmark to the highest point within `radiusM` of a tap.
     func setLandmark(_ at: Observer, radiusM: Double) async {
         landmark = Point(at, name: nameNear(at))
+        chooseLandmark()
         let top = await Grids.shared.summit(near: at, radiusM: radiusM) ?? at
         // Another tap can come first.
         guard landmark?.observer == at else { return }
@@ -140,6 +199,18 @@ final class Model {
         guard let at = self[keyPath: point]?.observer, self[keyPath: point]?.groundM == nil else { return }
         let ground = await Grids.shared.ground(at)
         if self[keyPath: point]?.observer == at, let ground { self[keyPath: point]?.groundM = ground }
+    }
+
+    /// The landmark in a sentence.
+    var landmarkName: String {
+        guard let landmark else { return "a landmark" }
+        return landmark.label ?? (landmark.name.isEmpty ? "my landmark" : "a peak near \(landmark.name)")
+    }
+
+    /// The name of the landmark for a shot.
+    var landmarkTitle: String {
+        guard let landmark else { return "Landmark" }
+        return landmark.label ?? (landmark.name.isEmpty ? "Your landmark" : "Landmark near \(landmark.name)")
     }
 
     // MARK: - The horizons
@@ -194,33 +265,62 @@ func inBackground<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async
     try? await Task.detached(priority: .userInitiated, operation: work).value
 }
 
+/// Where the phone is, with the accuracy of its location in metres.
+struct Here: Equatable {
+    /// The user is at the spot of a shot within this distance, or within the accuracy if that is larger.
+    static let nearM = 300.0
+
+    let observer: Observer
+    let accuracyM: Double
+
+    func distanceM(to spot: Observer) -> Double { Geo.distanceM(from: observer, to: spot) }
+    func isAt(_ spot: Observer) -> Bool { distanceM(to: spot) <= max(Self.nearM, accuracyM) }
+}
+
 /// The location of the device, once and only when the user asks for it.
 @MainActor
 final class DeviceLocation: NSObject, CLLocationManagerDelegate {
     private let manager = CLLocationManager()
-    private var waiting: [CheckedContinuation<Observer?, Never>] = []
+    private var waiting: [CheckedContinuation<Here?, Never>] = []
+    private var timeout: Task<Void, Never>?
 
     /// Asks for the permission if it is necessary. Nil without a permission or a location.
-    func find() async -> Observer? {
+    func find() async -> Here? {
         await withCheckedContinuation { continuation in
             waiting.append(continuation)
             guard waiting.count == 1 else { return }
             manager.desiredAccuracy = kCLLocationAccuracyNearestTenMeters
-            // The delegate gets the authorization at once, and again after the answer of the user.
             manager.delegate = self
-            if manager.authorizationStatus != .notDetermined { request() }
+            // Asks here: a delegate that comes after the manager does not always get the first authorization.
+            request()
+        }
+    }
+
+    /// The location without a question: nil if the user did not allow it before.
+    func findIfAllowed() async -> Here? {
+        switch manager.authorizationStatus {
+        case .authorizedWhenInUse, .authorizedAlways: await find()
+        default: nil
         }
     }
 
     private func request() {
         switch manager.authorizationStatus {
         case .notDetermined: manager.requestWhenInUseAuthorization()
-        case .authorizedWhenInUse, .authorizedAlways: manager.requestLocation()
+        case .authorizedWhenInUse, .authorizedAlways:
+            manager.requestLocation()
+            // Indoors, the system can search for a long time. Then the user chooses a place instead.
+            timeout?.cancel()
+            timeout = Task { [weak self] in
+                try? await Task.sleep(for: .seconds(15))
+                if !Task.isCancelled { self?.finish(nil) }
+            }
         default: finish(nil)
         }
     }
 
-    private func finish(_ at: Observer?) {
+    private func finish(_ at: Here?) {
+        timeout?.cancel()
         waiting.forEach { $0.resume(returning: at) }
         waiting = []
     }
@@ -230,7 +330,11 @@ final class DeviceLocation: NSObject, CLLocationManagerDelegate {
     }
 
     nonisolated func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
-        let at = locations.last.map { Observer(latitudeDeg: $0.coordinate.latitude, longitudeDeg: $0.coordinate.longitude) }
+        let at = locations.last.map {
+            Here(
+                observer: Observer(latitudeDeg: $0.coordinate.latitude, longitudeDeg: $0.coordinate.longitude),
+                accuracyM: max(0, $0.horizontalAccuracy))
+        }
         Task { @MainActor in self.finish(at) }
     }
 

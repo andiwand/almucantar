@@ -133,6 +133,18 @@ private enum PhotoLight {
     }
 }
 
+/// The sky of the live view from its top to its bottom, with the same colors as the photo.
+func liveSky(center: Horizontal, heightDeg: Double, sun: Horizontal) -> Gradient {
+    let opposite = (1 - cos(wrap180(center.azimuthDeg - sun.azimuthDeg) * .pi / 180)) / 2
+    return Gradient(
+        stops: (0...24).map { i in
+            let part = Double(i) / 24
+            let altitude = center.altitudeDeg + (0.5 - part) * heightDeg
+            return .init(
+                color: PhotoLight.color(altitudeDeg: altitude, sunDeg: sun.altitudeDeg, opposite: opposite).color, location: part)
+        })
+}
+
 /// Draws a photo into a rectangle of a canvas. The caller clips to the rectangle.
 struct PhotoPainter {
     let r: CGRect

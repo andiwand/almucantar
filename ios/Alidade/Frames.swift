@@ -129,7 +129,7 @@ extension Shot {
         let s = Subject.of(subject)
         let now = (try? bodyPosition(s.body, unixUtc: t, observer: spot)) ?? body
         let totality = eclipse?.event.solar == true && eclipse?.local.kind == .total && covered(at: t) >= 0.999
-        let lit = subject == .moon ? " · \(percent((try? moonIlluminatedFraction(t)) ?? 0)) lit" : ""
+        let lit = subject == .moon ? " · \(moonWord((try? moonIlluminatedFraction(t)) ?? 0))" : ""
         var rows = [
             DataRow("When", PlaceFormat.dateTime(t, timeZone)),
             DataRow("Light", totality ? "Totality: the sky is dark" : Light(t, at: spot).label),
@@ -184,6 +184,11 @@ enum PlaceFormat {
     /// For example "Tue 24 Nov 2026", in the format of the locale.
     static func date(_ unix: Double, _ timeZone: TimeZone) -> String {
         Date(timeIntervalSince1970: unix).formatted(style(timeZone))
+    }
+
+    /// For example "24 Nov", for a sentence.
+    static func shortDate(_ unix: Double, _ timeZone: TimeZone) -> String {
+        Date(timeIntervalSince1970: unix).formatted(Date.FormatStyle(timeZone: timeZone).day().month(.abbreviated))
     }
 
     static func dateTime(_ unix: Double, _ timeZone: TimeZone) -> String {

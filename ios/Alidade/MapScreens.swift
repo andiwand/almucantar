@@ -2,7 +2,7 @@ import Almucantar
 import MapKit
 import SwiftUI
 
-// The screens of alidade on the map: the landmark, the spot or the place, the line of the spots, the
+// The screens of alidade on the map: the sheets of the landmark and the place, the line of the spots, the
 // map of a shot, and the path of an eclipse on the Earth.
 
 extension Observer {
@@ -82,7 +82,7 @@ struct MapLine: MapContent {
 struct LandmarkMark: MapContent {
     let at: Observer
     var body: some MapContent {
-        Marker("Landmark", systemImage: "mountain.2.fill", coordinate: at.coordinate).tint(Shade.rose)
+        Marker("Landmark", systemImage: "mountain.2.fill", coordinate: at.coordinate).tint(Shade.apricot)
     }
 }
 
@@ -91,15 +91,12 @@ struct SpotMark: MapContent {
     let at: Observer
     var body: some MapContent {
         Annotation("Your spot", coordinate: at.coordinate) {
-            Circle().fill(Shade.ink).stroke(.white, lineWidth: 3).frame(width: 16, height: 16)
+            Circle().fill(Shade.night).stroke(.white, lineWidth: 3).frame(width: 16, height: 16)
         }
     }
 }
 
-private func ground(_ p: Point) -> [DataRow] {
-    [DataRow("Ground", p.groundM.map { String(format: "%.0f m", $0) } ?? "…"), DataRow("Place", place(p.observer))]
-}
-
+/// The map of the word for the landmark.
 struct LandmarkScreen: SwiftUI.View {
     @Environment(Model.self) private var model
     @State private var position = MapCameraPosition.automatic
@@ -111,18 +108,26 @@ struct LandmarkScreen: SwiftUI.View {
         MapPage(position: $position, onTap: { at, m in Task { await model.setLandmark(at, radiusM: min(300, 14 * m)) } }) {
             if let l { LandmarkMark(at: l.observer) }
         } card: {
-            Step("02", "The landmark")
-            Title(l.map { $0.name.isEmpty ? "Your landmark" : "Near \($0.name)" } ?? "Tap the landmark", .title2)
+            Title(l.map { $0.label ?? ($0.name.isEmpty ? "Your landmark" : "Near \($0.name)") } ?? "Tap the landmark", .title2)
             if let l {
-                Exif(rows: ground(l))
+                Muted((l.groundM.map { String(format: "%.0f m high. ", $0) } ?? "The height is not loaded yet. ") + place(l.observer), .footnote)
+                TextField(
+                    "Its name, for example Großglockner",
+                    text: Binding(get: { l.label ?? "" }, set: { model.landmark?.label = $0.isEmpty ? nil : $0 })
+                )
+                .textFieldStyle(.roundedBorder)
+                .submitLabel(.done)
                 Stepper("A building on it: \(model.extraM) m", value: $model.extraM, in: 0...900, step: 10)
                     .font(.subheadline).foregroundStyle(Shade.ink)
             } else {
                 Muted("A summit, a tower, a church. A tap snaps to the highest point nearby.")
             }
-            Button("Next: from where?") { model.path.append(.from) }
-                .buttonStyle(.widePrimary)
-                .disabled(l?.groundM == nil)
+            Button("Done") {
+                model.chooseLandmark()
+                model.sheet = nil
+            }
+            .buttonStyle(.widePrimary)
+            .disabled(l == nil)
         }
         .onAppear {
             if let at = l?.observer ?? model.spot?.observer {
@@ -134,27 +139,21 @@ struct LandmarkScreen: SwiftUI.View {
     }
 }
 
+/// The map of the word for the place.
 struct SpotScreen: SwiftUI.View {
     @Environment(Model.self) private var model
-    let purpose: Screen.Purpose
     @State private var position = MapCameraPosition.automatic
     @State private var hint = "Tap the map, or use your location."
     @State private var device = DeviceLocation()
 
-    private var title: String {
-        if let s = model.spot { return s.name.isEmpty ? "Your spot" : "Near \(s.name)" }
-        return purpose == .dates ? "Where do you stand?" : "Where are you, or where will you be?"
-    }
-
     var body: some SwiftUI.View {
         let s = model.spot
         MapPage(position: $position, onTap: { at, _ in model.setSpot(at) }) {
-            if purpose == .dates, let l = model.landmark { LandmarkMark(at: l.observer) }
+            if model.what == .subject, let l = model.landmark { LandmarkMark(at: l.observer) }
             if let s { SpotMark(at: s.observer) }
         } card: {
-            Step(purpose == .dates ? "03" : "01", purpose == .dates ? "Your spot" : "The place")
             HStack {
-                Title(title, .title2)
+                Title(s.map { $0.name.isEmpty ? "Your spot" : $0.name } ?? "Where do you stand?", .title2)
                 Spacer()
                 if let s { FavoriteButton(active: model.isFavorite(s), what: "place") { model.toggleFavorite(s) } }
             }
@@ -168,36 +167,43 @@ struct SpotScreen: SwiftUI.View {
                     }
                 }
             }
-            if let s { Exif(rows: ground(s)) } else { Muted(hint) }
-            HStack {
-                Button("My location", systemImage: "location") {
-                    Task {
-                        if let at = await device.find() {
-                            position = .at(at, widthM: 10_000)
-                            model.setSpot(at)
-                        } else {
-                            hint = "No location. Tap the map."
-                        }
-                    }
-                }
-                .buttonStyle(.wide)
-                Button(purpose == .dates ? "Find the dates" : purpose == .eclipse ? "Use this place" : "Next: the days") {
-                    switch purpose {
-                    case .eclipse: model.path.removeLast()
-                    case .dates: model.path.append(.dates)
-                    case .place: model.path.append(.when)
-                    }
-                }
-                .buttonStyle(.widePrimary)
-                .disabled(s == nil || (s?.groundM == nil && purpose != .eclipse))
+            Muted(
+                s.map { p in (p.groundM.map { String(format: "%.0f m high. ", $0) } ?? "The height is not loaded yet. ") + place(p.observer) }
+                    ?? hint, .footnote)
+            ViewThatFits(in: .horizontal) {
+                HStack { otherPlaces }
+                VStack { otherPlaces }
             }
+            Button("Done") { model.sheet = nil }.buttonStyle(.widePrimary).disabled(s == nil)
         }
         .onAppear {
-            if let at = s?.observer ?? (purpose == .dates ? model.landmark?.observer : nil) {
+            if let at = s?.observer ?? (model.what == .subject ? model.landmark?.observer : nil) {
                 position = .at(at, widthM: 10_000)
             } else {
                 position = .at(model.probablePlace, widthM: 150_000)
             }
+        }
+    }
+
+    @ViewBuilder
+    private var otherPlaces: some SwiftUI.View {
+        Button("Where I am", systemImage: "location") {
+            Task {
+                if let here = await device.find() {
+                    position = .at(here.observer, widthM: 10_000)
+                    model.setSpot(here.observer, here: true)
+                } else {
+                    hint = "No location. Tap the map."
+                }
+            }
+        }
+        .buttonStyle(.wide)
+        if model.what == .subject {
+            Button("Wherever it works", systemImage: "point.topleft.down.to.point.bottomright.curvepath") {
+                model.chooseWherever()
+                model.sheet = nil
+            }
+            .buttonStyle(.wide)
         }
     }
 }
@@ -232,7 +238,7 @@ struct SpotsScreen: SwiftUI.View {
             MapPage(position: $position, onTap: { p, m in select(p, within: 28 * m) }) {
                 if let line = spots?.line {
                     MapLine(
-                        points: line.points.map(\.place), color: Shade.rose.opacity(0.8),
+                        points: line.points.map(\.place), color: Shade.apricot.opacity(0.8),
                         style: StrokeStyle(lineWidth: 3, dash: [8, 6]))
                     if let toward = line.points.first?.body.azimuthDeg {
                         MapLine(points: [at, destination(at, azimuthDeg: toward, distanceM: 4000)], color: Shade.apricot)
@@ -240,8 +246,8 @@ struct SpotsScreen: SwiftUI.View {
                     ForEach(Array(line.spots.enumerated()), id: \.offset) { i, p in
                         Annotation("", coordinate: p.place.coordinate) {
                             Circle()
-                                .fill(spots?.clear[i] == true ? Shade.rose : Shade.print)
-                                .stroke(i == selected ? Shade.ink : Shade.rose, lineWidth: i == selected ? 3 : 2)
+                                .fill(spots?.clear[i] == true ? Shade.apricot : Shade.print)
+                                .stroke(i == selected ? Shade.ink : Shade.apricot, lineWidth: i == selected ? 3 : 2)
                                 .frame(width: i == selected ? 18 : 12)
                                 .allowsHitTesting(false)
                         }
@@ -296,7 +302,6 @@ struct SpotsScreen: SwiftUI.View {
         let zone = model.timeZone(at: at)
         let body = (try? bodyPosition(s.body, unixUtc: t, observer: at)) ?? Horizontal(azimuthDeg: 0, altitudeDeg: 0)
         let clear = spots?.clear.count { $0 } ?? 0
-        Step("04", "The spots")
         Title(PlaceFormat.dateTime(t, zone), .title3)
         Slider(value: $shiftMin, in: -120...120) { Text("The time") }
         Exif(rows: [
@@ -312,8 +317,7 @@ struct SpotsScreen: SwiftUI.View {
                 "\(km(p.distanceM)) from the landmark · " + String(format: "%.0f m · ", p.groundElevationM)
                     + (spots?.clear[selected] == true ? "clear view" : "the terrain blocks the view"))
             Button("See the shot") {
-                let name = model.landmark.map { $0.name.isEmpty ? "Landmark" : "Landmark near \($0.name)" } ?? "Landmark"
-                guard let view = try? Search.target(from: Self.eye(p), to: target, name: name) else { return }
+                guard let view = try? Search.target(from: Self.eye(p), to: target, name: model.landmarkTitle) else { return }
                 model.path.append(
                     .shot(
                         Shot(
@@ -342,7 +346,6 @@ struct ShotMapScreen: SwiftUI.View {
             if let target = shot.target { LandmarkMark(at: target.place) }
             SpotMark(at: shot.spot)
         } card: {
-            Step("◉", "On the map")
             Title("\(name) at \(PlaceTime.time(shot.unixUtc, model.timeZone(at: shot.spot)))", .title2)
             Muted(
                 "The line goes from your spot\(shot.target != nil ? " over the landmark" : "") to the "
@@ -372,15 +375,15 @@ struct EclipseScreen: SwiftUI.View {
     var body: some SwiftUI.View {
         let at = model.spot?.observer
         MapPage(position: $position, globe: true, onTap: { p, _ in model.setSpot(p) }) {
-            MapLine(points: marks.center, color: Shade.ink, contour: .geodesic)
+            MapLine(points: marks.center, color: .white, contour: .geodesic)
             ForEach(Array(marks.edges.enumerated()), id: \.offset) { _, edge in
-                MapLine(points: edge, color: Shade.rose, style: StrokeStyle(lineWidth: 1.5), contour: .geodesic)
+                MapLine(points: edge, color: Shade.apricot, style: StrokeStyle(lineWidth: 1.5), contour: .geodesic)
             }
             MapLine(
-                points: marks.ring, color: Shade.rose, style: StrokeStyle(lineWidth: 2, dash: [8, 6]), contour: .geodesic)
+                points: marks.ring, color: Shade.apricot, style: StrokeStyle(lineWidth: 2, dash: [8, 6]), contour: .geodesic)
             if let point = marks.point {
                 Annotation("The peak", coordinate: point.coordinate) {
-                    Circle().fill(Shade.rose).stroke(.white, lineWidth: 2).frame(width: 12)
+                    Circle().fill(Shade.apricot).stroke(.white, lineWidth: 2).frame(width: 12)
                 }
             }
             if let at { SpotMark(at: at) }
@@ -441,8 +444,8 @@ struct EclipseScreen: SwiftUI.View {
     private func card(at: Observer?) -> some SwiftUI.View {
         let zone = model.timeZone(at: at)
         let subject: SubjectId = event.solar ? .sun : .moon
-        Step("02", PlaceFormat.date(event.peakUtc, zone))
         Title(event.name(), .title2)
+        Muted(PlaceFormat.date(event.peakUtc, zone))
         Muted(
             !event.solar
                 ? "The moon is up inside the dashed line at the peak."

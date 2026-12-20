@@ -5,6 +5,25 @@ The changes in the iOS app Alidade that a user notices. Each release has the tag
 
 ## Unreleased
 
+- One sentence replaces the three ways and the numbered steps: "The moon behind Großglockner from where I am."
+  Tap an underlined word to change it. The dates follow at once, the next one as a big photo.
+- "Everything over the horizon" shows the best shots from a place, and each subject can also go over the horizon.
+  "Wherever it works" shows the line of the spots on the map, and "eclipses" lists the next ones.
+- If no date fits, the app says why and offers a subject that has one.
+- The photo of a shot fills the screen. A dial has all focal lengths from 24 to 600 mm, and a strip shows the
+  light. Pull the panel up for the numbers.
+- One main button follows the plan: keep the shot, navigate to the spot, and open the live view when you are
+  there. The app looks for your location again when you come back to it. Sharing, the map, and the details are under
+  the three dots. A shared shot has a link that works on each phone.
+- The live view has the colors of the sky at its time over a violet ground, and a ring at the place of the shot.
+- The live view follows the clock and counts the minutes "until the moon meets Großglockner". Its compass turns yellow when it is rough, and one tap starts the
+  alignment: put the sun, the moon, a planet, the ridge, or a landmark in the ring and hold still. The alignment needs the place of your phone, not the spot of the shot, so it
+  asks for it.
+- You can give a landmark its own name.
+- The favorites are now the kept shots and places, behind the bookmark.
+- The first start asks one question: where you are. The app asks for your location only after the tap.
+- The app has the colors of the evening.
+
 ## 0.1.0 - 2026-12-03
 
 - The first version, with the functions of the Android app: the shots from a place, the dates and the
