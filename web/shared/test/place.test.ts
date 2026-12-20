@@ -10,7 +10,16 @@ import {
   timeZoneAt,
   toWorld,
 } from "../src/basemap";
-import { loadPlace, parseIso6709, probablePlace } from "../src/place";
+import {
+  gpsPlace,
+  loadPlace,
+  parseIso6709,
+  placeErrorM,
+  placeLabel,
+  probablePlace,
+  withTown,
+} from "../src/place";
+import { placeSource } from "../src/placeSheet";
 import { fromWallTime, offsetMs, startOfDay, wallTime } from "../src/zone";
 
 const zoneTab = readFileSync(new URL("../../../assets/tzdata/zone.tab", import.meta.url), "utf8");
@@ -187,5 +196,29 @@ describe("probable place", () => {
     const p = probablePlace(zoneTab, "Etc/GMT-3", "", now);
     expect(p.observer).toEqual({ latitudeDeg: 0, longitudeDeg: 45 });
     expect(p.name).toBe("No location");
+  });
+});
+
+describe("a location of the device", () => {
+  const coords = { latitude: 47.0436, longitude: 12.8411, accuracy: 1800 };
+  const place = gpsPlace({ coords } as GeolocationPosition);
+
+  test("keeps its real accuracy, and a chosen place has an assumed one", () => {
+    expect(placeErrorM(JSON.parse(JSON.stringify(place)))).toBe(1805);
+    expect(placeErrorM({})).toBe(505);
+  });
+
+  test("gets the name of the nearest town", () => {
+    expect(placeLabel(place)).toBe("My location");
+    const town = nearestPlace(map.places, place.observer)!.name;
+    expect(placeLabel(withTown(place, town))).toBe(town);
+    expect(withTown(place, town).name).toBe(`${town} · ±1800 m`);
+    expect(placeSource(withTown(place, town))).toBe("From your location");
+  });
+
+  test('a place of the version before has a name without "near"', () => {
+    const old = { ...place, name: "near Vienna · 48.200°, 16.370°", manual: true };
+    expect(placeLabel(old)).toBe("Vienna");
+    expect(placeSource(old)).toBe("The place you chose");
   });
 });

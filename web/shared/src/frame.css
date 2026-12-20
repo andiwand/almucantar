@@ -1,0 +1,575 @@
+/* The frame that the apps share: the sky fills the screen, with the place at the top left, the
+   compass at the top right, and the dock at the bottom. An app sets the colors. */
+:root {
+  --glass: rgba(17, 26, 43, 0.86);
+  --glass-line: rgba(255, 255, 255, 0.16);
+  --text: #fff;
+  --soft: rgba(255, 255, 255, 0.8);
+  --accent: #ffc83d;
+  --on-accent: #2b1d00;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+* {
+  box-sizing: border-box;
+}
+body.sky {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  color: var(--text);
+  font: 1rem/1.4 var(--sans);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.hidden {
+  display: none !important;
+}
+.sky button,
+.sky input {
+  font: inherit;
+  color: inherit;
+}
+.sky button {
+  cursor: pointer;
+}
+.sky :focus-visible {
+  outline: 3px solid #7fd8ff;
+  outline-offset: 2px;
+}
+.sky canvas:focus:not(:focus-visible),
+.sky section:focus {
+  outline: none;
+}
+.ic {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#camera,
+#sky {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+#camera {
+  object-fit: cover;
+  display: none;
+}
+.glass {
+  background: var(--glass);
+  border: 1px solid var(--glass-line);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+.top-bar {
+  position: fixed;
+  z-index: 2;
+  top: calc(12px + env(safe-area-inset-top));
+  left: calc(14px + env(safe-area-inset-left));
+  right: calc(14px + env(safe-area-inset-right));
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  pointer-events: none;
+}
+.top-bar > * {
+  pointer-events: auto;
+}
+.pill,
+.round {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  border-radius: 22px;
+  border: 1px solid var(--glass-line);
+  background: var(--glass);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+.pill {
+  padding: 8px 15px 8px 12px;
+  font-weight: 600;
+  min-width: 0;
+}
+.pill span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.round {
+  width: 44px;
+  flex: none;
+  padding: 0;
+  justify-content: center;
+  font-size: 22px;
+}
+.round[aria-pressed="true"] {
+  background: #fff;
+  color: #1b2433;
+}
+#compass {
+  flex: none;
+  padding: 8px 9px;
+}
+#compass .needle {
+  width: 27px;
+  height: 27px;
+}
+#compass.unsure {
+  background: var(--accent);
+  border-color: transparent;
+  color: var(--on-accent);
+  padding-right: 15px;
+}
+.wide {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 50px;
+  padding: 10px 18px;
+  border-radius: 25px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.12);
+  font-weight: 700 !important;
+  text-decoration: none;
+}
+.wide.primary {
+  background: var(--accent);
+  border-color: transparent;
+  color: var(--on-accent);
+}
+.wide.quiet {
+  background: none;
+  border-color: transparent;
+}
+.grip {
+  display: block;
+  width: 64px;
+  height: 28px;
+  margin: -9px auto -5px;
+  padding: 0;
+  border: 0;
+  background: none;
+  touch-action: none;
+}
+.grip::before {
+  content: "";
+  display: block;
+  width: 36px;
+  height: 4px;
+  margin: 0 auto;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.42);
+}
+
+/* The dock: the time and its strip. */
+#dock {
+  position: fixed;
+  z-index: 2;
+  left: 50%;
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  width: min(440px, calc(100% - 24px));
+  padding: 10px 16px 12px;
+  border-radius: 32px;
+}
+.dock-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.dock-head .grow {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 9px;
+}
+.dock-head .time {
+  font-size: 1.85rem;
+  line-height: 1.15;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.dock-head .soft {
+  white-space: nowrap;
+}
+.soft {
+  color: var(--soft);
+  font-size: 0.94rem;
+}
+.strip {
+  display: block;
+  width: 100%;
+  height: 84px;
+  touch-action: none;
+  cursor: ew-resize;
+  border-radius: 8px;
+}
+.now {
+  min-height: 44px;
+  padding: 6px 17px;
+  border: 0;
+  border-radius: 22px;
+  background: var(--accent);
+  color: var(--on-accent) !important;
+  font-weight: 700 !important;
+}
+
+/* The message: one line for a short time. */
+#message {
+  position: fixed;
+  z-index: 60;
+  top: calc(70px + env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: min(440px, calc(100% - 28px));
+  padding: 11px 17px;
+  border-radius: 20px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+#message button {
+  flex: none;
+  min-height: 40px;
+  border: 0;
+  border-radius: 20px;
+  padding: 4px 14px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 700;
+}
+#message .cross {
+  width: 44px;
+  min-height: 44px;
+  margin: -6px -10px -6px -6px;
+  padding: 10px;
+  background: none;
+  color: inherit;
+}
+
+/* The sheets. */
+#scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 8;
+  background: rgba(0, 0, 0, 0.3);
+}
+.sheet {
+  position: fixed;
+  z-index: 9;
+  left: 50%;
+  bottom: 0;
+  transform: translateX(-50%);
+  width: min(520px, 100%);
+  max-height: 86%;
+  overflow-y: auto;
+  touch-action: pan-y;
+  padding: 14px 24px calc(24px + env(safe-area-inset-bottom));
+  border-radius: 34px 34px 0 0;
+  background: var(--sheet, #141d2c);
+}
+/* In a sheet, a vertical pull on a strip scrolls the sheet. */
+.sheet .strip {
+  touch-action: pan-y;
+}
+.sheet h2 {
+  margin: 10px 0 2px;
+  font-size: 1.45rem;
+  line-height: 1.2;
+}
+.sheet h3 {
+  margin: 22px 0 4px;
+  font-size: 0.95rem;
+  color: var(--soft);
+}
+.sheet p {
+  margin: 4px 0;
+}
+.sheet a {
+  color: inherit;
+}
+.row,
+.switch {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 52px;
+  padding: 8px 2px;
+  border: 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.13);
+  background: none;
+  text-align: left;
+}
+a.row {
+  color: inherit;
+  text-decoration: none;
+}
+.row > span,
+.switch > span {
+  flex: 1;
+  min-width: 0;
+}
+.row > .ic:last-child {
+  opacity: 0.6;
+}
+.field {
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  padding: 10px 18px;
+  border: 0;
+  border-radius: 24px;
+  background: rgba(255, 255, 255, 0.16);
+  user-select: text;
+  -webkit-user-select: text;
+}
+.sky .field::placeholder {
+  color: var(--soft);
+}
+.top-bar .field {
+  background: var(--glass);
+}
+.switch small,
+.row small {
+  display: block;
+  font-size: 0.88rem;
+}
+.switch input {
+  appearance: none;
+  -webkit-appearance: none;
+  flex: none;
+  width: 48px;
+  height: 28px;
+  margin: 0;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.28);
+  position: relative;
+  cursor: pointer;
+}
+.switch input::after {
+  content: "";
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fff;
+}
+.switch input:checked {
+  background: var(--accent);
+}
+.switch input:checked::after {
+  left: 24px;
+  background: var(--on-accent);
+}
+.sheet input[type="range"] {
+  width: 100%;
+  accent-color: var(--accent);
+}
+.facts {
+  margin: 12px 0;
+}
+.facts div {
+  display: flex;
+  gap: 14px;
+  padding: 10px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.13);
+}
+.facts dt {
+  width: 92px;
+  flex: none;
+  color: var(--soft);
+}
+.facts dd {
+  margin: 0;
+  font-weight: 600;
+  min-width: 0;
+}
+.list button {
+  display: block;
+  width: 100%;
+  min-height: 46px;
+  padding: 8px 18px;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+
+/* The first start. */
+#first-start {
+  position: fixed;
+  z-index: 20;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 12px 12px calc(16px + env(safe-area-inset-bottom));
+  pointer-events: none;
+}
+#first-start > div {
+  width: min(440px, 100%);
+  max-height: 100%;
+  overflow-y: auto;
+  padding: 24px 20px 10px;
+  border-radius: 34px;
+  pointer-events: auto;
+}
+#first-start h1 {
+  margin: 0 4px 6px;
+  font-size: 1.6rem;
+  line-height: 1.2;
+}
+#first-start p {
+  margin: 0 4px 18px;
+  color: var(--soft);
+}
+body.asking #dock,
+body.asking .frame {
+  visibility: hidden;
+}
+
+/* Line up. */
+#line-up {
+  position: fixed;
+  z-index: 30;
+  inset: 0;
+}
+#line-up-canvas,
+#landmark-map {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+#line-up-message {
+  position: absolute;
+  top: calc(66px + env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(360px, calc(100% - 32px));
+  padding: 13px 18px;
+  border-radius: 24px;
+  text-align: center;
+  pointer-events: none;
+}
+#line-up-title,
+#line-up-text,
+#line-up-warning {
+  display: block;
+}
+#line-up-title {
+  font-size: 1.2rem;
+  line-height: 1.3;
+}
+#line-up-text,
+#line-up-warning {
+  color: var(--soft);
+  font-size: 0.94rem;
+}
+#line-up-buttons {
+  position: absolute;
+  left: 50%;
+  bottom: calc(26px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  width: min(380px, calc(100% - 40px));
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+}
+#line-up-buttons .wide {
+  flex: 1 1 150px;
+}
+#line-up-buttons .wide:not(.primary) {
+  background: var(--glass);
+}
+/* The controls of the app are below this screen. */
+body.lining-up #dock,
+body.lining-up .frame {
+  visibility: hidden;
+}
+#landmark {
+  position: fixed;
+  z-index: 40;
+  inset: 0;
+  background: #0e2440;
+}
+#landmark-results {
+  position: absolute;
+  top: calc(66px + env(safe-area-inset-top));
+  left: 14px;
+  right: 14px;
+  max-width: 480px;
+  border-radius: 20px;
+  padding: 6px 0;
+}
+#landmark-zoom {
+  position: absolute;
+  right: 14px;
+  bottom: calc(96px + env(safe-area-inset-bottom));
+  display: grid;
+  gap: 8px;
+}
+#landmark-hint {
+  position: absolute;
+  left: 50%;
+  bottom: calc(20px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  width: min(420px, calc(100% - 28px));
+  margin: 0;
+  padding: 13px 18px;
+  border-radius: 22px;
+  text-align: center;
+}
+
+/* A low screen: a phone on its side. */
+@media (max-height: 520px) {
+  #dock {
+    width: min(350px, 46%);
+    left: calc(14px + env(safe-area-inset-left));
+    transform: none;
+    padding: 6px 14px 8px;
+    border-radius: 26px;
+  }
+  #dock.right {
+    left: auto;
+    right: calc(14px + env(safe-area-inset-right));
+  }
+  .strip {
+    height: 62px;
+  }
+  #first-start > div {
+    padding: 14px 18px 8px;
+  }
+  #first-start p {
+    margin-bottom: 8px;
+  }
+  .sheet {
+    max-height: 94%;
+  }
+  #line-up-message {
+    top: calc(10px + env(safe-area-inset-top));
+    padding: 8px 16px;
+  }
+  #line-up-buttons {
+    bottom: calc(10px + env(safe-area-inset-bottom));
+  }
+}

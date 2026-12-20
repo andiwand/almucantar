@@ -196,7 +196,7 @@
   border: none;
   border-radius: 20px;
   padding: 10px 20px;
-  background: #4a4458;
+  background: rgba(255, 255, 255, 0.16);
   cursor: pointer;
 }
 #place-panel .tonal:disabled {
@@ -209,6 +209,16 @@
   font-size: 14px;
   font-weight: 600;
   margin: 8px 0 2px;
+}
+/* "Keep the terrain offline" of the place sheet: the status and the kept places come first. */
+#place-panel.keep-first .keep-row {
+  order: -2;
+}
+#place-panel.keep-first #place-kept {
+  order: -1;
+}
+#place-panel.keep-first .hint {
+  display: none;
 }
 #place-kept {
   max-height: 140px;
@@ -230,7 +240,7 @@
 #place-kept button {
   border: none;
   background: transparent;
-  color: #cfbcff;
+  color: var(--accent);
   padding: 8px;
   cursor: pointer;
 }

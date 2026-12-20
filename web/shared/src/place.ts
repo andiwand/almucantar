@@ -12,7 +12,16 @@ export interface StoredPlace {
   manual: boolean;
   /** True for a place that the app guessed from the time zone or the locale: no location. */
   probable?: boolean;
+  /** The error of a location of the device, in meters. */
+  accuracyM?: number;
 }
+
+/** The error of a place that the user chose on the map, in meters. */
+const CHOSEN_ERROR_M = 500;
+
+/** The error of a place, in meters. The last 5 m are for the landmark or the tap on the map. */
+export const placeErrorM = (place: Pick<StoredPlace, "accuracyM">): number =>
+  (place.accuracyM ?? CHOSEN_ERROR_M) + 5;
 
 /** A line of zone.tab (IANA): the country code, the coordinates, and the time zone. */
 interface ZoneLine {
@@ -114,7 +123,7 @@ export function loadPlace(key: string, zoneTab: string): StoredPlace {
   return probablePlace(zoneTab);
 }
 
-/** The place of a location of the device. */
+/** The place of a location of the device. The name of the town can follow later (`withTown`). */
 export function gpsPlace(position: GeolocationPosition): StoredPlace {
   const { latitude, longitude, accuracy } = position.coords;
   return {
@@ -122,5 +131,22 @@ export function gpsPlace(position: GeolocationPosition): StoredPlace {
     name: `${latitude.toFixed(3)}°, ${longitude.toFixed(3)}° · ±${Math.round(accuracy)} m`,
     timeZone: browserTimeZone(),
     manual: false,
+    accuracyM: accuracy,
   };
 }
+
+/** The name without the note after it, for example "· no location". */
+export const shortName = (place: Pick<StoredPlace, "name">): string =>
+  place.name.split(" · ")[0].replace(/^near /, "");
+
+/** The name for the place button: the town, or "My location" while the app has no name for it. */
+export const placeLabel = (place: StoredPlace): string => {
+  const name = shortName(place);
+  return /^-?\d/.test(name) ? "My location" : name;
+};
+
+/** A location of the device with the name of its town in place of its coordinates. */
+export const withTown = (place: StoredPlace, town: string): StoredPlace => ({
+  ...place,
+  name: [town, ...place.name.split(" · ").slice(1)].join(" · "),
+});

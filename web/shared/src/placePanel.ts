@@ -1,13 +1,9 @@
 // The place panel of the apps: the offline map (Natural Earth), the search, "Use my location",
 // and "Keep offline" (the terrain of the place for a trip). It works without a network.
 //
-// The markup is in the index.html of each app, with the ids that this module reads (place-panel,
-// place-map, place-search, place-results, place-clear, place-close, place-here, place-zoom-in,
-// place-zoom-out, place-title, place-subtitle, place-keep, place-keep-status, place-kept) and a
-// button place-button that opens the panel. The styles are in placePanel.css.
+// The markup is PLACE_PANEL_HTML: the app puts it into its page. The styles are in placePanel.css.
 import type { Observer } from "@almucantar/core";
 import {
-  decodeBaseMap,
   drawBaseMap,
   fromWorld,
   nearestPlace,
@@ -17,12 +13,61 @@ import {
   toWorld,
 } from "./basemap";
 import type { BaseMap, MapView } from "./basemap";
-import { gpsPlace } from "./place";
+import { gpsPlace, shortName } from "./place";
 import type { StoredPlace } from "./place";
 import { keepOffline } from "./terrain";
 import type { TerrainDeps, TerrainState, TileCache } from "./terrain";
+import { loadBaseMap as loadTowns } from "./towns";
 import { browserTimeZone } from "./zone";
 import "./placePanel.css";
+
+export const PLACE_PANEL_HTML = `
+<div id="place-panel" class="hidden" role="dialog" aria-label="Place">
+  <canvas id="place-map" aria-label="The map: tap to drop the place"></canvas>
+  <div class="place-top">
+    <div class="search-bar">
+      <button id="place-close" class="icon" aria-label="Close">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6" /></svg>
+      </button>
+      <input id="place-search" type="search" placeholder="Search a place" autocomplete="off" />
+      <button id="place-clear" class="icon hidden" aria-label="Clear">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+      </button>
+    </div>
+    <div id="place-results" class="hidden"></div>
+  </div>
+  <div class="place-bottom">
+    <div class="map-buttons">
+      <button id="place-zoom-in" class="round" aria-label="Zoom in">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14" /></svg>
+      </button>
+      <button id="place-zoom-out" class="round" aria-label="Zoom out">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" /></svg>
+      </button>
+      <button id="place-here" class="round" aria-label="Use my location">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="6" />
+          <circle cx="12" cy="12" r="2.5" class="fill" />
+          <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
+        </svg>
+      </button>
+    </div>
+    <div class="place-card">
+      <div id="place-title" class="title"></div>
+      <div id="place-subtitle" class="muted"></div>
+      <div class="hint">Tap the map to move the place, or search for it.</div>
+      <hr />
+      <div class="keep-row">
+        <button id="place-keep" class="tonal">Keep offline</button>
+        <span id="place-keep-status" class="muted">
+          Keep the terrain of this place for a trip without a network.
+        </span>
+      </div>
+      <div id="place-kept"></div>
+      <div class="attribution">Map: Natural Earth (public domain)</div>
+    </div>
+  </div>
+</div>`;
 
 export interface PlacePanelDeps {
   /** The core, for the tiles of "Keep offline". */
@@ -39,9 +84,16 @@ export interface PlacePanelDeps {
   /** Changes the place of the app. The app then calls refresh() of the panel. */
   setPlace(next: StoredPlace): void;
   showMessage(text: string): void;
+  onClose?(): void;
 }
 
+export type PanelStart = "map" | "search" | "keep";
+
 export interface PlacePanel {
+  /** Opens the panel with the map, the search, or the terrain for offline use first. */
+  open(first?: PanelStart): void;
+  /** The places with a kept terrain, for the row of the place sheet: "2 places kept". */
+  keptText(): string;
   /** Shows the place again, after a change of the place. */
   refresh(): void;
 }
@@ -60,7 +112,7 @@ export function setupPlacePanel(deps: PlacePanelDeps): PlacePanel {
   async function loadBaseMap(): Promise<BaseMap | null> {
     if (!baseMap) {
       try {
-        baseMap = decodeBaseMap(await (await fetch(deps.baseMapUrl)).json());
+        baseMap = await loadTowns(deps.baseMapUrl);
       } catch {
         deps.showMessage("The map is not available.");
       }
@@ -87,7 +139,7 @@ export function setupPlacePanel(deps: PlacePanelDeps): PlacePanel {
     const coordinates = `${at.latitudeDeg.toFixed(3)}°, ${at.longitudeDeg.toFixed(3)}°`;
     deps.setPlace({
       observer: at,
-      name: `${name ?? (near ? `near ${near.name}` : coordinates)} · ${coordinates}`,
+      name: `${name ?? (near ? near.name : coordinates)} · ${coordinates}`,
       timeZone: timeZoneAt(baseMap.places, at, browserTimeZone()),
       manual: true,
     });
@@ -97,8 +149,8 @@ export function setupPlacePanel(deps: PlacePanelDeps): PlacePanel {
   /** The card at the bottom of the panel: the name of the place, its coordinates, and its zone. */
   function renderPlaceCard() {
     const { observer, name: placeText, zone } = deps.current();
-    // A dropped place has the name "near X · coordinates": the card shows the coordinates below.
-    $("place-title").textContent = placeText.split(" · ")[0] || "Your location";
+    // A dropped place has the name "X · coordinates": the card shows the coordinates below.
+    $("place-title").textContent = shortName({ name: placeText }) || "Your location";
     // The readable name of the zone ("Central European Standard Time"), not the IANA ID.
     const zoneName =
       new Intl.DateTimeFormat(undefined, { timeZone: zone, timeZoneName: "long" })
@@ -114,15 +166,20 @@ export function setupPlacePanel(deps: PlacePanelDeps): PlacePanel {
     drawMap();
   }
 
-  $("place-button").addEventListener("click", async () => {
+  async function open(first: PanelStart = "map") {
     $("place-panel").classList.remove("hidden");
+    $("place-panel").classList.toggle("keep-first", first === "keep");
     renderPlaceCard();
     renderKept();
     mapView = { ...mapView, zoom: 7 };
     centerMap();
+    if (first === "search") searchInput.focus();
     if (await loadBaseMap()) drawMap();
+  }
+  $("place-close").addEventListener("click", () => {
+    $("place-panel").classList.add("hidden");
+    deps.onClose?.();
   });
-  $("place-close").addEventListener("click", () => $("place-panel").classList.add("hidden"));
   $("place-here").addEventListener("click", () => {
     navigator.geolocation?.getCurrentPosition(
       (position) => {
@@ -268,7 +325,7 @@ export function setupPlacePanel(deps: PlacePanelDeps): PlacePanel {
     // Ask the browser not to clear the storage of the app when the disk gets full.
     void navigator.storage?.persist?.();
     const { observer, name: placeText } = deps.current();
-    const name = placeText.split(" · ")[0];
+    const name = shortName({ name: placeText });
     try {
       // The fine tiles only where the terrain matters, as the terrain of this place decided.
       // Without a decision (the terrain is off or not ready), keep all of them.
@@ -302,6 +359,11 @@ export function setupPlacePanel(deps: PlacePanelDeps): PlacePanel {
   });
 
   return {
+    open: (first) => void open(first),
+    keptText() {
+      const n = deps.tileCache.kept.length;
+      return n ? `${n} ${n === 1 ? "place" : "places"} kept` : "";
+    },
     refresh() {
       renderPlaceCard();
       // The panel can be open, and "Keep offline" needs a place.
