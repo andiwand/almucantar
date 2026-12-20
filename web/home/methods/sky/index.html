@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>The moon, the planets, and the stars – almucantar</title>
+    <meta
+      name="description"
+      content="How the apps calculate the moon, the planets, the stars, and the Milky Way."
+    />
+    <meta name="theme-color" content="#070d1c" />
+    <link rel="icon" href="../../images/sternstunde.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/src/style.css" />
+    <link rel="stylesheet" href="/src/docs.css" />
+    <link rel="stylesheet" href="/src/methods.css" />
+  </head>
+  <body>
+    <!-- frame:top -->
+    <div class="shell">
+      <!-- frame:side -->
+      <main class="docs">
+        <!-- frame:hero -->
+
+        <h2 id="moon">The moon</h2>
+        <p>
+          The moon is harder than the sun. The Earth and the sun both pull on it, so its path has
+          hundreds of small waves. The apps use a tested library for it, Astronomy Engine.
+        </p>
+        <p>
+          The moon is also near. Two people on opposite sides of the Earth see it almost 2° apart,
+          four times its own width. So the app always calculates the moon for your place.
+        </p>
+        <figure class="fig">
+          <div class="stage">
+            <svg id="moon-svg" viewBox="0 0 720 420" role="img" aria-labelledby="moon-name">
+              <title id="moon-name">The moon with its light and dark side.</title>
+              <g id="moon-stars">
+                <circle cx="0" cy="0" r="1.8" fill="#f1f4fa" opacity="0.5"></circle>
+                <circle cx="157.3" cy="128.7" r="1" fill="#f1f4fa" opacity="0.5"></circle>
+                <circle cx="314.6" cy="332.8" r="1" fill="#f1f4fa" opacity="0.5"></circle>
+                <circle cx="629.2" cy="127.2" r="1" fill="#f1f4fa" opacity="0.5"></circle>
+                <circle cx="66.5" cy="137.5" r="1.8" fill="#f1f4fa" opacity="0.5"></circle>
+                <circle cx="223.8" cy="223.2" r="1" fill="#f1f4fa" opacity="0.5"></circle>
+                <circle cx="381.1" cy="384.3" r="1" fill="#f1f4fa" opacity="0.5"></circle>
+                <circle cx="695.7" cy="92.7" r="1" fill="#f1f4fa" opacity="0.5"></circle>
+                <circle cx="133" cy="60" r="1.8" fill="#f1f4fa" opacity="0.5"></circle>
+                <circle cx="290.3" cy="102.7" r="1" fill="#f1f4fa" opacity="0.5"></circle>
+                <circle cx="604.9" cy="414.3" r="1" fill="#f1f4fa" opacity="0.5"></circle>
+                <circle cx="42.2" cy="263.2" r="1" fill="#f1f4fa" opacity="0.5"></circle>
+                <circle cx="199.5" cy="187.5" r="1.8" fill="#f1f4fa" opacity="0.5"></circle>
+                <circle cx="356.8" cy="187.2" r="1" fill="#f1f4fa" opacity="0.5"></circle>
+                <circle cx="671.4" cy="412.8" r="1" fill="#f1f4fa" opacity="0.5"></circle>
+                <circle cx="108.7" cy="218.7" r="1" fill="#f1f4fa" opacity="0.5"></circle>
+                <circle cx="266" cy="100" r="1.8" fill="#f1f4fa" opacity="0.5"></circle>
+                <circle cx="17.9" cy="196.3" r="1" fill="#f1f4fa" opacity="0.5"></circle>
+                <circle cx="175.2" cy="379.2" r="1" fill="#f1f4fa" opacity="0.5"></circle>
+                <circle cx="332.5" cy="217.5" r="1.8" fill="#f1f4fa" opacity="0.5"></circle>
+                <circle cx="647.1" cy="120.3" r="1" fill="#f1f4fa" opacity="0.5"></circle>
+                <circle cx="84.4" cy="184.8" r="1" fill="#f1f4fa" opacity="0.5"></circle>
+                <circle cx="241.7" cy="324.7" r="1" fill="#f1f4fa" opacity="0.5"></circle>
+                <circle cx="399" cy="120" r="1.8" fill="#f1f4fa" opacity="0.5"></circle>
+                <circle cx="713.6" cy="356.8" r="1" fill="#f1f4fa" opacity="0.5"></circle>
+                <circle cx="150.9" cy="378.3" r="1" fill="#f1f4fa" opacity="0.5"></circle>
+                <circle cx="308.2" cy="55.2" r="1" fill="#f1f4fa" opacity="0.5"></circle>
+                <circle cx="622.8" cy="55.2" r="1" fill="#f1f4fa" opacity="0.5"></circle>
+                <circle cx="60.1" cy="378.3" r="1" fill="#f1f4fa" opacity="0.5"></circle>
+                <circle cx="217.4" cy="356.8" r="1" fill="#f1f4fa" opacity="0.5"></circle>
+                <circle cx="374.7" cy="410.7" r="1" fill="#f1f4fa" opacity="0.5"></circle>
+                <circle cx="689.3" cy="324.7" r="1" fill="#f1f4fa" opacity="0.5"></circle>
+                <circle cx="126.6" cy="184.8" r="1" fill="#f1f4fa" opacity="0.5"></circle>
+                <circle cx="283.9" cy="120.3" r="1" fill="#f1f4fa" opacity="0.5"></circle>
+              </g>
+              <g transform="translate(215 210)">
+                <circle r="130" fill="#f4efdc" opacity="0.06"></circle>
+                <circle r="112" fill="#1a2442"></circle>
+                <path
+                  id="moon-light"
+                  d="M0 -112A112 112 0 0 1 0 112A49 112 0 0 0 0 -112Z"
+                  fill="#f4efdc"
+                  transform="scale(1 1)"
+                ></path>
+              </g>
+              <text id="moon-date" x="430" y="96">23 March</text>
+              <text id="moon-part" class="big" x="430" y="200">28 %</text>
+              <text class="soft" x="430" y="232">of the disc is lit</text>
+              <text id="moon-high" x="430" y="306">67° high</text>
+              <text class="soft" x="430" y="334">at its highest</text>
+            </svg>
+          </div>
+          <div class="panel">
+            <div class="controls">
+              <label
+                >Day, from 1 March to 29 April 2026<input
+                  id="moon-day"
+                  type="range"
+                  min="0"
+                  max="59"
+                  step="1"
+                  value="22"
+                  disabled=""
+              /></label>
+            </div>
+            <output id="moon-out" aria-live="polite">23 March: the moon is growing.</output>
+            <figcaption>
+              The moon over Vienna at 21:00, as you see it from the north half of the Earth. From
+              the south half, it stands on its head.
+            </figcaption>
+          </div>
+        </figure>
+        <h2 id="stars">The stars</h2>
+        <p>
+          The stars are so far away that your place does not matter, only the turn of the Earth. A
+          catalogue gives their places in the year 2000, and the app corrects three slow things:
+        </p>
+        <ul class="facts">
+          <li>
+            <b>The axis turns</b>The axis of the Earth draws a circle in 26,000 years. In 2026, this
+            moves the stars by 0.36°.
+          </li>
+          <li><b>The stars move</b>Most of them by much less than 0.01° since 2000.</li>
+          <li>
+            <b>We move</b>The speed of the Earth tilts the light by up to 0.006°, as rain on the
+            window of a train.
+          </li>
+        </ul>
+        <p>
+          The apps have 5080 stars, to magnitude 6. This is about what you can see without a
+          telescope on a very dark night.
+        </p>
+        <details>
+          <summary>The models, and how accurate they are</summary>
+          <div class="inside">
+            <div class="scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Object</th>
+                    <th>Model</th>
+                    <th class="num">Largest error</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>Sun</td>
+                    <td>NOAA solar calculator (after Meeus)</td>
+                    <td class="num">0.0154°</td>
+                  </tr>
+                  <tr>
+                    <td>Sun, second model</td>
+                    <td>Astronomy Engine</td>
+                    <td class="num">0.0018°</td>
+                  </tr>
+                  <tr>
+                    <td>Moon</td>
+                    <td>Astronomy Engine</td>
+                    <td class="num">0.0019°</td>
+                  </tr>
+                  <tr>
+                    <td>Planets</td>
+                    <td>Astronomy Engine</td>
+                    <td class="num">0.0060° (Venus)</td>
+                  </tr>
+                  <tr>
+                    <td>Stars, Milky Way</td>
+                    <td>Yale Bright Star Catalogue, Astronomy Engine</td>
+                    <td class="num">below 0.02°</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <p>
+              The sun, the moon, and the planets are compared with
+              <a href="https://ssd.jpl.nasa.gov/horizons/">JPL Horizons</a> at five places, from
+              Quito to McMurdo: the sun in 1950, 2026, and 2099–2100, the moon and the planets in
+              2026. Horizons has no part in the test of the stars and the Milky Way. They are
+              compared with a second, simpler calculation, and 0.02° is the limit of that test.
+            </p>
+            <p>
+              Code:
+              <a href="https://github.com/andiwand/almucantar/blob/main/core/src/almucantar/sky.cpp"
+                >sky.cpp</a
+              >. Tests:
+              <a href="https://github.com/andiwand/almucantar/blob/main/core/test/src/test_moon.cpp"
+                >test_moon.cpp</a
+              >,
+              <a href="https://github.com/andiwand/almucantar/blob/main/core/test/src/test_sky.cpp"
+                >test_sky.cpp</a
+              >. Library: <a href="https://github.com/cosinekitty/astronomy">Astronomy Engine</a>.
+            </p>
+          </div>
+        </details>
+
+        <!-- frame:next -->
+      </main>
+    </div>
+    <!-- frame:footer -->
+    <script type="module" src="/src/methods.ts"></script>
+  </body>
+</html>

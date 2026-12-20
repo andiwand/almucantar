@@ -13,12 +13,14 @@
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
+    <!-- frame:top -->
     <main>
       <header>
-        <h1>almucantar</h1>
+        <h1>Apps for the sky</h1>
         <p class="lead">
-          Free, open-source apps for the sky. One core calculates the sun, the moon, the stars, the
-          planets, and the real horizon of the terrain; each app asks it one question.
+          Three free, open-source apps for the sky. One core calculates the sun, the moon, the
+          stars, and the real horizon of the mountains; each app asks it one question. An
+          <em>almucantar</em> is a circle of equal height in the sky.
         </p>
       </header>
 
@@ -26,33 +28,49 @@
         <a class="app" href="sonnseite/">
           <img src="images/sonnseite.svg" alt="" width="96" height="96" />
           <h2>Sonnseite</h2>
-          <p>When is the sun at this place in the sky? The path of the sun on your camera image.</p>
+          <p>When does the sun get there? The path of the sun on your camera image.</p>
         </a>
         <a class="app" href="sternstunde/">
           <img src="images/sternstunde.svg" alt="" width="96" height="96" />
           <h2>Sternstunde</h2>
           <p>
-            Point your phone at the night sky: the stars, the constellations, the planets, and the
-            Milky Way, over the real horizon.
+            What is this star? The night sky in the direction of your phone, over the real horizon.
           </p>
         </a>
         <a class="app" href="alidade/">
           <img src="images/alidade.svg" alt="" width="96" height="96" />
           <h2>Alidade</h2>
           <p>
-            Plan the shot: from where and when is the moon, the Milky Way, or the sun behind this
-            peak?
+            Where must I stand? The moon, the sun, or the Milky Way behind your peak, to the minute.
           </p>
         </a>
       </section>
 
-      <footer>
-        <p>
-          An almucantar is a circle of equal altitude in the sky. The source is on
-          <a href="https://github.com/andiwand/almucantar">GitHub</a> (MPL-2.0).
-          <a href="privacy/">Privacy</a>
-        </p>
-      </footer>
+      <section class="docs-links">
+        <a class="app doc" href="methods/">
+          <svg viewBox="0 0 64 64" width="56" height="56" aria-hidden="true">
+            <path d="M6 50H58" />
+            <path class="sun" d="M8 50C16 18 48 18 56 50" />
+            <circle class="sun fill" cx="43" cy="32" r="5" />
+            <path class="dim" d="M14 50 26 38 33 45 42 37 54 50" />
+          </svg>
+          <div>
+            <h2>How it works</h2>
+            <p>The sky, the mountains, and the compass, in figures that you can play with.</p>
+          </div>
+        </a>
+        <a class="app doc" href="developers/">
+          <svg viewBox="0 0 64 64" width="56" height="56" aria-hidden="true">
+            <path d="M22 18 8 32 22 46M42 18 56 32 42 46" />
+            <path class="sun" d="M36 14 28 50" />
+          </svg>
+          <div>
+            <h2>Developers</h2>
+            <p>The core for C++, Python, JavaScript, Kotlin, and Swift: examples and the API.</p>
+          </div>
+        </a>
+      </section>
     </main>
+    <!-- frame:footer -->
   </body>
 </html>

@@ -77,6 +77,9 @@ CMake options: `ALMUCANTAR_TESTS`, `ALMUCANTAR_PYTHON`, `ALMUCANTAR_JNI`, `ALMUC
   target `almucantar_public_header_check` checks this.
 - A function becomes public only if an app needs it. Then add it to every binding,
   with a test in each binding, and add an entry to `CHANGELOG.md`.
+- After a change of a public header or of a signature in a binding, run
+  `scripts/site/build_api.py` (it needs `npm ci` in `web/`). It writes the API reference of the
+  website from the doc comments and the bindings, and `web.yml` checks it.
 - A public function validates its arguments and throws `std::invalid_argument` with a
   message that names the argument. The internal functions do not validate. The
   public function does it for them.

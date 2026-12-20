@@ -1,0 +1,387 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Which way does the phone point? – almucantar</title>
+    <meta
+      name="description"
+      content="How the apps find the direction of the phone with the compass, the gyroscope, and the sky."
+    />
+    <meta name="theme-color" content="#070d1c" />
+    <link rel="icon" href="../../images/sternstunde.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/src/style.css" />
+    <link rel="stylesheet" href="/src/docs.css" />
+    <link rel="stylesheet" href="/src/methods.css" />
+  </head>
+  <body>
+    <!-- frame:top -->
+    <div class="shell">
+      <!-- frame:side -->
+      <main class="docs">
+        <!-- frame:hero -->
+        <h2 id="steel">A compass and a piece of steel</h2>
+        <p>
+          A compass shows magnetic north. The app knows how far that is from true north at your
+          place, and corrects it. But steel in a wall, a car, or a table also turns the compass, and
+          no map knows where that steel is. This is the largest error of the apps.
+        </p>
+        <figure class="fig">
+          <div class="stage">
+            <svg id="com-svg" viewBox="0 0 720 420" role="img" aria-labelledby="com-name">
+              <title id="com-name">
+                A compass from above. A piece of steel turns the north of the app away from the true
+                north.
+              </title>
+              <circle class="line thin" cx="360" cy="215" r="150" />
+              <path id="com-cone" class="cone" d="M360 215L339.9 66.3A150 150 0 0 1 443.8 90.6Z" />
+              <path class="line" d="M360 189V65" />
+              <path id="com-magnetic" class="line sky dash" d="M362.4 189.1L373.9 65.6" />
+              <path id="com-north" class="line app" d="M365.9 189.7L394.1 68.9" />
+              <text class="mid" x="360" y="50">true north</text>
+              <rect
+                x="346"
+                y="189"
+                width="28"
+                height="52"
+                rx="6"
+                fill="#0b1226"
+                stroke="#f1f4fa"
+                stroke-width="2"
+              />
+              <g id="com-steel" class="handle" transform="translate(458.5 138)">
+                <circle r="44" fill="transparent" />
+                <rect
+                  x="-20"
+                  y="-14"
+                  width="40"
+                  height="28"
+                  rx="4"
+                  fill="#8d99b5"
+                  stroke="#dfe6f5"
+                  stroke-width="2"
+                />
+                <text class="soft mid" y="42">steel</text>
+              </g>
+            </svg>
+          </div>
+          <div class="panel">
+            <ul class="key">
+              <li style="--swatch: var(--text)">true north</li>
+              <li style="--swatch: var(--accent)" class="dashed">magnetic north, without steel</li>
+              <li style="--swatch: var(--app)">the north of the app, and its error</li>
+            </ul>
+            <div class="controls">
+              <label
+                >Distance of the steel<input
+                  id="com-far"
+                  type="range"
+                  min="60"
+                  max="330"
+                  step="1"
+                  value="125"
+                  disabled="" /></label
+              ><label
+                >Direction of the steel<input
+                  id="com-dir"
+                  type="range"
+                  min="0"
+                  max="359"
+                  step="1"
+                  value="52"
+                  disabled=""
+              /></label>
+            </div>
+            <output id="com-out" aria-live="polite"
+              >The steel turns the north of the app by 13°. The field does not look like the field
+              of the Earth, so the app now expects an error of about 21°.</output
+            >
+            <figcaption>
+              Drag the steel. The magnetic field of the Earth is the one of Vienna. The strength of
+              the steel and the distances are invented. The apps watch the field over time and do
+              better than this single look.
+            </figcaption>
+          </div>
+        </figure>
+        <details>
+          <summary>The filter for the direction</summary>
+          <div class="inside">
+            <p>
+              The angle from magnetic to true north comes from the
+              <a href="https://www.ncei.noaa.gov/products/world-magnetic-model"
+                >World Magnetic Model</a
+              >
+              WMM2025, which is valid from 2025 to 2030. The core agrees with all 100 official test
+              values.
+            </p>
+            <p>
+              The gyroscope follows fast turns, but it has no north and drifts. The magnetometer has
+              a north, but steel disturbs it. A Kalman filter with 7 values combines them: the
+              offset
+              <math><mi>θ</mi></math> to true north, the magnetism of the phone
+              <math><mi>b</mi></math> (3 values), and the disturbance around it
+              <math><mi>d</mi></math> (3 values). It expects this field <math><mi>m</mi></math
+              >, where <math><mi>F</mi></math> is the field of the model and
+              <math><mi>q</mi></math> is the orientation of the phone:
+            </p>
+            <math display="block"
+              ><mrow
+                ><mi>m</mi><mo>=</mo><mi>R</mi
+                ><msup
+                  ><mrow><mo>(</mo><mi>q</mi><mo>)</mo></mrow
+                  ><mi>T</mi></msup
+                ><msub><mi>R</mi><mi>z</mi></msub
+                ><mo>(</mo><mo>−</mo><mi>θ</mi><mo>)</mo><mo>(</mo><mi>F</mi><mo>+</mo><mi>d</mi
+                ><mo>)</mo><mo>+</mo><mi>b</mi></mrow
+              ></math
+            >
+            <div class="scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Value</th>
+                    <th class="num">Default</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>Drift of the offset</td>
+                    <td class="num">1 deg² per minute</td>
+                  </tr>
+                  <tr>
+                    <td>Size of a disturbance</td>
+                    <td class="num">3 µT</td>
+                  </tr>
+                  <tr>
+                    <td>Time that it stays</td>
+                    <td class="num">120 s</td>
+                  </tr>
+                  <tr>
+                    <td>Noise of one sample</td>
+                    <td class="num">1 µT</td>
+                  </tr>
+                  <tr>
+                    <td>Samples</td>
+                    <td class="num">about 1 per second</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <p>
+              A sample that does not fit gets less weight. A disturbance of 3 µT turns a compass in
+              Vienna by about 8°, because the horizontal field is only 21 µT there.
+            </p>
+            <ul>
+              <li>
+                <strong>Android:</strong> the orientation without the magnetometer, and the raw
+                magnetic field.
+              </li>
+              <li>
+                <strong>iOS:</strong> the magnetic field that iOS already corrected. The filter
+                looks for the error that is left.
+              </li>
+              <li>
+                <strong>Web:</strong> a browser gives no magnetic field, only a direction. The app
+                takes it with an error of 15° and has no estimate of the steel. If the browser gives
+                no north, the direction is unknown until you line up.
+              </li>
+            </ul>
+            <p>
+              Code:
+              <a
+                href="https://github.com/andiwand/almucantar/blob/main/core/src/almucantar/heading.cpp"
+                >heading.cpp</a
+              >,
+              <a
+                href="https://github.com/andiwand/almucantar/blob/main/android/shared/src/main/kotlin/at/stefl/almucantar/shared/HeadingTracker.kt"
+                >HeadingTracker.kt</a
+              >,
+              <a
+                href="https://github.com/andiwand/almucantar/blob/main/ios/Shared/MotionTracker.swift"
+                >MotionTracker.swift</a
+              >,
+              <a href="https://github.com/andiwand/almucantar/blob/main/web/shared/src/heading.ts"
+                >heading.ts</a
+              >. The idea comes from a
+              <a href="https://github.com/andiwand/magnetic-calibration-thesis"
+                >thesis on the calibration of magnetometers</a
+              >.
+            </p>
+          </div>
+        </details>
+
+        <h2 id="lineup">Line up: the sky corrects the compass</h2>
+        <p>
+          The app knows where the sun is. So if you show it the real sun, it knows how wrong the
+          compass is. Hold the sun in the ring for 1.5 seconds, and the path jumps to the right
+          place.
+        </p>
+        <p>
+          Without the sun, the moon, a bright star, the line of the mountains, or a landmark also
+          works. Never look at the sun itself, only at the screen.
+        </p>
+        <figure class="fig">
+          <div class="stage">
+            <svg id="hold-svg" viewBox="0 0 720 420" role="img" aria-labelledby="hold-name">
+              <title id="hold-name">
+                The screen of the phone with a ring in the middle. The sun is outside of the ring.
+              </title>
+              <g id="hold-sky" transform="translate(150 120)">
+                <g id="hold-app" transform="translate(213.9 0)">
+                  <path
+                    id="hold-path"
+                    class="line app"
+                    d="M-1201.5 -550L-1138.1 -541.9L-1075.5 -531.9L-1014 -520.2L-953.5 -506.7L-894.3 -491.7L-836.3 -475.1L-779.7 -457.1L-724.3 -437.7L-670.4 -417L-617.8 -395L-566.6 -371.9L-516.6 -347.8L-468 -322.7L-420.5 -296.6L-374.3 -269.7L-329.1 -242.1L-285 -213.7L-241.9 -184.7L-199.6 -155.1L-158.3 -124.9L-117.7 -94.3L-77.8 -63.2L-38.6 -31.8L0 0L38.1 32L75.8 64.3L113.1 96.7L150 129.2L186.7 161.6L223.2 193.8L259.6 225.5L295.9 255.6L332.2 284.7L368.5 318L405 351.2L441.6 384.3"
+                  />
+                  <circle class="line app" r="15" />
+                </g>
+                <g id="hold-sun" class="handle">
+                  <circle r="52" fill="transparent" />
+                  <circle class="glow" r="32" />
+                  <circle class="c-sun" r="16" />
+                </g>
+                <g id="hold-cloud" visibility="hidden" fill="#8d99b5">
+                  <circle cx="-26" cy="8" r="24" />
+                  <circle cx="4" cy="-6" r="32" />
+                  <circle cx="34" cy="8" r="24" />
+                </g>
+                <path
+                  class="ground"
+                  d="M-900 206H-520V180H-470V206H-400V172L-372 152L-344 172V206H-250V186H-190V206H-120V166H-100V206H-30V184L0 166L30 184V206H120V176H180V206H260V190H330V206H420V168L446 150L472 168V206H900V900H-900Z"
+                />
+              </g>
+              <circle class="line" cx="360" cy="200" r="80" opacity="0.55" />
+              <circle
+                id="hold-ring"
+                class="line sun"
+                cx="360"
+                cy="200"
+                r="80"
+                transform="rotate(-90 360 200)"
+                style="stroke-width: 7px; stroke-linecap: butt; vector-effect: none"
+                stroke-dasharray="0 1005.3"
+              />
+              <text id="hold-title" class="mid halo" x="360" y="40">Put the sun in the ring</text>
+            </svg>
+          </div>
+          <div class="panel">
+            <ul class="key">
+              <li style="--swatch: var(--sun)">the sun in the camera image</li>
+              <li style="--swatch: var(--app)">the path that the app draws</li>
+            </ul>
+            <div class="controls">
+              <button id="hold-aim" type="button" disabled="">Put the sun in the ring</button
+              ><button id="hold-undo" type="button" disabled="">Undo</button
+              ><label class="check"
+                ><input id="hold-hide" type="checkbox" disabled="" /> A cloud</label
+              >
+            </div>
+            <output id="hold-out" aria-live="polite"
+              >Put the sun in the ring. Look at the screen, not at the sun.</output
+            >
+            <figcaption>
+              Drag the sun into the ring, and let a cloud pass. The code of the hold is the one of
+              the web apps. Here, the compass is 11° off.
+            </figcaption>
+          </div>
+        </figure>
+        <p class="note">
+          This is not proven outdoors yet. The limits below are first guesses. The plan is a test
+          with ten locks in a row that agree within 1° on two phones. Until then, the old way stays
+          in the apps: “Line up with a tap”.
+        </p>
+        <details>
+          <summary>The rules of the hold</summary>
+          <div class="inside">
+            <div class="scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Rule</th>
+                    <th class="num">Limit</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>Time in the ring</td>
+                    <td class="num">1.5 s, 15 samples</td>
+                  </tr>
+                  <tr>
+                    <td>Radius of the ring for the sun and the moon</td>
+                    <td class="num">4°</td>
+                  </tr>
+                  <tr>
+                    <td>Movement, if the camera does not find the target</td>
+                    <td class="num">1.5°</td>
+                  </tr>
+                  <tr>
+                    <td>Wrong height</td>
+                    <td class="num">5°</td>
+                  </tr>
+                  <tr>
+                    <td>The target is gone: the ring waits, then empties</td>
+                    <td class="num">1 s, then 3 s</td>
+                  </tr>
+                  <tr>
+                    <td>Scatter of the samples</td>
+                    <td class="num">1.5°</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <p>
+              <strong>The error of a lock.</strong> The floor <math><mi>f</mi></math> is 0.3° if the
+              camera finds the target in each sample, else 0.7°. With the scatter
+              <math><mi>s</mi></math> and the height <math><mi>h</mi></math
+              >, the error on the sky and the error of the heading are:
+            </p>
+            <math display="block"
+              ><mrow
+                ><mi>e</mi><mo>=</mo
+                ><msqrt
+                  ><mrow
+                    ><msup><mi>f</mi><mn>2</mn></msup
+                    ><mo>+</mo><msup><mi>s</mi><mn>2</mn></msup></mrow
+                  ></msqrt
+                ><mo>,</mo><mspace width="1.2em" /><msub><mi>σ</mi><mi>θ</mi></msub
+                ><mo>=</mo
+                ><mfrac
+                  ><mi>e</mi><mrow><mi>cos</mi><mspace width="0.17em" /><mi>h</mi></mrow></mfrac
+                ></mrow
+              ></math
+            >
+            <p>
+              <strong>How the camera finds the sun or the moon.</strong> It looks for a very bright
+              spot near the middle of the ring. The compass plays no part in this. A spot with a
+              radius of more than 3° is a bright sky and not the sun. A spot counts after 0.3 s, so
+              a short reflection does not. Stars, planets, and landmarks need a tap: “It's in the
+              ring”.
+            </p>
+            <p>
+              <strong>Undo</strong> puts back the old heading. <strong>A wrong lock</strong> does no
+              lasting harm: if a new lock differs from the heading by more than three times the
+              combined error, the app forgets the old heading.
+            </p>
+            <p>
+              Rules:
+              <a
+                href="https://github.com/andiwand/almucantar/blob/main/design/2026-12-20-implementation.md"
+                >the design file</a
+              >, sections 1, 2, 6, and 7. Code:
+              <a href="https://github.com/andiwand/almucantar/blob/main/web/shared/src/aimHold.ts"
+                >aimHold.ts</a
+              >,
+              <a href="https://github.com/andiwand/almucantar/blob/main/web/shared/src/sunTrack.ts"
+                >sunTrack.ts</a
+              >.
+            </p>
+          </div>
+        </details>
+
+        <!-- frame:next -->
+      </main>
+    </div>
+    <!-- frame:footer -->
+    <script type="module" src="/src/methods.ts"></script>
+  </body>
+</html>

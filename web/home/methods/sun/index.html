@@ -1,0 +1,669 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>The position of the sun – almucantar</title>
+    <meta
+      name="description"
+      content="How the apps calculate the position of the sun: the orbit, the tilt of the axis, the turn of the Earth, and your place."
+    />
+    <meta name="theme-color" content="#070d1c" />
+    <link rel="icon" href="../../images/sternstunde.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/src/style.css" />
+    <link rel="stylesheet" href="/src/docs.css" />
+    <link rel="stylesheet" href="/src/methods.css" />
+  </head>
+  <body>
+    <!-- frame:top -->
+    <div class="shell">
+      <!-- frame:side -->
+      <main class="docs">
+        <!-- frame:hero -->
+
+        <p>
+          The sun needs no network and no table. The Earth moves so regularly that a few short
+          formulas give its place for any second. The apps use the equations of the NOAA solar
+          calculator, which go back to Jean Meeus. The result is at most 0.0154° away from NASA, a
+          thirtieth of the width of the sun.
+        </p>
+        <h2 id="steps">The five steps</h2>
+        <p>Move the sliders and watch how each number follows from the one before it.</p>
+        <figure class="fig">
+          <div class="panel">
+            <div class="controls">
+              <label
+                >Day of the year<input
+                  id="calc-day"
+                  type="range"
+                  min="1"
+                  max="365"
+                  step="1"
+                  value="172"
+                  disabled="" /></label
+              ><label
+                >Time in Vienna<input
+                  id="calc-time"
+                  type="range"
+                  min="0"
+                  max="1435"
+                  step="5"
+                  value="900"
+                  disabled="" /></label
+              ><label
+                >Latitude, from 89° south to 89° north<input
+                  id="calc-lat"
+                  type="range"
+                  min="-89"
+                  max="89"
+                  step="1"
+                  value="48"
+                  disabled=""
+              /></label>
+            </div>
+            <output id="calc-out" aria-live="polite">21 June, 15:00, at 48° north</output>
+            <ol class="steps">
+              <li>
+                <div class="n">1</div>
+                <div>
+                  <h3>Count the time</h3>
+                  <p>Days since noon on 1 January 2000. All formulas start from here.</p>
+                </div>
+                <p class="value"><b id="calc-value-time">9668.04</b><span>days</span></p>
+              </li>
+              <li>
+                <div class="n">2</div>
+                <div>
+                  <h3>Place the Earth on its orbit</h3>
+                  <p>
+                    Seen from the Earth, this is the direction of the sun along its yearly circle.
+                  </p>
+                </div>
+                <p class="value"><b id="calc-value-orbit">90.1°</b><span>along the circle</span></p>
+              </li>
+              <li>
+                <div class="n">3</div>
+                <div>
+                  <h3>Tilt the axis</h3>
+                  <p>
+                    The axis of the Earth leans by 23.4°. So the sun stands north or south of the
+                    equator.
+                  </p>
+                </div>
+                <p class="value">
+                  <b id="calc-value-tilt">23.44°</b><span>north of the equator</span>
+                </p>
+              </li>
+              <li>
+                <div class="n">4</div>
+                <div>
+                  <h3>Turn the Earth</h3>
+                  <p>15° in each hour. Zero is the true noon, when the sun is highest.</p>
+                </div>
+                <p class="value"><b id="calc-value-turn">30.9°</b><span>after noon</span></p>
+              </li>
+              <li>
+                <div class="n">5</div>
+                <div>
+                  <h3>Stand at your place</h3>
+                  <p>Your latitude turns all this into a height and a direction.</p>
+                </div>
+                <p class="value">
+                  <b id="calc-value-place">55.5°</b><span>high, in the south-west</span>
+                </p>
+              </li>
+            </ol>
+            <p class="check" id="calc-check">The core of the apps gives the same position.</p>
+            <figcaption>
+              The steps run here in your browser, next to the core of the apps. This is the position
+              without the air.
+            </figcaption>
+          </div>
+        </figure>
+
+        <h2 id="orbit">The orbit and the tilt</h2>
+        <p>
+          The Earth goes around the sun once a year, and its axis always leans to the same side. In
+          June, the north leans to the sun: long days. In December, it leans away.
+        </p>
+        <p>
+          The orbit is not quite a circle. In January, the Earth is 5 million km nearer than in
+          July, and it moves faster. The formulas must know this, or the sun would be up to 1.9°
+          wrong.
+        </p>
+        <figure class="fig">
+          <div class="stage">
+            <svg id="orb-svg" viewBox="0 0 720 420" role="img" aria-labelledby="orb-name">
+              <title id="orb-name">
+                The Earth on its orbit around the sun, with its tilted axis.
+              </title>
+              <path
+                id="orb-path"
+                class="line thin"
+                d="M346 119L332.5 118.8L318.9 118.9L305.3 119.3L291.8 120L278.3 121L264.9 122.2L251.7 123.7L238.6 125.5L225.8 127.6L213.2 130L200.9 132.6L188.9 135.5L177.3 138.7L166.2 142.1L155.4 145.8L145.2 149.7L135.4 153.8L126.2 158.1L117.6 162.7L109.6 167.4L102.3 172.3L95.6 177.4L89.6 182.6L84.3 188L79.8 193.5L76 199L73 204.7L70.8 210.4L69.4 216.2L68.8 222L69 227.8L69.9 233.6L71.8 239.4L74.4 245.1L77.7 250.8L81.9 256.3L86.9 261.8L92.6 267.1L99 272.3L106.1 277.4L113.9 282.3L122.4 287L131.5 291.5L141.2 295.8L151.5 299.8L162.2 303.6L173.5 307.2L185.2 310.5L197.4 313.6L209.9 316.3L222.7 318.8L235.8 321L249.2 322.9L262.7 324.5L276.4 325.8L290.3 326.8L304.2 327.6L318.2 328L332.1 328.1L346 327.9L359.8 327.4L373.5 326.7L387 325.6L400.4 324.3L413.5 322.7L426.3 320.8L438.8 318.7L451 316.4L462.9 313.7L474.3 310.9L485.4 307.8L496 304.6L506.1 301.1L515.8 297.4L525 293.6L533.6 289.6L541.7 285.4L549.3 281.1L556.2 276.6L562.6 272L568.4 267.3L573.6 262.5L578.2 257.7L582.2 252.7L585.5 247.7L588.2 242.6L590.3 237.5L591.7 232.3L592.5 227.2L592.7 222L592.2 216.8L591 211.7L589.3 206.6L586.9 201.5L583.9 196.5L580.3 191.6L576 186.7L571.2 181.9L565.8 177.2L559.8 172.6L553.2 168.2L546.1 163.8L538.5 159.7L530.3 155.6L521.6 151.8L512.5 148.1L502.8 144.5L492.8 141.2L482.3 138.1L471.4 135.1L460.1 132.4L448.4 130L436.5 127.7L424.2 125.7L411.7 123.9L398.9 122.4L385.9 121.2L372.8 120.2L359.4 119.5L346 119"
+              ></path>
+              <g id="orb-marks">
+                <text class="soft mid" x="346" y="99.00935200513884">March</text>
+                <text class="soft mid" x="68.76175963536377" y="302">June</text>
+                <text class="soft mid" x="345.99999999999994" y="367.89517914542546">
+                  September
+                </text>
+                <text class="soft mid" x="592.6601002609652" y="302">December</text>
+              </g>
+              <g id="orb-sun" transform="translate(346 222)">
+                <circle class="glow" r="52"></circle>
+                <circle class="c-sun" r="26"></circle>
+              </g>
+              <path id="orb-ray" class="line sun dash" d="M312 222L106.8 222.1"></path>
+              <g id="orb-earth" transform="translate(68.8 222.1)">
+                <circle r="30" fill="#2f6fa8"></circle>
+                <path
+                  id="orb-night"
+                  d="M0 -30A30 30 0 0 1 0 30Z"
+                  fill="#060b1b"
+                  opacity="0.72"
+                  transform="rotate(180)"
+                ></path>
+                <g transform="rotate(23.4)">
+                  <ellipse class="line sky" rx="30" ry="8"></ellipse>
+                  <path class="line" d="M0 -46V-30M0 30V46"></path>
+                  <text class="mid" y="-54">N</text>
+                </g>
+              </g>
+            </svg>
+          </div>
+          <div class="panel">
+            <ul class="key">
+              <li style="--swatch: var(--sun)" class="dashed">the light of the sun</li>
+              <li style="--swatch: var(--text)">the axis of the Earth</li>
+            </ul>
+            <div class="controls">
+              <label
+                >Day of the year<input
+                  id="orb-day"
+                  type="range"
+                  min="1"
+                  max="365"
+                  step="1"
+                  value="172"
+                  disabled=""
+              /></label>
+            </div>
+            <output id="orb-out" aria-live="polite"
+              >21 June: the north leans to the sun. At noon, the sun stands straight above 23.4°
+              north. The Earth is 152.0 million km away and moves at 29.3 km/s.</output
+            >
+            <figcaption>
+              Sizes and distances are not to scale, and the orbit is drawn flatter than it is: in
+              truth you would not see the difference from a circle.
+            </figcaption>
+          </div>
+        </figure>
+        <details>
+          <summary>The formulas of steps 1 to 3</summary>
+          <div class="inside">
+            <p>
+              The time
+              <math
+                ><mrow><mi>T</mi></mrow></math
+              >
+              is in centuries of 36525 days since 1 January 2000, 12:00.
+              <math
+                ><mrow><mi>L</mi></mrow></math
+              >
+              is where the sun would be if the Earth moved evenly, and
+              <math
+                ><mrow><mi>M</mi></mrow></math
+              >
+              is the angle of the Earth from its nearest point to the sun:
+            </p>
+            <math display="block"
+              ><mrow
+                ><mrow
+                  ><mi>L</mi><mo>=</mo><mn>280.46646°</mn><mo>+</mo><mn>36000.76983°</mn><mi>T</mi
+                  ><mo>+</mo><mn>0.0003032°</mn><msup><mi>T</mi><mn>2</mn></msup></mrow
+                ></mrow
+              ></math
+            ><math display="block"
+              ><mrow
+                ><mrow
+                  ><mi>M</mi><mo>=</mo><mn>357.52911°</mn><mo>+</mo><mn>35999.05029°</mn><mi>T</mi
+                  ><mo>−</mo><mn>0.0001537°</mn><msup><mi>T</mi><mn>2</mn></msup></mrow
+                ></mrow
+              ></math
+            >
+            <p>
+              The Earth does not move evenly. The “equation of the center”
+              <math
+                ><mrow><mi>C</mi></mrow></math
+              >
+              corrects this. It is up to 1.9°:
+            </p>
+            <math display="block"
+              ><mrow
+                ><mrow
+                  ><mi>C</mi><mo>=</mo><mn>1.9146°</mn><mspace width="0.17em" /><mi>sin</mi
+                  ><mspace width="0.17em" /><mi>M</mi><mo>+</mo><mn>0.0200°</mn
+                  ><mspace width="0.17em" /><mi>sin</mi><mspace width="0.17em" /><mo>(</mo><mn>2</mn
+                  ><mi>M</mi><mo>)</mo><mo>+</mo><mn>0.0003°</mn><mspace width="0.17em" /><mi
+                    >sin</mi
+                  ><mspace width="0.17em" /><mo>(</mo><mn>3</mn><mi>M</mi><mo>)</mo></mrow
+                ></mrow
+              ></math
+            >
+            <p>
+              The first two numbers also change very slowly with
+              <math
+                ><mrow><mi>T</mi></mrow></math
+              >. The longitude
+              <math
+                ><mrow><mi>λ</mi></mrow></math
+              >
+              of the sun then has two small corrections. The light needs 8 minutes to us, so we see
+              the sun 0.0057° behind. And the axis nods a little with the moon, in a period of 18.6
+              years, with the angle
+              <math
+                ><mrow><mi>Ω</mi></mrow></math
+              >:
+            </p>
+            <math display="block"
+              ><mrow
+                ><mrow
+                  ><mi>λ</mi><mo>=</mo><mi>L</mi><mo>+</mo><mi>C</mi><mo>−</mo><mn>0.00569°</mn
+                  ><mo>−</mo><mn>0.00478°</mn><mspace width="0.17em" /><mi>sin</mi
+                  ><mspace width="0.17em" /><mi>Ω</mi></mrow
+                ></mrow
+              ></math
+            >
+            <p>
+              With the tilt
+              <math
+                ><mrow><mi>ε</mi></mrow></math
+              >
+              of the axis (23.44° now, and 0.013° less in each century), this gives the declination
+              <math
+                ><mrow><mi>δ</mi></mrow></math
+              >, the latitude where the sun stands straight above:
+            </p>
+            <math display="block"
+              ><mrow
+                ><mrow
+                  ><mi>sin</mi><mspace width="0.17em" /><mi>δ</mi><mo>=</mo><mi>sin</mi
+                  ><mspace width="0.17em" /><mi>ε</mi><mspace width="0.17em" /><mi>sin</mi
+                  ><mspace width="0.17em" /><mi>λ</mi></mrow
+                ></mrow
+              ></math
+            >
+          </div>
+        </details>
+
+        <h2 id="clock">The sun and the clock</h2>
+        <p>
+          The sun is not a good clock. In early November it reaches its highest point 16 minutes
+          early, and in February 14 minutes late. Two things cause this: the orbit, and the tilt of
+          the axis. Together they make this curve, the “equation of time”.
+        </p>
+        <figure class="fig">
+          <div class="stage">
+            <svg id="eot-svg" viewBox="0 0 720 420" role="img" aria-labelledby="eot-name">
+              <title id="eot-name">
+                A curve over the year: how many minutes the sun is early or late.
+              </title>
+              <g id="eot-grid">
+                <path class="line thin" d="M70 344H690"></path>
+                <text class="soft end" x="58" y="349">15</text>
+                <path class="line thin" d="M70 200H690"></path>
+                <text class="soft end" x="58" y="205">0</text>
+                <path class="line thin" d="M70 56H690"></path>
+                <text class="soft end" x="58" y="61">15</text>
+                <text class="soft" x="70" y="34">minutes early</text>
+                <text class="soft end" x="690" y="376">minutes late</text>
+                <text class="soft mid" x="84" y="404">Jan</text>
+                <text class="soft mid" x="237.2967032967033" y="404">Apr</text>
+                <text class="soft mid" x="392.2967032967033" y="404">Jul</text>
+                <text class="soft mid" x="549" y="404">Oct</text>
+              </g>
+              <path
+                id="eot-orbit"
+                class="line app dash"
+                d="M70 196.8L78.5 203.7L87 210.5L95.5 217.1L104.1 223.4L112.6 229.3L121.1 234.8L129.6 239.8L138.1 244.4L146.6 248.5L155.2 252.1L163.7 255.4L172.2 258.1L180.7 260.5L189.2 262.6L197.7 264.3L206.3 265.7L214.8 266.7L223.3 267.5L231.8 267.9L240.3 268L248.8 267.7L257.4 267.1L265.9 265.9L274.4 264.3L282.9 262.2L291.4 259.6L299.9 256.4L308.5 252.7L317 248.3L325.5 243.5L334 238.2L342.5 232.5L351 226.3L359.6 219.9L368.1 213.4L376.6 206.7L385.1 200L393.6 193.3L402.1 186.9L410.7 180.7L419.2 174.8L427.7 169.3L436.2 164.2L444.7 159.4L453.2 155.2L461.8 151.3L470.3 147.8L478.8 144.8L487.3 142L495.8 139.7L504.3 137.6L512.9 135.8L521.4 134.4L529.9 133.2L538.4 132.3L546.9 131.8L555.4 131.6L564 131.8L572.5 132.5L581 133.7L589.5 135.3L598 137.6L606.5 140.4L615.1 143.8L623.6 147.8L632.1 152.4L640.6 157.6L649.1 163.3L657.6 169.4L666.2 175.8L674.7 182.6L683.2 189.5L690 195"
+              ></path>
+              <path
+                id="eot-tilt"
+                class="line sky dash"
+                d="M70 237.3L78.5 252.1L87 265.3L95.5 276.4L104.1 285L112.6 291L121.1 294.2L129.6 294.6L138.1 292.1L146.6 287.1L155.2 279.5L163.7 269.8L172.2 258.2L180.7 245.1L189.2 230.7L197.7 215.6L206.3 200.1L214.8 184.6L223.3 169.6L231.8 155.2L240.3 142.1L248.8 130.4L257.4 120.6L265.9 113.1L274.4 107.9L282.9 105.5L291.4 105.8L299.9 108.9L308.5 114.8L317 123.4L325.5 134.4L334 147.6L342.5 162.4L351 178.5L359.6 195.3L368.1 212.3L376.6 228.8L385.1 244.4L393.6 258.5L402.1 270.8L410.7 280.7L419.2 288.2L427.7 292.9L436.2 294.7L444.7 293.8L453.2 290.1L461.8 283.8L470.3 275.2L478.8 264.6L487.3 252.2L495.8 238.5L504.3 223.7L512.9 208.4L521.4 192.8L529.9 177.4L538.4 162.6L546.9 148.8L555.4 136.3L564 125.5L572.5 116.8L581 110.3L589.5 106.4L598 105.3L606.5 106.9L615.1 111.4L623.6 118.7L632.1 128.5L640.6 140.6L649.1 154.6L657.6 170.1L666.2 186.6L674.7 203.5L683.2 220.3L690 233.3"
+              ></path>
+              <path
+                id="eot-sum"
+                class="line sun"
+                d="M70 234.1L78.5 255.9L87 275.8L95.5 293.5L104.1 308.4L112.6 320.3L121.1 329L129.6 334.4L138.1 336.5L146.6 335.6L155.2 331.7L163.7 325.2L172.2 316.3L180.7 305.6L189.2 293.3L197.7 279.9L206.3 265.8L214.8 251.3L223.3 237.1L231.8 223.1L240.3 210.1L248.8 198.1L257.4 187.7L265.9 179L274.4 172.3L282.9 167.7L291.4 165.4L299.9 165.3L308.5 167.5L317 171.8L325.5 178L334 185.8L342.5 194.9L351 204.9L359.6 215.2L368.1 225.6L376.6 235.5L385.1 244.4L393.6 251.9L402.1 257.7L410.7 261.4L419.2 263L427.7 262.1L436.2 258.9L444.7 253.2L453.2 245.2L461.8 235.1L470.3 223.1L478.8 209.3L487.3 194.3L495.8 178.1L504.3 161.3L512.9 144.2L521.4 127.2L529.9 110.6L538.4 95L546.9 80.6L555.4 67.9L564 57.4L572.5 49.3L581 43.9L589.5 41.7L598 42.8L606.5 47.3L615.1 55.2L623.6 66.5L632.1 80.9L640.6 98.2L649.1 117.9L657.6 139.5L666.2 162.4L674.7 186.1L683.2 209.8L690 228.4"
+              ></path>
+              <path id="eot-line" class="line thin" d="M591.2 46V350"></path>
+              <g id="eot-dot" transform="translate(591.2 41.7)">
+                <circle class="glow" r="22"></circle>
+                <circle class="c-sun" r="10"></circle>
+              </g>
+            </svg>
+          </div>
+          <div class="panel">
+            <ul class="key">
+              <li style="--swatch: var(--sun)">both together</li>
+              <li style="--swatch: var(--app)" class="dashed">from the orbit</li>
+              <li style="--swatch: var(--accent)" class="dashed">from the tilt</li>
+            </ul>
+            <div class="controls">
+              <label
+                >Day of the year<input
+                  id="eot-day"
+                  type="range"
+                  min="1"
+                  max="365"
+                  step="1"
+                  value="307"
+                  disabled=""
+              /></label>
+            </div>
+            <output id="eot-out" aria-live="polite"
+              >3 November: the sun is 16 min 30 s early.</output
+            >
+            <figcaption>
+              Compared with a clock that shows the mean time of your place. The time zone and the
+              summer time come on top of this.
+            </figcaption>
+          </div>
+        </figure>
+        <details>
+          <summary>The formulas of step 4</summary>
+          <div class="inside">
+            <p>
+              The equation of time
+              <math
+                ><mrow><mi>E</mi></mrow></math
+              >, in degrees after the change from radians (1° is 4 minutes), with the shape of the
+              orbit
+              <math
+                ><mrow><mi>e</mi></mrow></math
+              >
+              = 0.0167 and
+              <math
+                ><mrow><mi>y</mi></mrow></math
+              >
+              =
+              <math
+                ><mrow
+                  ><msup><mi>tan</mi><mspace width="0.17em" /><mn>2</mn></msup
+                  ><mo>(</mo><mi>ε</mi><mo>/</mo><mn>2</mn><mo>)</mo></mrow
+                ></math
+              >:
+            </p>
+            <math display="block"
+              ><mrow
+                ><mrow
+                  ><mi>E</mi><mo>=</mo><mi>y</mi><mspace width="0.17em" /><mi>sin</mi
+                  ><mspace width="0.17em" /><mo>(</mo><mn>2</mn><mi>L</mi><mo>)</mo><mo>−</mo
+                  ><mn>2</mn><mi>e</mi><mspace width="0.17em" /><mi>sin</mi
+                  ><mspace width="0.17em" /><mi>M</mi><mo>+</mo><mn>4</mn><mi>e</mi><mi>y</mi
+                  ><mspace width="0.17em" /><mi>sin</mi><mspace width="0.17em" /><mi>M</mi
+                  ><mspace width="0.17em" /><mi>cos</mi><mspace width="0.17em" /><mo>(</mo><mn>2</mn
+                  ><mi>L</mi><mo>)</mo></mrow
+                ></mrow
+              ></math
+            ><math display="block"
+              ><mrow
+                ><mrow><mo>−</mo><mi></mi></mrow
+                ><mfrac
+                  ><mrow><mn>1</mn></mrow
+                  ><mrow><mn>2</mn></mrow></mfrac
+                ><mrow
+                  ><mi></mi><msup><mi>y</mi><mn>2</mn></msup
+                  ><mspace width="0.17em" /><mi>sin</mi><mspace width="0.17em" /><mo>(</mo><mn>4</mn
+                  ><mi>L</mi><mo>)</mo><mo>−</mo><mi></mi></mrow
+                ><mfrac
+                  ><mrow><mn>5</mn></mrow
+                  ><mrow><mn>4</mn></mrow></mfrac
+                ><mrow
+                  ><mi></mi><msup><mi>e</mi><mn>2</mn></msup
+                  ><mspace width="0.17em" /><mi>sin</mi><mspace width="0.17em" /><mo>(</mo><mn>2</mn
+                  ><mi>M</mi><mo>)</mo></mrow
+                ></mrow
+              ></math
+            >
+            <p>
+              The hour angle
+              <math
+                ><mrow><mi>H</mi></mrow></math
+              >
+              says how far the Earth has turned since the true noon.
+              <math
+                ><mrow><mi>t</mi></mrow></math
+              >
+              is the time in hours UTC, and
+              <math
+                ><mrow><mi>ℓ</mi></mrow></math
+              >
+              is your longitude, positive to the east:
+            </p>
+            <math display="block"
+              ><mrow
+                ><mrow
+                  ><mi>H</mi><mo>=</mo><mn>15°</mn><mi>t</mi><mo>−</mo><mn>180°</mn><mo>+</mo
+                  ><mi>E</mi><mo>+</mo><mi>ℓ</mi></mrow
+                ></mrow
+              ></math
+            >
+          </div>
+        </details>
+
+        <h2 id="sky">The path across your sky</h2>
+        <p>Now only your place is missing. The same sun is high in Quito and low in Oslo.</p>
+        <figure class="fig">
+          <div class="stage">
+            <svg id="dome-svg" viewBox="0 0 720 420" role="img" aria-labelledby="dome-name">
+              <title id="dome-name">
+                The sky as a round map, with the path of the sun from its rise to its set.
+              </title>
+              <circle cx="215" cy="210" r="168" fill="rgba(127, 216, 255, 0.07)" />
+              <circle class="line thin" cx="215" cy="210" r="168" />
+              <circle class="line thin" cx="215" cy="210" r="112" />
+              <circle class="line thin" cx="215" cy="210" r="56" />
+              <text class="soft mid" x="215" y="33">N</text>
+              <text class="soft mid" x="215" y="404">S</text>
+              <text class="soft mid" x="399" y="216">E</text>
+              <text class="soft mid" x="31" y="216">W</text>
+              <text class="soft" x="219" y="94">30°</text>
+              <text class="soft" x="219" y="150">60°</text>
+              <path
+                id="dome-june"
+                class="line sky dash"
+                d="M349.2 110L351 118.5L352 127L352.2 135.4L351.8 143.6L350.8 151.6L349.3 159.3L347.3 166.8L344.8 173.9L341.8 180.8L338.5 187.4L334.9 193.7L330.9 199.6L326.6 205.3L322 210.6L317.1 215.7L312.1 220.4L306.8 224.8L301.4 228.9L295.7 232.8L289.9 236.3L284 239.5L278 242.4L271.8 245L265.5 247.4L259.2 249.4L252.8 251.2L246.3 252.7L239.8 253.9L233.2 254.8L226.6 255.4L220 255.8L213.4 255.8L206.8 255.6L200.2 255.1L193.6 254.4L187 253.3L180.5 252L174.1 250.4L167.7 248.5L161.4 246.3L155.2 243.8L149.1 241L143.1 237.9L137.2 234.6L131.5 230.9L125.9 227L120.6 222.7L115.4 218.1L110.5 213.2L105.7 208L101.3 202.5L97.1 196.7L93.3 190.6L89.8 184.2L86.7 177.5L84 170.4L81.7 163.1L79.9 155.5L78.6 147.7L77.9 139.6L77.8 131.3L78.4 122.9L79.7 114.4"
+              />
+              <path
+                id="dome-december"
+                class="line sky dash"
+                d="M350.7 308.5L343.1 313L335.3 317L327.3 320.6L319.2 324L311.1 327L302.9 329.8L294.7 332.3L286.4 334.5L278.1 336.5L269.7 338.2L261.3 339.6L253 340.8L244.5 341.8L236.1 342.5L227.7 343L219.3 343.2L210.8 343.2L202.4 343L193.9 342.5L185.5 341.8L177.1 340.8L168.7 339.6L160.3 338.2L152 336.5L143.7 334.5L135.4 332.3L127.2 329.8L119 327.1L110.8 324L102.8 320.7L94.8 317L87 313L79.4 308.6"
+              />
+              <path
+                id="dome-path"
+                class="line sun"
+                d="M349.2 110L351 118.5L352 127L352.2 135.4L351.8 143.6L350.8 151.6L349.3 159.3L347.3 166.8L344.8 173.9L341.8 180.8L338.5 187.4L334.9 193.7L330.9 199.6L326.6 205.3L322 210.6L317.1 215.7L312.1 220.4L306.8 224.8L301.4 228.9L295.7 232.8L289.9 236.3L284 239.5L278 242.4L271.8 245L265.5 247.4L259.2 249.4L252.8 251.2L246.3 252.7L239.8 253.9L233.2 254.8L226.6 255.4L220 255.8L213.4 255.8L206.8 255.6L200.2 255.1L193.6 254.4L187 253.3L180.5 252L174.1 250.4L167.7 248.5L161.4 246.3L155.2 243.8L149.1 241L143.1 237.9L137.2 234.6L131.5 230.9L125.9 227L120.6 222.7L115.4 218.1L110.5 213.2L105.7 208L101.3 202.5L97.1 196.7L93.3 190.6L89.8 184.2L86.7 177.5L84 170.4L81.7 163.1L79.9 155.5L78.6 147.7L77.9 139.6L77.8 131.3L78.4 122.9L79.7 114.4"
+              />
+              <g id="dome-sun" transform="translate(215 255.8)" visibility="visible">
+                <circle class="glow" r="22" />
+                <circle class="c-sun" r="11" />
+              </g>
+              <text id="dome-date" x="450" y="66">21 June</text>
+              <text id="dome-where" class="soft" x="450" y="98">48° north</text>
+              <text id="dome-height" class="big c-sun" x="450" y="186">65°</text>
+              <text class="soft" x="450" y="218">high at noon</text>
+              <text id="dome-light" class="big" x="450" y="310">16&nbsp;h 3&nbsp;min</text>
+              <text class="soft" x="450" y="342">of daylight</text>
+            </svg>
+          </div>
+          <div class="panel">
+            <ul class="key">
+              <li style="--swatch: var(--sun)">the path on this day</li>
+              <li style="--swatch: var(--accent)" class="dashed">21 June and 21 December</li>
+            </ul>
+            <div class="controls">
+              <label
+                >Day of the year<input
+                  id="dome-day"
+                  type="range"
+                  min="1"
+                  max="365"
+                  step="1"
+                  value="172"
+                  disabled="" /></label
+              ><label
+                >Latitude, from 75° south to 75° north<input
+                  id="dome-lat"
+                  type="range"
+                  min="-75"
+                  max="75"
+                  step="1"
+                  value="48"
+                  disabled=""
+              /></label>
+            </div>
+            <output id="dome-out" aria-live="polite"
+              >On 21 June at 48° north, the sun is up for 16&nbsp;h 3&nbsp;min. At noon it is 65°
+              high in the south.</output
+            >
+            <figcaption>
+              The edge is the horizon, and the middle is straight up. A circle of equal height in
+              the sky is an <em>almucantar</em>. It gives this project its name.
+            </figcaption>
+          </div>
+        </figure>
+        <details>
+          <summary>The formulas of step 5</summary>
+          <div class="inside">
+            <p>
+              The latitude is
+              <math
+                ><mrow><mi>φ</mi></mrow></math
+              >. The direction of the sun has three parts: to the east, to the north, and up.
+            </p>
+            <math display="block"
+              ><mrow
+                ><mrow
+                  ><mi>east</mi><mo>=</mo><mo>−</mo><mi>cos</mi><mspace width="0.17em" /><mi>δ</mi
+                  ><mspace width="0.17em" /><mi>sin</mi><mspace width="0.17em" /><mi>H</mi></mrow
+                ></mrow
+              ></math
+            ><math display="block"
+              ><mrow
+                ><mrow
+                  ><mi>north</mi><mo>=</mo><mi>sin</mi><mspace width="0.17em" /><mi>δ</mi
+                  ><mspace width="0.17em" /><mi>cos</mi><mspace width="0.17em" /><mi>φ</mi><mo>−</mo
+                  ><mi>cos</mi><mspace width="0.17em" /><mi>δ</mi><mspace width="0.17em" /><mi
+                    >cos</mi
+                  ><mspace width="0.17em" /><mi>H</mi><mspace width="0.17em" /><mi>sin</mi
+                  ><mspace width="0.17em" /><mi>φ</mi></mrow
+                ></mrow
+              ></math
+            ><math display="block"
+              ><mrow
+                ><mrow
+                  ><mi>up</mi><mo>=</mo><mi>sin</mi><mspace width="0.17em" /><mi>δ</mi
+                  ><mspace width="0.17em" /><mi>sin</mi><mspace width="0.17em" /><mi>φ</mi><mo>+</mo
+                  ><mi>cos</mi><mspace width="0.17em" /><mi>δ</mi><mspace width="0.17em" /><mi
+                    >cos</mi
+                  ><mspace width="0.17em" /><mi>H</mi><mspace width="0.17em" /><mi>cos</mi
+                  ><mspace width="0.17em" /><mi>φ</mi></mrow
+                ></mrow
+              ></math
+            >
+            <p>
+              They give the azimuth
+              <math
+                ><mrow><mi>A</mi></mrow></math
+              >
+              and the height
+              <math
+                ><mrow><mi>h</mi></mrow></math
+              >. This form also works at the poles and when the sun is straight above you:
+            </p>
+            <math display="block"
+              ><mrow
+                ><mrow
+                  ><mi>A</mi><mo>=</mo><mi>atan2</mi><mspace width="0.17em" /><mo>(</mo><mi>east</mi
+                  ><mn>,</mn><mi>north</mi><mo>)</mo></mrow
+                ></mrow
+              ></math
+            ><math display="block"
+              ><mrow
+                ><mrow
+                  ><mi>h</mi><mo>=</mo><mi>atan2</mi><mspace width="0.17em" /><mo>(</mo><mi>up</mi
+                  ><mn>,</mn><mi></mi></mrow
+                ><msqrt
+                  ><mrow
+                    ><msup><mi>east</mi><mn>2</mn></msup
+                    ><mo>+</mo><msup><mi>north</mi><mn>2</mn></msup></mrow
+                  ></msqrt
+                ><mrow><mi></mi><mo>)</mo></mrow></mrow
+              ></math
+            >
+          </div>
+        </details>
+
+        <h2 id="times">Sunrise, noon, and sunset</h2>
+        <p>
+          There is no formula for the exact time of the sunrise, because the sun keeps moving while
+          the Earth turns. So the core searches: it looks at the sun every 10 minutes, and where the
+          sun crosses the horizon, it halves the interval until the time is right to half a second.
+        </p>
+        <p>The horizon for this is not 0°. <a href="../air/">The air plays a part in it.</a></p>
+        <details>
+          <summary>What the model leaves out</summary>
+          <div class="inside">
+            <ul>
+              <li>
+                <strong>The difference between the clock and the turn of the Earth</strong> (leap
+                seconds, UT1): less than 1 s, or 0.004°.
+              </li>
+              <li>
+                <strong>The difference between two astronomical times</strong> (TT and UT): less
+                than 0.001°.
+              </li>
+              <li>
+                <strong>Your place on the globe.</strong> The formulas look from the center of the
+                Earth. From the surface, the sun is up to 0.0024° lower.
+              </li>
+              <li>
+                <strong>The pull of the moon and the planets</strong> on the Earth. This is the
+                largest part of the rest.
+              </li>
+            </ul>
+            <p>
+              The core also has a second, more exact model (Astronomy Engine, largest error
+              0.0018°). The small error of the first one is 4 seconds of sun time, and nobody can
+              see it behind a compass error of 2°.
+            </p>
+            <p>
+              The test compares the sun with
+              <a href="https://ssd.jpl.nasa.gov/horizons/">JPL Horizons</a> at five places, from
+              Quito to McMurdo, in 1950, 2026, and 2099–2100. Code:
+              <a
+                href="https://github.com/andiwand/almucantar/blob/main/core/src/almucantar/internal/noaa_model.cpp"
+                >noaa_model.cpp</a
+              >,
+              <a
+                href="https://github.com/andiwand/almucantar/blob/main/core/src/almucantar/internal/events.cpp"
+                >events.cpp</a
+              >. Test:
+              <a
+                href="https://github.com/andiwand/almucantar/blob/main/core/test/src/internal/test_noaa_model.cpp"
+                >test_noaa_model.cpp</a
+              >. Source: <a href="https://gml.noaa.gov/grad/solcalc/calcdetails.html">NOAA</a>.
+            </p>
+          </div>
+        </details>
+
+        <!-- frame:next -->
+      </main>
+    </div>
+    <!-- frame:footer -->
+    <script type="module" src="/src/methods.ts"></script>
+  </body>
+</html>

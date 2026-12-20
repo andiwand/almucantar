@@ -5,7 +5,7 @@ One npm workspace for all web apps of the repository and their websites (PLAN.md
 | Package | What |
 |---|---|
 | `shared/` (`@almucantar/web-shared`) | The code that the web apps share. See below. |
-| `home/` | The page of the family at the root of GitHub Pages: links to the apps. |
+| `home/` | The page of the family at the root of GitHub Pages, the privacy policy (`privacy/`), and the documentation: the methods with interactive figures (`methods/`, `src/methods.ts`), and the core for developers (`developers/`, with the API reference that `scripts/site/build_api.py` makes). `frame.ts` has the bar at the top, the menu, the head of each page, and the list of the topics: a new topic is an entry there and a folder in `methods/`. `src/docs.css` has the styles of the documentation. |
 | `sonnseite/app/` | The PWA of sonnseite. See [`sonnseite/app/AGENTS.md`](sonnseite/app/AGENTS.md). |
 | `sonnseite/site/` | The website of sonnseite. See [`sonnseite/site/AGENTS.md`](sonnseite/site/AGENTS.md). |
 | `sternstunde/app/` | The PWA of sternstunde. See [`sternstunde/app/AGENTS.md`](sternstunde/app/AGENTS.md). |

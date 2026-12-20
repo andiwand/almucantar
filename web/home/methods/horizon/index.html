@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>The real horizon – almucantar</title>
+    <meta
+      name="description"
+      content="How the apps calculate the line of the mountains from a height map, and when the sun comes over it."
+    />
+    <meta name="theme-color" content="#070d1c" />
+    <link rel="icon" href="../../images/sternstunde.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/src/style.css" />
+    <link rel="stylesheet" href="/src/docs.css" />
+    <link rel="stylesheet" href="/src/methods.css" />
+  </head>
+  <body>
+    <!-- frame:top -->
+    <div class="shell">
+      <!-- frame:side -->
+      <main class="docs">
+        <!-- frame:hero -->
+
+        <p>
+          Mountains hide the sun in the morning and in the evening. The apps load a height map of
+          the land around you, up to 100 km away. Then they look in each direction for the point
+          that stands highest in your view.
+        </p>
+        <figure class="fig">
+          <div class="stage">
+            <svg id="ter-svg" viewBox="0 0 720 420" role="img" aria-labelledby="ter-name">
+              <title id="ter-name">
+                The sun rises over a flat horizon, and later over a ridge of mountains.
+              </title>
+              <path
+                id="ter-seen"
+                class="line sun"
+                d="M384.9 272.9L397.3 256.6L409.9 240.4L422.7 224.3L435.5 208.3L448.6 192.5L461.9 176.8L475.4 161.3L489.1 146.1L503.1 131.1L517.5 116.4L532.1 102L547.1 87.9L562.4 74.2L578.2 60.9L594.3 48.1L610.8 35.7L627.8 23.8L645.2 12.5L663.1 1.8L681.5 -8.4L700.3 -17.8L719.5 -26.5L739.2 -34.5L759.3 -41.7"
+              />
+              <g id="ter-sun" transform="translate(384.9 272.9)">
+                <circle class="glow" r="26" />
+                <circle class="c-sun" r="13" />
+                <text id="ter-sun-time" class="c-sun end" x="-14" y="-32">06:48</text>
+              </g>
+              <path
+                id="ter-ridge"
+                class="ridge"
+                d="M0 350L0 311.1L6.5 308.8L13.1 315.8L19.6 313.1L26.2 307.9L32.7 314.4L39.3 315L45.8 308L52.4 312.4L58.9 316.3L65.5 309.1L72 310.2L78.5 316.7L85.1 308.3L91.6 303.2L98.2 307.8L104.7 302.3L111.3 294.4L117.8 298.1L124.4 296L130.9 286.7L137.5 288L144 288.9L150.5 285.3L157.1 288.9L163.6 296.9L170.2 295.1L176.7 295.9L183.3 304.1L189.8 304.9L196.4 303.7L202.9 310.8L209.5 311L216 302L222.5 299.7L229.1 297.7L235.6 289.5L242.2 285L248.7 283.6L255.3 277.1L261.8 271.1L268.4 278L274.9 282.5L281.5 285.1L288 290.7L294.5 296.4L301.1 299.7L307.6 296.7L314.2 294.3L320.7 290.7L327.3 285.4L333.8 282.1L340.4 280L346.9 274.8L353.5 269.9L360 268.6L366.5 264.6L373.1 260L379.6 264L386.2 269.5L392.7 269.6L399.3 273.9L405.8 281.4L412.4 281.8L418.9 283.8L425.5 292.5L432 294.6L438.5 294.2L445.1 302.7L451.6 307.5L458.2 300.8L464.7 300.7L471.3 301.3L477.8 291.9L484.4 289L490.9 291.9L497.5 283.8L504 277.6L510.5 281.4L517.1 282.6L523.6 280.2L530.2 289.6L536.7 294.3L543.3 290.3L549.8 297.4L556.4 305.2L562.9 301.4L569.5 305.1L576 315.1L582.5 308.4L589.1 303.3L595.6 308.4L602.2 304.1L608.7 296.4L615.3 300.2L621.8 299.3L628.4 290.5L634.9 296.1L641.5 302.2L648 298.3L654.5 300.8L661.1 308.5L667.6 306.5L674.2 306.3L680.7 313.9L687.3 313.3L693.8 309.2L700.4 313.2L706.9 314.3L713.5 309.9L720 311.8L720 350Z"
+              />
+              <path class="ground" d="M0 350H720V420H0Z" />
+              <path class="line thin" d="M0 350H720" />
+              <path
+                id="ter-hidden"
+                class="line sun dash"
+                opacity="0.6"
+                d="M310.1 369.2L313.2 364.9L316.3 360.7L319.4 356.4L322.5 352.4L325.6 348.9L328.7 345.3L331.8 341.6L334.9 337.9L338 334L341.1 330.1L344.2 326.2L347.3 322.2L350.4 318.2L353.6 314.1L356.7 310L359.8 305.9L362.9 301.8L366 297.7L369.2 293.6L372.3 289.5L375.4 285.3L378.6 281.2L381.7 277L384.9 272.9"
+              />
+              <g id="ter-flat" transform="translate(322.3 352.7)">
+                <circle class="line sky" r="13" />
+                <text id="ter-flat-time" class="c-sky end" x="-24" y="26">05:57</text>
+              </g>
+              <text class="soft mid" x="66" y="411">NE</text>
+              <text class="soft mid" x="327" y="411">E</text>
+              <text class="soft mid" x="622" y="411">SE</text>
+            </svg>
+          </div>
+          <div class="panel">
+            <ul class="key">
+              <li style="--swatch: var(--accent)">sunrise on a flat horizon</li>
+              <li style="--swatch: var(--sun)">the sun comes over the ridge</li>
+            </ul>
+            <div class="controls">
+              <label
+                >Height of the ridge, from 0° to 15°<input
+                  id="ter-height"
+                  type="range"
+                  min="0"
+                  max="15"
+                  step="0.5"
+                  value="9"
+                  disabled="" /></label
+              ><label
+                >Day of the year<input
+                  id="ter-day"
+                  type="range"
+                  min="1"
+                  max="365"
+                  step="1"
+                  value="79"
+                  disabled=""
+              /></label>
+            </div>
+            <output id="ter-out" aria-live="polite"
+              >20 March: over a flat horizon, the sun appears at 05:57. Over this ridge, it appears
+              at 06:48, 51 minutes later.</output
+            >
+            <figcaption>
+              The ridge is invented, and the heights are stretched. The times are calculated for the
+              place of Vienna.
+            </figcaption>
+          </div>
+        </figure>
+        <details>
+          <summary>The height maps and the calculation</summary>
+          <div class="inside">
+            <p>
+              A point at the distance <math><mi>d</mi></math> with the height
+              <math
+                ><msub><mi>z</mi><mi>p</mi></msub></math
+              >
+              has this angle <math><mi>α</mi></math> over the eye at
+              <math
+                ><msub><mi>z</mi><mi>e</mi></msub></math
+              >. The last part is the curve of the Earth,
+              <math><mi>R</mi><mo>=</mo><mn>6371</mn></math> km. The air makes it flatter by
+              <math><mi>k</mi><mo>=</mo><mn>0.13</mn></math
+              >:
+            </p>
+            <math display="block"
+              ><mrow
+                ><mi>tan</mi><mspace width="0.17em" /><mi>α</mi><mo>=</mo
+                ><mfrac
+                  ><mrow
+                    ><msub><mi>z</mi><mi>p</mi></msub
+                    ><mo>−</mo><msub><mi>z</mi><mi>e</mi></msub
+                    ><mo>−</mo
+                    ><mfrac
+                      ><mrow
+                        ><msup><mi>d</mi><mn>2</mn></msup
+                        ><mo>(</mo><mn>1</mn><mo>−</mo><mi>k</mi><mo>)</mo></mrow
+                      ><mrow><mn>2</mn><mi>R</mi></mrow></mfrac
+                    ></mrow
+                  ><mi>d</mi></mfrac
+                ></mrow
+              ></math
+            >
+            <p>
+              The core walks along a ray for each 0.25° of direction and keeps the largest angle.
+              Near you, a step is half a cell of the map. Farther away, the steps grow with the
+              width of the ray.
+            </p>
+            <ul>
+              <li>
+                <strong>Android and iOS:</strong>
+                <a href="https://registry.opendata.aws/copernicus-dem/">Copernicus GLO-90</a>,
+                samples of 90 m.
+              </li>
+              <li>
+                <strong>Web:</strong>
+                <a href="https://registry.opendata.aws/terrain-tiles/">Terrain Tiles on AWS</a>,
+                about 100 m near you and about 420 m far away. A browser cannot read the Copernicus
+                files from their server.
+              </li>
+            </ul>
+            <p>
+              Both maps contain buildings and forests. In a city they give a false wall, so the apps
+              ignore the land nearer than 2 km. The fine map is used within 25 km, and only if the
+              coarse map shows a horizon of 1° or more.
+            </p>
+            <p>
+              Code:
+              <a
+                href="https://github.com/andiwand/almucantar/blob/main/core/src/almucantar/terrain.cpp"
+                >terrain.cpp</a
+              >,
+              <a href="https://github.com/andiwand/almucantar/blob/main/web/shared/src/terrain.ts"
+                >terrain.ts</a
+              >,
+              <a
+                href="https://github.com/andiwand/almucantar/blob/main/ios/Shared/ElevationSource.swift"
+                >ElevationSource.swift</a
+              >.
+            </p>
+          </div>
+        </details>
+
+        <!-- frame:next -->
+      </main>
+    </div>
+    <!-- frame:footer -->
+    <script type="module" src="/src/methods.ts"></script>
+  </body>
+</html>

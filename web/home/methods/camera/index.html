@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>From the sky to the screen – almucantar</title>
+    <meta
+      name="description"
+      content="How a direction in the sky becomes a pixel of the camera image."
+    />
+    <meta name="theme-color" content="#070d1c" />
+    <link rel="icon" href="../../images/sternstunde.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/src/style.css" />
+    <link rel="stylesheet" href="/src/docs.css" />
+    <link rel="stylesheet" href="/src/methods.css" />
+  </head>
+  <body>
+    <!-- frame:top -->
+    <div class="shell">
+      <!-- frame:side -->
+      <main class="docs">
+        <!-- frame:hero -->
+
+        <p>
+          The app must know how wide your camera sees. If that angle is wrong, the middle of the
+          image is still right, but the edges are not. So put the thing that you want to know in the
+          middle.
+        </p>
+        <figure class="fig">
+          <div class="stage">
+            <svg id="lens-svg" viewBox="0 0 720 420" role="img" aria-labelledby="lens-name">
+              <title id="lens-name">
+                Stars in the camera image and the circles that the app draws. They agree in the
+                middle and not at the edge.
+              </title>
+              <circle cx="81.0" cy="61.2" r="6" fill="var(--text)" />
+              <circle class="line app" cx="60.1" cy="50.0" r="12" />
+              <circle cx="81.0" cy="210.0" r="6" fill="var(--text)" />
+              <circle class="line app" cx="60.1" cy="210.0" r="12" />
+              <circle cx="81.0" cy="358.8" r="6" fill="var(--text)" />
+              <circle class="line app" cx="60.1" cy="370.0" r="12" />
+              <circle cx="220.5" cy="61.2" r="6" fill="var(--text)" />
+              <circle class="line app" cx="210.0" cy="50.0" r="12" />
+              <circle cx="220.5" cy="210.0" r="6" fill="var(--text)" />
+              <circle class="line app" cx="210.0" cy="210.0" r="12" />
+              <circle cx="220.5" cy="358.8" r="6" fill="var(--text)" />
+              <circle class="line app" cx="210.0" cy="370.0" r="12" />
+              <circle cx="360.0" cy="61.2" r="6" fill="var(--text)" />
+              <circle class="line app" cx="360.0" cy="50.0" r="12" />
+              <circle cx="360.0" cy="210.0" r="6" fill="var(--text)" />
+              <circle class="line app" cx="360.0" cy="210.0" r="12" />
+              <circle cx="360.0" cy="358.8" r="6" fill="var(--text)" />
+              <circle class="line app" cx="360.0" cy="370.0" r="12" />
+              <circle cx="499.5" cy="61.2" r="6" fill="var(--text)" />
+              <circle class="line app" cx="510.0" cy="50.0" r="12" />
+              <circle cx="499.5" cy="210.0" r="6" fill="var(--text)" />
+              <circle class="line app" cx="510.0" cy="210.0" r="12" />
+              <circle cx="499.5" cy="358.8" r="6" fill="var(--text)" />
+              <circle class="line app" cx="510.0" cy="370.0" r="12" />
+              <circle cx="639.0" cy="61.2" r="6" fill="var(--text)" />
+              <circle class="line app" cx="659.9" cy="50.0" r="12" />
+              <circle cx="639.0" cy="210.0" r="6" fill="var(--text)" />
+              <circle class="line app" cx="659.9" cy="210.0" r="12" />
+              <circle cx="639.0" cy="358.8" r="6" fill="var(--text)" />
+              <circle class="line app" cx="659.9" cy="370.0" r="12" />
+            </svg>
+          </div>
+          <div class="panel">
+            <ul class="key">
+              <li style="--swatch: var(--text)">the stars in the camera image</li>
+              <li style="--swatch: var(--app)">where the app draws them</li>
+            </ul>
+            <figcaption>
+              A camera that sees a little more than the app thinks. In the middle all is right. The
+              error grows to the edge. Not to scale.
+            </figcaption>
+          </div>
+        </figure>
+        <details>
+          <summary>The camera model</summary>
+          <div class="inside">
+            <p>
+              The core turns a direction into the frame of the camera
+              <math><mo>(</mo><mi>X</mi><mo>,</mo><mi>Y</mi><mo>,</mo><mi>Z</mi><mo>)</mo></math
+              >, and then into pixels. With the focal length <math><mi>f</mi></math
+              >, the middle <math><mi>c</mi></math
+              >, and the radius <math><mi>r</mi></math> of the point:
+            </p>
+            <math display="block"
+              ><mrow
+                ><mi>x</mi><mo>=</mo><msub><mi>f</mi><mi>x</mi></msub
+                ><mfrac><mi>X</mi><mi>Z</mi></mfrac
+                ><mrow
+                  ><mo>(</mo><mn>1</mn><mo>+</mo><msub><mi>k</mi><mn>1</mn></msub
+                  ><msup><mi>r</mi><mn>2</mn></msup
+                  ><mo>+</mo><msub><mi>k</mi><mn>2</mn></msub
+                  ><msup><mi>r</mi><mn>4</mn></msup
+                  ><mo>+</mo><msub><mi>k</mi><mn>3</mn></msub
+                  ><msup><mi>r</mi><mn>6</mn></msup
+                  ><mo>)</mo></mrow
+                ><mo>+</mo><msub><mi>c</mi><mi>x</mi></msub></mrow
+              ></math
+            >
+            <p>
+              This is the Brown–Conrady model. Two small terms for a tilted lens are left out here.
+            </p>
+            <ul>
+              <li>
+                <strong>Android:</strong> the phone gives its lens values. If it does not, the app
+                uses the focal length and the size of the sensor.
+              </li>
+              <li>
+                <strong>iOS:</strong> iOS corrects the distortion and gives the angle of the camera.
+              </li>
+              <li>
+                <strong>Web:</strong> a browser gives nothing. The app starts with 65°, and you can
+                change it from 40° to 100°.
+              </li>
+            </ul>
+            <p>
+              <strong>The lens check</strong> in Sonnseite and Sternstunde on Android measures the
+              rest: tap the sun, the moon, or stars at several places of the image. The app fits the
+              heading, the focal length, and the roll. It keeps the result only if the taps agree
+              within 1°, are far enough apart, and change the focal length by at most 10 % and the
+              roll by at most 5°.
+            </p>
+            <p>
+              Code:
+              <a
+                href="https://github.com/andiwand/almucantar/blob/main/core/src/almucantar/view.hpp"
+                >view.hpp</a
+              >,
+              <a
+                href="https://github.com/andiwand/almucantar/blob/main/android/shared/src/main/kotlin/at/stefl/almucantar/shared/CameraCalibration.kt"
+                >CameraCalibration.kt</a
+              >,
+              <a
+                href="https://github.com/andiwand/almucantar/blob/main/android/shared/src/main/kotlin/at/stefl/almucantar/shared/LensCheck.kt"
+                >LensCheck.kt</a
+              >.
+            </p>
+          </div>
+        </details>
+
+        <!-- frame:next -->
+      </main>
+    </div>
+    <!-- frame:footer -->
+    <script type="module" src="/src/methods.ts"></script>
+  </body>
+</html>

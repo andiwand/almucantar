@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>The spot for a photo – almucantar</title>
+    <meta
+      name="description"
+      content="How Alidade finds the place where the moon rises behind a summit."
+    />
+    <meta name="theme-color" content="#070d1c" />
+    <link rel="icon" href="../../images/sternstunde.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/src/style.css" />
+    <link rel="stylesheet" href="/src/docs.css" />
+    <link rel="stylesheet" href="/src/methods.css" />
+  </head>
+  <body>
+    <!-- frame:top -->
+    <div class="shell">
+      <!-- frame:side -->
+      <main class="docs">
+        <!-- frame:hero -->
+
+        <p>
+          You want the moon to rise behind a summit. Too near, the mountain hides the moon. Too far,
+          the moon floats above it. For each moment there is a line on the map, and the height of
+          the land decides where on this line the spot is.
+        </p>
+        <figure class="fig">
+          <div class="stage">
+            <svg id="spot-svg" viewBox="0 0 720 420" role="img" aria-labelledby="spot-name">
+              <title id="spot-name">
+                A person on flat land, a mountain, and the moon behind it. A round view shows what
+                the person sees.
+              </title>
+              <path class="ground" d="M0 350H720V420H0Z" />
+              <path
+                class="ridge"
+                d="M470 350L520 300L548 284L600 215L628 262L662 290L720 335V350Z"
+              />
+              <path class="line thin" d="M0 350H720" />
+              <path id="spot-ray" class="line sun dash" d="M285 344L690 151.6" />
+              <g id="spot-moon-far" transform="translate(690 151.6)">
+                <circle r="13" fill="#f4efdc" />
+              </g>
+              <g id="spot-best" transform="translate(317.2 350)">
+                <path class="c-sky" d="M0 6L-9 22H9Z" />
+              </g>
+              <g id="spot-person" class="handle" transform="translate(285 350)">
+                <rect x="-40" y="-70" width="80" height="120" fill="transparent" />
+                <circle cy="-30" r="7" fill="var(--text)" />
+                <path d="M-7 0V-14A7 7 0 0 1 7 -14V0Z" fill="var(--text)" />
+              </g>
+              <clipPath id="spot-clip"><circle r="92" /></clipPath>
+              <g transform="translate(122 112)">
+                <g clip-path="url(#spot-clip)">
+                  <circle r="92" fill="#0a1330" />
+                  <g id="spot-moon-near" transform="translate(0 -41.8)">
+                    <circle r="24" fill="#f4efdc" opacity="0.15" />
+                    <circle r="12" fill="#f4efdc" />
+                  </g>
+                  <path class="ridge" d="M-100 70L-60 38L-38 34L0 0L22 26L48 38L100 80V100H-100Z" />
+                </g>
+                <circle class="line thin" r="92" />
+              </g>
+              <text class="soft" x="228" y="48">what you see</text>
+            </svg>
+          </div>
+          <div class="panel">
+            <ul class="key">
+              <li style="--swatch: var(--sun)" class="dashed">the direction of the moon</li>
+              <li style="--swatch: var(--accent)">the spot (blue mark)</li>
+            </ul>
+            <div class="controls">
+              <label
+                >Distance to the summit, from 2 to 12 km<input
+                  id="spot-km"
+                  type="range"
+                  min="2"
+                  max="12"
+                  step="0.05"
+                  value="7"
+                  disabled="" /></label
+              ><label
+                >Height of the moon, from 5° to 14°<input
+                  id="spot-moon"
+                  type="range"
+                  min="5"
+                  max="14"
+                  step="0.1"
+                  value="9"
+                  disabled=""
+              /></label>
+            </div>
+            <output id="spot-out" aria-live="polite"
+              >From 7.0 km, the moon is 0.9° over the summit. Go 720 m nearer.</output
+            >
+            <figcaption>
+              Drag the person. The summit is invented, 1000 m above flat land. In the large drawing,
+              the heights and the moon are too large.
+            </figcaption>
+          </div>
+        </figure>
+        <details>
+          <summary>How the planner searches</summary>
+          <div class="inside">
+            <ul>
+              <li>
+                <strong>“I stand here”</strong> (<code>find_alignments</code>) follows the sky day
+                by day and gives the times when the moon is nearest to the summit, to 1 second.
+              </li>
+              <li>
+                <strong>“Where must I stand?”</strong> (<code>alignment_line</code>) goes away from
+                the summit in steps of 100 m. At each step it calculates the height that your eye
+                needs. Where the land has this height, there is a spot. The direction of the moon
+                changes by up to 1° with the place, so each step has its own moon.
+              </li>
+              <li>
+                <strong>Is something in between?</strong> (<code>line_of_sight</code>) checks the
+                land between you and the summit.
+              </li>
+              <li>
+                <strong>Is it dark?</strong> (<code>dark_windows</code>) wants the sun below −18°,
+                and the moon down or at most 10 % lit. These are the defaults.
+              </li>
+              <li>
+                <strong>Eclipses</strong> come from Astronomy Engine, with their phases at your
+                place. In the tests, the two total solar eclipses of 2026 and 2027 agree with
+                <a href="https://eclipse.gsfc.nasa.gov/eclipse.html">NASA</a> within 2 minutes and
+                60 km.
+              </li>
+            </ul>
+            <p>
+              Code:
+              <a
+                href="https://github.com/andiwand/almucantar/blob/main/core/src/almucantar/plan.hpp"
+                >plan.hpp</a
+              >,
+              <a
+                href="https://github.com/andiwand/almucantar/blob/main/core/src/almucantar/eclipse.hpp"
+                >eclipse.hpp</a
+              >. Tests:
+              <a href="https://github.com/andiwand/almucantar/blob/main/core/test/src/test_plan.cpp"
+                >test_plan.cpp</a
+              >,
+              <a
+                href="https://github.com/andiwand/almucantar/blob/main/core/test/src/test_eclipse.cpp"
+                >test_eclipse.cpp</a
+              >.
+            </p>
+          </div>
+        </details>
+
+        <!-- frame:next -->
+      </main>
+    </div>
+    <!-- frame:footer -->
+    <script type="module" src="/src/methods.ts"></script>
+  </body>
+</html>

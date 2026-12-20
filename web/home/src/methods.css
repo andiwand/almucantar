@@ -1,0 +1,463 @@
+/* The pages "How it works". The common parts are in docs.css. */
+
+:root {
+  --sun: #ffc83d;
+  --app: #b3a8ff;
+  --ground: #0a1122;
+}
+
+/* --- The figures ------------------------------------------------------------------------------ */
+
+/* A figure is a panel as wide as the column: the drawing, the controls, the result, the
+   caption. All drawings have the same view box, so they share line weights and text sizes. */
+.docs figure.fig {
+  margin: 28px 0;
+  overflow: hidden;
+  border: 1px solid var(--edge);
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.fig .stage {
+  background: linear-gradient(#060b1b, #14224a 70%, #2c3b6e);
+}
+
+.fig svg {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.fig text {
+  fill: var(--text);
+  font-size: 15px;
+}
+
+.fig text.soft {
+  fill: var(--muted);
+}
+
+/* A text over a line of the drawing. */
+.fig text.halo {
+  paint-order: stroke;
+  stroke: #0a1330;
+  stroke-width: 8px;
+  stroke-linejoin: round;
+}
+
+.fig text.big {
+  font-size: 46px;
+  font-weight: 300;
+}
+
+.fig .mid {
+  text-anchor: middle;
+}
+
+.fig .end {
+  text-anchor: end;
+}
+
+.fig .c-sun {
+  fill: var(--sun);
+}
+
+.fig .c-app {
+  fill: var(--app);
+}
+
+.fig .c-sky {
+  fill: var(--accent);
+}
+
+.fig .line {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 2px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.fig .line.sun {
+  stroke: var(--sun);
+  stroke-width: 3px;
+}
+
+.fig .line.app {
+  stroke: var(--app);
+  stroke-width: 3px;
+}
+
+.fig .line.sky {
+  stroke: var(--accent);
+}
+
+.fig .line.thin {
+  stroke: rgba(255, 255, 255, 0.28);
+  stroke-width: 1px;
+}
+
+.fig .line.dash {
+  stroke-dasharray: 5 6;
+}
+
+.fig .ground {
+  fill: var(--ground);
+}
+
+.fig .ridge {
+  fill: #1c2950;
+}
+
+.fig .glow {
+  fill: var(--sun);
+  opacity: 0.16;
+}
+
+.fig .cone {
+  fill: var(--app);
+  opacity: 0.22;
+}
+
+.fig .handle {
+  cursor: grab;
+}
+
+.fig .handle:active {
+  cursor: grabbing;
+}
+
+.fig .panel {
+  padding: 16px 22px 18px;
+}
+
+.fig output {
+  display: block;
+  min-height: 3.2em;
+  font-size: 18px;
+  line-height: 1.5;
+}
+
+.fig .controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px 28px;
+  margin-bottom: 14px;
+}
+
+.fig .controls label {
+  flex: 1 1 240px;
+  color: var(--muted);
+  font-size: 15px;
+}
+
+.fig .controls label.check {
+  flex: 0 0 auto;
+  padding: 9px 0;
+}
+
+.fig input[type="range"] {
+  display: block;
+  width: 100%;
+  height: 32px;
+  margin: 0;
+  accent-color: var(--sun);
+}
+
+.fig input:focus-visible {
+  outline: 2px solid var(--accent);
+  border-radius: 6px;
+}
+
+.fig button {
+  padding: 9px 18px;
+  border: 1px solid var(--edge);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text);
+  font: inherit;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.fig button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.docs .fig figcaption {
+  margin: 10px 0 0;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+/* Without a script the figures stay as pictures. */
+@media (scripting: none) {
+  .fig .controls {
+    display: none;
+  }
+}
+
+/* The legend: one line or disc for each color. */
+.fig .key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 22px;
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.fig .key li::before {
+  content: "";
+  display: inline-block;
+  width: 20px;
+  margin-right: 8px;
+  vertical-align: 4px;
+  border-top: 3px solid var(--swatch);
+}
+
+.fig .key .dashed::before {
+  border-top-style: dashed;
+}
+
+/* --- The five steps: a number follows from the number before it --------------------------------- */
+
+.docs .steps {
+  margin: 18px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.steps li {
+  position: relative;
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) 190px;
+  gap: 18px;
+  align-items: center;
+  padding: 14px 0;
+}
+
+.steps li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: calc(50% + 24px);
+  bottom: calc(-50% + 24px);
+  left: 19px;
+  border-left: 2px solid rgba(255, 200, 61, 0.35);
+}
+
+.steps .n {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 2px solid var(--sun);
+  border-radius: 50%;
+  background: #131a30;
+  color: var(--sun);
+  font-weight: 600;
+}
+
+.docs .steps h3 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.steps p {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+.steps .value {
+  text-align: right;
+}
+
+.steps .value b {
+  display: block;
+  color: var(--text);
+  font-size: 30px;
+  font-weight: 300;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.steps .value span {
+  font-size: 14px;
+}
+
+.steps li:last-child .value b {
+  color: var(--sun);
+}
+
+.fig .check {
+  color: #a5e3b4;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
+#calc-out {
+  min-height: 0;
+}
+
+/* --- Small facts in a row, and a sum ------------------------------------------------------------ */
+
+.docs .facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 16px;
+  max-width: none;
+  margin: 24px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.facts li {
+  padding: 18px 20px;
+  border: 1px solid var(--edge);
+  border-radius: 18px;
+  background: var(--card);
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.facts b {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--text);
+  font-size: 17px;
+}
+
+.sum {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 28px;
+  margin: 28px 0;
+}
+
+.sum p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 15px;
+}
+
+.sum b {
+  display: block;
+  color: var(--sun);
+  font-size: 46px;
+  font-weight: 300;
+  line-height: 1.1;
+}
+
+.sum i {
+  color: var(--muted);
+  font-size: 30px;
+  font-style: normal;
+}
+
+/* --- The error budget: bars on a scale that grows by a factor --------------------------------- */
+
+.budget {
+  margin: 20px 0 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.budget li {
+  display: grid;
+  grid-template-columns: 15em 1fr 8em;
+  gap: 2px 16px;
+  align-items: center;
+  padding: 7px 0;
+  font-size: 15px;
+  line-height: 1.35;
+}
+
+.budget .bar {
+  height: 12px;
+  border-radius: 6px;
+  background: linear-gradient(
+    to right,
+    transparent var(--from),
+    var(--tone, var(--accent)) var(--from),
+    var(--tone, var(--accent)) var(--to),
+    transparent var(--to)
+  );
+  background-color: rgba(255, 255, 255, 0.07);
+}
+
+.budget .time {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.docs td.num,
+.docs th.num {
+  padding-right: 16px;
+}
+
+@media (max-width: 600px) {
+  .steps li {
+    grid-template-columns: 40px minmax(0, 1fr);
+    align-items: start;
+    gap: 4px 14px;
+  }
+
+  .steps li:not(:last-child)::after {
+    top: 60px;
+    bottom: -8px;
+  }
+
+  .steps .value {
+    grid-column: 2;
+    text-align: left;
+  }
+
+  .sum {
+    gap: 8px 14px;
+  }
+
+  .sum b {
+    font-size: 34px;
+  }
+
+  .docs figure.fig {
+    margin-right: -10px;
+    margin-left: -10px;
+    border-radius: 18px;
+  }
+
+  /* The drawing is half as wide here, so its text is larger in the units of the view box. */
+  .fig text {
+    font-size: 25px;
+  }
+
+  .fig text.big {
+    font-size: 54px;
+  }
+
+  .fig .panel {
+    padding: 14px 16px 16px;
+  }
+
+  .fig output {
+    min-height: 4.6em;
+    font-size: 17px;
+  }
+
+  .budget li {
+    grid-template-columns: 1fr auto;
+  }
+
+  .budget .bar {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+}

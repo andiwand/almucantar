@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>How it works – almucantar</title>
+    <meta
+      name="description"
+      content="How Sonnseite, Sternstunde, and Alidade calculate the sky, the horizon, and the direction of the phone, and how accurate they are."
+    />
+    <meta name="theme-color" content="#070d1c" />
+    <link rel="icon" href="../images/sternstunde.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/src/style.css" />
+    <link rel="stylesheet" href="/src/docs.css" />
+    <link rel="stylesheet" href="/src/methods.css" />
+  </head>
+  <body>
+    <!-- frame:top -->
+    <div class="shell">
+      <!-- frame:side -->
+      <main class="docs">
+        <!-- frame:hero -->
+        <h2 id="short">The short version</h2>
+        <p>
+          The app calculates where the sun is. Then it draws the sun where the phone
+          <em>thinks</em> that this place is. The calculation is almost perfect. The compass of the
+          phone is not.
+        </p>
+        <figure class="fig">
+          <div class="stage">
+            <svg id="err-svg" viewBox="0 0 720 420" role="img" aria-labelledby="err-name">
+              <title id="err-name">
+                The path of the sun over a town, and the same path moved sideways by the error of
+                the compass.
+              </title>
+              <path
+                id="err-real"
+                class="line sun"
+                d="M-283.3 180.2L-262.2 166.6L-240.4 153.6L-217.7 141.3L-194.1 129.8L-169.5 119.1L-144.1 109.3L-117.7 100.6L-90.3 93L-62.2 86.6L-33.3 81.5L-3.9 77.8L26 75.4L56.1 74.5L86.2 75L116.2 76.9L145.8 80.3L174.8 85L203.2 91L230.8 98.2L257.4 106.6L283.2 116.1L308 126.5L331.9 137.8L354.9 149.8L377 162.6L398.3 176L418.8 190L438.6 204.4L457.9 219.3L476.6 234.5L494.8 250L512.6 265.8L530.1 281.7L547.3 297.8L564.4 313.8L581.2 329.7L598.1 344.9L614.9 360"
+              />
+              <path
+                id="err-app"
+                class="line app dash"
+                d="M-373.3 180.2L-352.2 166.6L-330.4 153.6L-307.7 141.3L-284.1 129.8L-259.5 119.1L-234.1 109.3L-207.7 100.6L-180.3 93L-152.2 86.6L-123.3 81.5L-93.9 77.8L-64 75.4L-33.9 74.5L-3.8 75L26.2 76.9L55.8 80.3L84.8 85L113.2 91L140.8 98.2L167.4 106.6L193.2 116.1L218 126.5L241.9 137.8L264.9 149.8L287 162.6L308.3 176L328.8 190L348.6 204.4L367.9 219.3L386.6 234.5L404.8 250L422.6 265.8L440.1 281.7L457.3 297.8L474.4 313.8L491.2 329.7L508.1 344.9L524.9 360"
+              />
+              <path
+                class="ground"
+                d="M0 420V322H46V300L74 284L102 300V318H150V296H206V326H244V306L268 290L292 306V330H346V218L360 190L374 218V330H428V304H486V322H520V298L546 282L572 298V318H640V302H690V324H720V420Z"
+              />
+              <path class="line thin dash" d="M360 30V186" />
+              <g id="err-dot" transform="translate(360 213.1)">
+                <circle class="line app" r="13" />
+                <text id="err-dot-time" class="c-app end" x="-24" y="6">15:53</text>
+              </g>
+              <g id="err-sun" transform="translate(360 152.7)">
+                <circle class="glow" r="26" />
+                <circle class="c-sun" r="13" />
+                <text id="err-sun-time" class="c-sun" x="24" y="6">14:48</text>
+              </g>
+            </svg>
+          </div>
+          <div class="panel">
+            <ul class="key">
+              <li style="--swatch: var(--sun)">the real path of the sun</li>
+              <li style="--swatch: var(--app)" class="dashed">what the app draws</li>
+            </ul>
+            <div class="controls">
+              <label
+                >Error of the compass, from 30° left to 30° right<input
+                  id="err-in"
+                  type="range"
+                  min="-30"
+                  max="30"
+                  step="1"
+                  value="15"
+                  disabled=""
+              /></label>
+            </div>
+            <output id="err-out" aria-live="polite"
+              >The compass is 15° off: the app says 15:53, but the sun is over the tower at 14:48.
+              That is 65 minutes wrong.</output
+            >
+            <figcaption>
+              When is the sun over the tower? Vienna, 20 March. The town is invented, the times are
+              calculated.
+            </figcaption>
+          </div>
+        </figure>
+        <p>
+          So this is the most important thing to know: <strong>line up with the sun first</strong>,
+          then trust the time. <a href="accuracy/">What each error costs</a>
+        </p>
+        <h2 id="topics">The topics</h2>
+        <!-- frame:cards -->
+        <!-- frame:next -->
+      </main>
+    </div>
+    <!-- frame:footer -->
+    <script type="module" src="/src/methods.ts"></script>
+  </body>
+</html>

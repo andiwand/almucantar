@@ -9,12 +9,14 @@ on:
       - "core/**"
       - "web/**"
       - "assets/**"
+      - "scripts/site/**"
       - ".github/workflows/web.yml"
   pull_request:
     paths:
       - "core/**"
       - "web/**"
       - "assets/**"
+      - "scripts/site/**"
       - ".github/workflows/web.yml"
   workflow_dispatch:
 
@@ -94,6 +96,11 @@ jobs:
 
       - name: Check the format
         run: npm run format:check
+
+      # The page comes from the headers and the bindings. The script needs prettier from npm ci.
+      - name: Check that the API reference is up to date
+        working-directory: .
+        run: python3 scripts/site/build_api.py --check
 
       - name: Test
         run: npm test

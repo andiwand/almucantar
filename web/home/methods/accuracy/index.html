@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Accuracy and sources – almucantar</title>
+    <meta
+      name="description"
+      content="What each error costs in minutes, what you should not trust, and the data and models behind the apps."
+    />
+    <meta name="theme-color" content="#070d1c" />
+    <link rel="icon" href="../../images/sternstunde.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/src/style.css" />
+    <link rel="stylesheet" href="/src/docs.css" />
+    <link rel="stylesheet" href="/src/methods.css" />
+  </head>
+  <body>
+    <!-- frame:top -->
+    <div class="shell">
+      <!-- frame:side -->
+      <main class="docs">
+        <!-- frame:hero -->
+        <h2 id="budget">What each error costs</h2>
+        <p>
+          One degree is about four minutes of sun time. So the error in degrees tells you how wrong
+          the time is.
+        </p>
+        <ul class="budget">
+          <li>
+            <span>Compass, in a building</span
+            ><span class="bar" style="--from: 87.6%; --to: 100%; --tone: var(--app)"></span
+            ><span class="time">40–120 min</span>
+          </li>
+          <li>
+            <span>Compass, outdoors or after you line up</span
+            ><span class="bar" style="--from: 69.5%; --to: 79.8%; --tone: var(--app)"></span
+            ><span class="time">8–20 min</span>
+          </li>
+          <li>
+            <span>Wrong angle of the camera, at the edge of the image</span
+            ><span class="bar" style="--from: 61.7%; --to: 79.8%"></span
+            ><span class="time">4–20 min</span>
+          </li>
+          <li>
+            <span>Tilt of the phone</span
+            ><span class="bar" style="--from: 53.9%; --to: 61.7%"></span
+            ><span class="time">2–4 min</span>
+          </li>
+          <li>
+            <span>Your place is 2 km off</span
+            ><span class="bar" style="--from: 17.3%; --to: 18.9%"></span
+            ><span class="time">5 s</span>
+          </li>
+          <li>
+            <span>The calculated sun</span
+            ><span class="bar" style="--from: 14.8%; --to: 16.4%; --tone: var(--sun)"></span
+            ><span class="time">4 s</span>
+          </li>
+        </ul>
+        <p>
+          The left end of a bar is 1 second, and the right end is 2 hours. A step to the right
+          multiplies the time.
+        </p>
+        <details>
+          <summary>The numbers in degrees</summary>
+          <div class="inside">
+            <math display="block"
+              ><mrow
+                ><mi>Δt</mi><mo>=</mo
+                ><mfrac
+                  ><mi>ε</mi><mrow><mn>15</mn><mo>°</mo><mo>/</mo><mtext>h</mtext></mrow></mfrac
+                ><mo>=</mo><mn>4</mn><mtext> min for each degree</mtext></mrow
+              ></math
+            >
+            <div class="scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Error</th>
+                    <th class="num">Degrees</th>
+                    <th class="num">Time</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>Compass in a building, not lined up</td>
+                    <td class="num">10–30°</td>
+                    <td class="num">40–120 min</td>
+                  </tr>
+                  <tr>
+                    <td>Compass outdoors, or after you line up</td>
+                    <td class="num">2–5°</td>
+                    <td class="num">8–20 min</td>
+                  </tr>
+                  <tr>
+                    <td>Wrong field of view, at the edge</td>
+                    <td class="num">1–5°</td>
+                    <td class="num">4–20 min</td>
+                  </tr>
+                  <tr>
+                    <td>Lens distortion at the edge, not corrected</td>
+                    <td class="num">1–2°</td>
+                    <td class="num">4–8 min</td>
+                  </tr>
+                  <tr>
+                    <td>Tilt (accelerometer)</td>
+                    <td class="num">0.5–1°</td>
+                    <td class="num">2–4 min</td>
+                  </tr>
+                  <tr>
+                    <td>Magnetic model, no steel near</td>
+                    <td class="num">about 0.5°</td>
+                    <td class="num">2 min</td>
+                  </tr>
+                  <tr>
+                    <td>Refraction at the horizon, if it is left out</td>
+                    <td class="num">0.57°</td>
+                    <td class="num">2 min</td>
+                  </tr>
+                  <tr>
+                    <td>Place, 2 km off</td>
+                    <td class="num">about 0.02°</td>
+                    <td class="num">5 s</td>
+                  </tr>
+                  <tr>
+                    <td>Solar model (measured)</td>
+                    <td class="num">0.0154°</td>
+                    <td class="num">4 s</td>
+                  </tr>
+                  <tr>
+                    <td>For comparison: the disc of the sun</td>
+                    <td class="num">0.53°</td>
+                    <td class="num">2 min</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <p>
+              The solar model is measured. The other rows are the estimates of the design (<a
+                href="https://github.com/andiwand/almucantar/blob/main/PLAN.md"
+                >PLAN.md</a
+              >, section 2).
+            </p>
+          </div>
+        </details>
+
+        <h2 id="limits">What you should not trust</h2>
+        <ul>
+          <li>
+            <strong>The compass in a building.</strong> If the compass button is yellow, the error
+            is above 5°. Line up first.
+          </li>
+          <li>
+            <strong>“Line up” itself.</strong> It has tests with calculated data, but no proof
+            outdoors on real phones yet.
+          </li>
+          <li>
+            <strong>Houses and trees.</strong> The apps do not know the house across the street.
+            Look at the camera image.
+          </li>
+          <li>
+            <strong>The last tenth of a degree at the horizon.</strong> Cold or warm air bends the
+            light differently.
+          </li>
+          <li>
+            <strong>Photos of an exact moment.</strong> Alidade calculates with a height map of 90
+            to 100 m cells, so a sharp summit can be lower in the map than it is.
+          </li>
+        </ul>
+        <p class="note">Look at the screen, not at the sun.</p>
+
+        <h2 id="sources">Data, sources, and licenses</h2>
+        <p>
+          All calculations run on your device. The code is open source under the
+          <a href="https://github.com/andiwand/almucantar/blob/main/LICENSE">MPL-2.0</a>.
+        </p>
+        <details>
+          <summary>All sources</summary>
+          <div class="inside">
+            <div class="scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th>What</th>
+                    <th>Source</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>Sun</td>
+                    <td>
+                      <a href="https://gml.noaa.gov/grad/solcalc/calcdetails.html"
+                        >NOAA solar calculator</a
+                      >, after Jean Meeus, <cite>Astronomical Algorithms</cite>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>Moon, planets, eclipses</td>
+                    <td>
+                      <a href="https://github.com/cosinekitty/astronomy">Astronomy Engine</a>, Don
+                      Cross, MIT
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>Stars</td>
+                    <td>
+                      <a href="http://tdc-www.harvard.edu/catalogs/bsc5.html"
+                        >Yale Bright Star Catalogue</a
+                      >, 5th edition, Hoffleit and Warren 1991
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>Constellations, star names</td>
+                    <td>
+                      <a href="https://github.com/ofrohn/d3-celestial">d3-celestial</a>, © 2015 Olaf
+                      Frohn, BSD-3
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>Magnetic field</td>
+                    <td>
+                      <a href="https://www.ncei.noaa.gov/products/world-magnetic-model">WMM2025</a>,
+                      NOAA NCEI
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>Heights, Android and iOS</td>
+                    <td>
+                      <a href="https://registry.opendata.aws/copernicus-dem/"
+                        >Copernicus DEM GLO-90</a
+                      >, © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018,
+                      provided under COPERNICUS by the European Union and ESA; all rights reserved
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>Heights, web</td>
+                    <td>
+                      <a href="https://registry.opendata.aws/terrain-tiles/"
+                        >Terrain Tiles on AWS</a
+                      >
+                      (<a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md"
+                        >sources</a
+                      >)
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>Offline map</td>
+                    <td>
+                      <a href="https://www.naturalearthdata.com/">Natural Earth</a>, public domain
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>Time zones</td>
+                    <td>IANA time zone database, public domain</td>
+                  </tr>
+                  <tr>
+                    <td>Reference for the tests</td>
+                    <td><a href="https://ssd.jpl.nasa.gov/horizons/">JPL Horizons</a>, NASA</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </details>
+
+        <!-- frame:next -->
+      </main>
+    </div>
+    <!-- frame:footer -->
+    <script type="module" src="/src/methods.ts"></script>
+  </body>
+</html>

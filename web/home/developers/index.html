@@ -1,0 +1,666 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Developers – almucantar</title>
+    <meta
+      name="description"
+      content="The almucantar core for C++, Python, JavaScript, Kotlin, and Swift: how to get it, examples, conventions, and the API reference."
+    />
+    <meta name="theme-color" content="#070d1c" />
+    <link rel="icon" href="../images/sternstunde.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/src/style.css" />
+    <link rel="stylesheet" href="/src/docs.css" />
+    <link rel="stylesheet" href="/src/developers.css" />
+    <script>
+      // Before the first paint: show only the language that the reader chose.
+      try {
+        document.documentElement.dataset.show =
+          localStorage.getItem("almucantar-language") || "Python";
+      } catch {
+        document.documentElement.dataset.show = "Python";
+      }
+    </script>
+    <script type="module" src="/src/developers.js"></script>
+  </head>
+  <body>
+    <!-- frame:top -->
+    <div class="shell">
+      <!-- frame:side -->
+      <main class="docs dev">
+        <!-- frame:hero -->
+
+        <section aria-labelledby="start">
+          <h2 id="start">Start</h2>
+          <div class="tree">
+            <p class="core">
+              <b>almucantar core</b>
+              <span>sun, moon, planets, stars, eclipses, terrain, camera view, heading</span>
+            </p>
+            <svg viewBox="0 0 500 36" preserveAspectRatio="none" aria-hidden="true">
+              <path d="M250 0C250 20 50 14 50 36" />
+              <path d="M250 0C250 20 150 14 150 36" />
+              <path d="M250 0C250 20 250 14 250 36" />
+              <path d="M250 0C250 20 350 14 350 36" />
+              <path d="M250 0C250 20 450 14 450 36" />
+            </svg>
+            <div class="languages" role="group" aria-label="Language">
+              <button type="button" data-set="C++" aria-pressed="false">C++</button
+              ><button type="button" data-set="Python" aria-pressed="false">Python</button
+              ><button type="button" data-set="JavaScript" aria-pressed="false">JavaScript</button
+              ><button type="button" data-set="Kotlin" aria-pressed="false">Kotlin</button
+              ><button type="button" data-set="Swift" aria-pressed="false">Swift</button>
+            </div>
+          </div>
+          <div class="start" data-lang="C++">
+            <h3>C++</h3>
+            <pre
+              class="shell"
+            ><code>git clone --branch core-v0.3.0 https://github.com/andiwand/almucantar
+cd almucantar/core
+conan create . --build=missing -s build_type=Release \
+  -o "&amp;:with_tests=False"</code></pre>
+            <p class="small">
+              There is no binary package: Conan 2 builds the library. You need CMake 3.24 and a
+              C++20 compiler.
+            </p>
+            <div class="pair">
+              <pre class="example"><code>#include &lt;cstdio&gt;
+#include &lt;ctime&gt;
+
+#include &lt;almucantar/almucantar.hpp&gt;
+
+namespace sky = almucantar;
+
+int main() {
+  const sky::Observer vienna{.latitude_deg = 48.2082, .longitude_deg = 16.3738};
+  const double noon = 1782039600;  // 2026-06-21 11:00 UTC
+
+  const auto sun = sky::sun_position(noon, vienna);
+  std::printf("azimuth %.2f°, altitude %.2f°\n", sun.azimuth_deg, sun.altitude_deg);
+
+  const auto day = sky::sun_events(vienna, noon - 43200, noon + 43200);
+  for (const auto&amp; c : day.crossings) {
+    const auto seconds = static_cast&lt;std::time_t&gt;(c.unix_utc);
+    char time[6];
+    std::strftime(time, sizeof time, "%H:%M", std::gmtime(&amp;seconds));
+    std::printf("%s %s UTC\n", c.rising ? "rise" : "set ", time);
+  }
+}</code></pre>
+              <div class="result">
+                <p>Output</p>
+                <pre class="output"><code>azimuth 182.01°, altitude 65.23°
+rise 02:53 UTC
+set  18:58 UTC</code></pre>
+              </div>
+            </div>
+            <details>
+              <summary>Use it in a CMake project</summary>
+              <div class="inside">
+                <p>The file <code>conanfile.txt</code>:</p>
+                <pre class="shell"><code>[requires]
+almucantar/0.3.0
+
+[options]
+almucantar/*:with_tests=False
+
+[generators]
+CMakeDeps
+CMakeToolchain</code></pre>
+                <p>The file <code>CMakeLists.txt</code>:</p>
+                <pre class="shell"><code>cmake_minimum_required(VERSION 3.24)
+project(app CXX)
+set(CMAKE_CXX_STANDARD 20)
+
+find_package(almucantar REQUIRED)
+add_executable(app main.cpp)
+target_link_libraries(app almucantar::almucantar)</code></pre>
+                <p>Build it:</p>
+                <pre class="shell"><code>conan install . -s build_type=Release --output-folder=build
+cmake -B build -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_TOOLCHAIN_FILE=build/conan_toolchain.cmake
+cmake --build build</code></pre>
+              </div>
+            </details>
+          </div>
+          <div class="start" data-lang="Python">
+            <h3>Python</h3>
+            <pre class="shell"><code>pip install almucantar --no-index --find-links \
+  https://github.com/andiwand/almucantar/releases/expanded_assets/core-v0.3.0</code></pre>
+            <p class="small">
+              The package is not on PyPI. The release has wheels for Python 3.10 to 3.14 on macOS
+              (Apple silicon) and Linux (x86_64).
+            </p>
+            <div class="pair">
+              <pre class="example"><code>from datetime import datetime, timezone
+import almucantar as sky
+
+vienna = sky.Observer(latitude_deg=48.2082, longitude_deg=16.3738)
+noon = datetime(2026, 6, 21, 11, tzinfo=timezone.utc).timestamp()
+
+sun = sky.sun_position(noon, vienna)
+print(f"azimuth {sun.azimuth_deg:.2f}°, altitude {sun.altitude_deg:.2f}°")
+
+for c in sky.sun_events(vienna, noon - 43200, noon + 43200).crossings:
+    time = datetime.fromtimestamp(c.unix_utc, timezone.utc)
+    print("rise" if c.rising else "set ", f"{time:%H:%M} UTC")</code></pre>
+              <div class="result">
+                <p>Output</p>
+                <pre class="output"><code>azimuth 182.01°, altitude 65.23°
+rise 02:53 UTC
+set  18:58 UTC</code></pre>
+              </div>
+            </div>
+            <details>
+              <summary>Build from source</summary>
+              <div class="inside">
+                <p>In <code>core/</code>, with Conan 2, CMake 3.24, and a C++20 compiler:</p>
+                <pre class="shell"><code>conan install . --build=missing -s build_type=Release \
+  -o "&amp;:with_python=True" -o "&amp;:with_tests=False"
+CMAKE_ARGS="-DCMAKE_TOOLCHAIN_FILE=$PWD/build/Release/generators/conan_toolchain.cmake" \
+  pip wheel . -w dist</code></pre>
+              </div>
+            </details>
+          </div>
+          <div class="start" data-lang="JavaScript">
+            <h3>JavaScript</h3>
+            <pre class="shell"><code>npm install \
+  https://github.com/andiwand/almucantar/releases/download/core-v0.3.0/almucantar-core-0.3.0.tgz</code></pre>
+            <p class="small">
+              The package is not on npm. It is a WebAssembly module with TypeScript types, for
+              browsers and Node.
+            </p>
+            <div class="pair">
+              <pre class="example"><code>import { load } from "@almucantar/core";
+
+const sky = await load();
+const vienna = { latitudeDeg: 48.2082, longitudeDeg: 16.3738 };
+const noon = Date.UTC(2026, 5, 21, 11) / 1000;
+
+const sun = sky.sunPosition(noon, vienna);
+console.log(`azimuth ${sun.azimuthDeg.toFixed(2)}°, altitude ${sun.altitudeDeg.toFixed(2)}°`);
+
+for (const c of sky.sunEvents(vienna, noon - 43200, noon + 43200).crossings) {
+  const time = new Date(c.unixUtc * 1000).toISOString().slice(11, 16);
+  console.log(c.rising ? "rise" : "set ", time, "UTC");
+}</code></pre>
+              <div class="result">
+                <p>Output</p>
+                <pre class="output"><code>azimuth 182.01°, altitude 65.23°
+rise 02:53 UTC
+set  18:58 UTC</code></pre>
+              </div>
+            </div>
+            <details>
+              <summary>Build from source</summary>
+              <div class="inside">
+                <p>In <code>core/</code>, with Conan 2 and CMake 3.24. Conan gets Emscripten.</p>
+                <pre
+                  class="shell"
+                ><code>conan install . --build=missing -pr:h conan/profiles/emscripten -pr:b default \
+  -o "&amp;:with_tests=False" -o "&amp;:with_wasm=True"
+cmake --preset conan-emscripten-wasm-release
+cmake --build --preset conan-emscripten-wasm-release</code></pre>
+                <p>The package is in <code>build/emscripten-wasm-release/wasm/dist</code>.</p>
+              </div>
+            </details>
+          </div>
+          <div class="start" data-lang="Kotlin">
+            <h3>Kotlin</h3>
+            <pre class="example"><code>// Put core-android-0.3.0.aar into app/libs.
+dependencies {
+    implementation(files("libs/core-android-0.3.0.aar"))
+}</code></pre>
+            <p class="small">
+              The package is not on Maven Central. Get the
+              <a
+                href="https://github.com/andiwand/almucantar/releases/download/core-v0.3.0/core-android-0.3.0.aar"
+                >AAR of the release</a
+              >. It is for Android 9 (API 28) or later, on arm64-v8a and x86_64.
+            </p>
+            <div class="pair">
+              <pre class="example"><code>import at.stefl.almucantar.core.*
+import java.time.Instant
+
+fun main() {
+    val vienna = Observer(latitudeDeg = 48.2082, longitudeDeg = 16.3738)
+    val noon = 1782039600.0 // 2026-06-21 11:00 UTC
+
+    val sun = sunPosition(noon, vienna)
+    val line = "azimuth %.2f°, altitude %.2f°"
+    println(line.format(sun.azimuthDeg, sun.altitudeDeg))
+
+    for (c in sunEvents(vienna, noon - 43200, noon + 43200).crossings) {
+        val time = Instant.ofEpochSecond(c.unixUtc.toLong()).toString()
+        println((if (c.rising) "rise " else "set  ") + time.substring(11, 16) + " UTC")
+    }
+}</code></pre>
+              <div class="result">
+                <p>Output on Android</p>
+                <p class="small">
+                  We did not run this example for this page. The tests of the Android package call
+                  the same functions.
+                </p>
+              </div>
+            </div>
+            <details>
+              <summary>Build from source</summary>
+              <div class="inside">
+                <p>
+                  In <code>core/android/</code>, with the Android NDK, JDK 17, Conan 2, and CMake
+                  3.24:
+                </p>
+                <pre class="shell"><code>./gradlew assembleRelease</code></pre>
+              </div>
+            </details>
+          </div>
+          <div class="start" data-lang="Swift">
+            <h3>Swift</h3>
+            <pre class="example"><code>dependencies: [
+    .package(url: "https://github.com/andiwand/almucantar", from: "0.3.0")
+]</code></pre>
+            <p class="small">
+              For iOS 16 and macOS 13 or later. Version 0.3.0 does not have the planner and the
+              eclipses: they are on <code>main</code>, so build them from source.
+            </p>
+            <div class="pair">
+              <pre class="example"><code>import Almucantar
+import Foundation
+
+let vienna = Observer(latitudeDeg: 48.2082, longitudeDeg: 16.3738)
+let noon = 1782039600.0  // 2026-06-21 11:00 UTC
+
+let sun = try sunPosition(noon, observer: vienna)
+print(String(format: "azimuth %.2f°, altitude %.2f°", sun.azimuthDeg, sun.altitudeDeg))
+
+let day = try sunEvents(observer: vienna, startUtc: noon - 43200, endUtc: noon + 43200)
+for c in day.crossings {
+    let time = Date(timeIntervalSince1970: c.unixUtc).ISO8601Format().dropFirst(11).prefix(5)
+    print(c.rising ? "rise" : "set ", time, "UTC")
+}</code></pre>
+              <div class="result">
+                <p>Output</p>
+                <pre class="output"><code>azimuth 182.01°, altitude 65.23°
+rise 02:53 UTC
+set  18:58 UTC</code></pre>
+              </div>
+            </div>
+            <details>
+              <summary>Build from source</summary>
+              <div class="inside">
+                <p>
+                  The branch <code>main</code> has no binary. Build it at the root of the
+                  repository, with Xcode, Conan 2, and CMake 3.24. Then use the folder as a local
+                  package.
+                </p>
+                <pre class="shell"><code>python3 core/apple/build_xcframework.py</code></pre>
+              </div>
+            </details>
+          </div>
+        </section>
+
+        <section aria-labelledby="conventions">
+          <h2 id="conventions">Conventions</h2>
+          <div class="figures">
+            <figure class="fig" id="figure-dome">
+              <div class="stage">
+                <svg viewBox="0 0 460 300" role="img" aria-labelledby="dome-title">
+                  <title id="dome-title">
+                    A direction on the sky dome: the azimuth from true north, clockwise, and the
+                    altitude above the horizon
+                  </title>
+                  <path class="dome" d="M65 208A165 165 0 0 1 395 208" />
+                  <ellipse class="ground" cx="230" cy="208" rx="165" ry="67.1" />
+                  <path
+                    class="line thin"
+                    d="M230 208L230 140.9M230 208L395 208M230 208L230 275.1M230 208L65 208"
+                  />
+                  <path
+                    class="line sun"
+                    data-part="azimuth"
+                    d="M230.0 140.9A165 67.1 0 0 1 346.7 255.5"
+                  />
+                  <path class="line thin" data-part="foot" d="M230.0 208.0L346.7 255.5" />
+                  <path
+                    class="line sky"
+                    data-part="altitude"
+                    d="M346.7 255.5L346.5 246.6L345.9 237.6L344.9 228.6L343.5 219.4L341.8 210.2L339.6 201.0L337.1 191.9L334.3 182.8L331.0 173.7L327.5 164.8L323.6 156.1L319.4 147.5"
+                  />
+                  <path class="line thin dash" data-part="ray" d="M230.0 208.0L319.4 147.5" />
+                  <circle class="disc" data-part="body" cx="319.4" cy="147.5" r="9" />
+                  <circle class="eye" cx="230" cy="208" r="4" />
+                  <text x="230" y="133" class="mid">N</text>
+                  <text x="410" y="213">E</text>
+                  <text x="230" y="293" class="mid">S</text>
+                  <text x="50" y="213" class="end">W</text>
+                </svg>
+              </div>
+              <div class="panel">
+                <div class="controls">
+                  <label>Azimuth<input type="range" min="0" max="359" value="135" /></label
+                  ><label>Altitude<input type="range" min="0" max="90" value="40" /></label>
+                </div>
+                <p class="values">
+                  <b class="c-sun" data-part="azimuth-value">azimuth 135°</b>
+                  <b class="c-sky" data-part="altitude-value">altitude 40°</b>
+                  <span data-part="wind">south-east</span>
+                </p>
+                <figcaption>
+                  A direction is <code>Horizontal</code>: the azimuth goes from true north,
+                  clockwise. East is 90°.
+                </figcaption>
+              </div>
+            </figure>
+            <figure class="fig" id="figure-heading">
+              <div class="stage">
+                <svg viewBox="0 0 460 300" role="img" aria-labelledby="heading-title">
+                  <title id="heading-title">
+                    The heading from above: the true azimuth of the camera is the sensor azimuth
+                    plus the offset
+                  </title>
+                  <circle class="dome" cx="230" cy="165" r="124" />
+                  <path class="line" d="M230 165L230 41" />
+                  <text data-part="true-label" x="222" y="30" text-anchor="end">true north</text>
+                  <path
+                    class="line sky dash"
+                    data-part="sensor-north"
+                    d="M230.0 165.0L282.4 52.6"
+                  />
+                  <text
+                    class="c-sky"
+                    data-part="sensor-label"
+                    x="288.3"
+                    y="39.9"
+                    text-anchor="start"
+                  >
+                    sensor north
+                  </text>
+                  <g data-part="phone" transform="rotate(95 230 165)">
+                    <path class="cone" d="M230 165L198 47A124 124 0 0 1 262 47Z" />
+                    <path class="line" d="M230 165L230 41" />
+                    <rect class="phone" x="204" y="160" width="52" height="10" rx="4" />
+                  </g>
+                  <path class="line" data-part="true" d="M230.0 61.0A104 104 0 0 1 333.6 174.1" />
+                  <path
+                    class="line sky"
+                    data-part="sensor"
+                    d="M263.0 94.3A78 78 0 0 1 307.7 171.8"
+                  />
+                  <path
+                    class="line sun"
+                    data-part="offset"
+                    d="M230.0 113.0A52 52 0 0 1 252.0 117.9"
+                  />
+                </svg>
+              </div>
+              <div class="panel">
+                <div class="controls">
+                  <label>Sensor azimuth<input type="range" min="0" max="270" value="70" /></label
+                  ><label>Heading offset<input type="range" min="-45" max="45" value="25" /></label>
+                </div>
+                <p class="values">
+                  <b data-part="true-value">true 95°</b> =
+                  <b class="c-sky" data-part="sensor-value">sensor 70°</b> +
+                  <b class="c-sun" data-part="offset-value">offset 25°</b>
+                </p>
+                <figcaption>
+                  <code>View</code> has the offset. It is the magnetic declination plus your
+                  correction.
+                </figcaption>
+              </div>
+            </figure>
+            <figure class="fig">
+              <div class="stage">
+                <svg viewBox="0 0 460 300" role="img" aria-labelledby="device-title">
+                  <title id="device-title">
+                    Left: the device frame, with x to the right, y up, and z out of the screen.
+                    Right: the screen pixels, with the origin at the top left and y down.
+                  </title>
+                  <defs>
+                    <marker
+                      id="arrow-sky"
+                      viewBox="0 0 8 8"
+                      refX="6"
+                      refY="4"
+                      markerWidth="7"
+                      markerHeight="7"
+                      orient="auto"
+                    >
+                      <path class="arrow-sky" d="M0 0L8 4L0 8Z" />
+                    </marker>
+                    <marker
+                      id="arrow-sun"
+                      viewBox="0 0 8 8"
+                      refX="6"
+                      refY="4"
+                      markerWidth="7"
+                      markerHeight="7"
+                      orient="auto"
+                    >
+                      <path class="arrow-sun" d="M0 0L8 4L0 8Z" />
+                    </marker>
+                  </defs>
+                  <rect class="phone" x="62" y="50" width="104" height="200" rx="16" />
+                  <g class="sky-axes">
+                    <path class="line sky" marker-end="url(#arrow-sky)" d="M114 150L206 150" />
+                    <path class="line sky" marker-end="url(#arrow-sky)" d="M114 150L114 22" />
+                    <circle class="line sky" cx="114" cy="150" r="9" />
+                    <circle class="c-sky" cx="114" cy="150" r="3" />
+                  </g>
+                  <text x="212" y="155" class="c-sky">x</text>
+                  <text x="122" y="28" class="c-sky">y</text>
+                  <text x="114" y="180" class="mid c-sky">z to you</text>
+                  <text x="114" y="280" class="mid soft">device frame</text>
+                  <rect class="phone" x="292" y="50" width="104" height="200" rx="16" />
+                  <path class="line sun" marker-end="url(#arrow-sun)" d="M292 50L428 50" />
+                  <path class="line sun" marker-end="url(#arrow-sun)" d="M292 50L292 262" />
+                  <circle class="disc" cx="292" cy="50" r="5" />
+                  <text x="434" y="55" class="c-sun">x</text>
+                  <text x="280" y="268" class="end c-sun">y</text>
+                  <text x="286" y="36" class="mid c-sun">0, 0</text>
+                  <text x="350" y="280" class="mid soft">screen pixels</text>
+                </svg>
+              </div>
+              <div class="panel">
+                <figcaption>
+                  The device frame is the one of Android. The back camera looks along −z. A
+                  <code>Quaternion</code> turns the device frame to East-North-Up.
+                </figcaption>
+              </div>
+            </figure>
+            <dl class="rules">
+              <div>
+                <dt>Time</dt>
+                <dd>Unix time in seconds, UTC. The core does not know time zones.</dd>
+              </div>
+              <div>
+                <dt>Units</dt>
+                <dd>
+                  The name has the unit: <code>_deg</code>, <code>_m</code>, <code>_s</code>,
+                  <code>_utc</code>.
+                </dd>
+              </div>
+              <div>
+                <dt>State</dt>
+                <dd>
+                  None. There are only values and free functions. A filter is a value too: each step
+                  returns a new one.
+                </dd>
+              </div>
+              <div>
+                <dt>No value</dt>
+                <dd>NaN, for example the height where a tile has no data.</dd>
+              </div>
+              <div>
+                <dt>Errors</dt>
+                <dd>
+                  An invalid argument throws
+                  <span data-lang="C++"><code>std::invalid_argument</code></span
+                  ><span data-lang="Python"><code>ValueError</code></span
+                  ><span data-lang="JavaScript"><code>RangeError</code></span
+                  ><span data-lang="Kotlin"><code>IllegalArgumentException</code></span
+                  ><span data-lang="Swift"><code>AlmucantarError</code></span
+                  >. The message names the argument.
+                </dd>
+              </div>
+            </dl>
+          </div>
+        </section>
+
+        <section aria-labelledby="recipes">
+          <h2 id="recipes">Recipes</h2>
+          <p>The recipes are in Python. The reference has the names for the other languages.</p>
+          <article class="recipe" id="direction">
+            <h3>When is the sun in this direction?</h3>
+            <p>
+              <a href="api/#find_azimuth_times"><code>find_azimuth_times()</code></a> takes an
+              azimuth. For a point in the sky, use
+              <a href="api/#find_time"><code>find_time()</code></a> or
+              <a href="api/#find_dates"><code>find_dates()</code></a
+              >.
+            </p>
+            <div class="pair">
+              <pre class="example"><code>from datetime import datetime, timezone
+import almucantar as sky
+
+graz = sky.Observer(47.0707, 15.4395)
+start = datetime(2026, 12, 21, tzinfo=timezone.utc).timestamp()
+
+# When is the sun in the south-west (225°) on this day?
+for hit in sky.find_azimuth_times(graz, 225, start, start + 86400):
+    time = datetime.fromtimestamp(hit.unix_utc, timezone.utc)
+    print(f"{time:%H:%M} UTC, altitude {hit.sun.altitude_deg:.1f}°")</code></pre>
+              <div class="result">
+                <p>Output</p>
+                <pre class="output"><code>14:16 UTC, altitude 6.5°</code></pre>
+              </div>
+            </div>
+          </article>
+          <article class="recipe" id="terrain">
+            <h3>When does the sun rise behind the mountains?</h3>
+            <p>
+              <a href="api/#horizon_profile"><code>horizon_profile()</code></a> makes the line of
+              the mountains from heights.
+              <a href="api/#terrain_events"><code>terrain_events()</code></a> finds when the sun
+              crosses it.
+            </p>
+            <div class="pair">
+              <pre class="example"><code>from datetime import datetime, timezone
+import almucantar as sky
+
+place = sky.Observer(47.5, 11.5)
+start = datetime(2026, 3, 20, tzinfo=timezone.utc).timestamp()
+end = start + 86400
+
+# The heights: a plain at 600 m, and a ridge of 2000 m in the east.
+# For real terrain, use read_elevation_geotiff() with a tile of
+# Copernicus GLO-90.
+row = [2000.0 if 70 &lt;= c &lt;= 74 else 600.0 for c in range(101)]
+dem = sky.ElevationGrid(48.0, 11.0, 0.01, 0.01, 101, 101, row * 101)
+profile = sky.horizon_profile(place, [dem])
+
+def show(name, crossing):
+    time = datetime.fromtimestamp(crossing.unix_utc, timezone.utc)
+    print(f"{name}: {time:%H:%M} UTC")
+
+show("flat", sky.sun_events(place, start, end).crossings[0])
+show("ridge", sky.terrain_events(place, profile, start, end).crossings[0])</code></pre>
+              <div class="result">
+                <p>Output</p>
+                <pre class="output"><code>flat: 05:17 UTC
+ridge: 05:49 UTC</code></pre>
+                <figure class="fig">
+                  <div class="stage">
+                    <svg viewBox="0 0 320 190" role="img" aria-labelledby="ridge-title">
+                      <title id="ridge-title">
+                        The path of the sun in the east. It crosses the flat horizon at 05:17 UTC
+                        and the ridge at 05:49 UTC.
+                      </title>
+                      <path
+                        class="ridge"
+                        d="M-4 93.6L22.9 93.6L45.7 93.6L68.6 92.8L91.4 92.2L114.3 93.0L137.1 93.6L160.0 93.6L182.9 93.6L205.7 93.6L228.6 93.6L251.4 95.0L274.3 95.0L297.1 96.3L320.0 96.3L324 96.7L324 194L-4 194Z"
+                      />
+                      <path class="line thin" d="M0 150L320 150" />
+                      <path
+                        class="line sun dash hidden"
+                        d="M20.2 207.7L41.5 189.2L62.6 170.7L83.6 152.4L104.7 136.4L125.8 119.2L146.9 101.4L152.6 96.5"
+                      />
+                      <path
+                        class="line sun"
+                        d="M152.6 96.5L168.1 83.3L189.5 65.2L211.0 47.1L232.7 29.0L254.7 11.0L276.9 -6.9"
+                      />
+                      <circle class="disc dim" cx="83.6" cy="152.4" r="7" />
+                      <circle class="disc" cx="152.6" cy="96.5" r="7" />
+                      <text x="97.6" y="172.4" class="soft">05:17 flat</text>
+                      <text x="138.6" y="88.5" class="end c-sun">05:49 ridge</text>
+                    </svg>
+                  </div>
+                </figure>
+              </div>
+            </div>
+          </article>
+          <article class="recipe" id="heading-filter">
+            <h3>Where does the phone look?</h3>
+            <p>
+              <a href="api/#heading_update"><code>heading_update()</code></a> combines the compass
+              with a better measurement. Keep the estimate, and give it to the next step.
+            </p>
+            <div class="pair">
+              <pre class="example"><code>import almucantar as sky
+
+def show(name, h):
+    print(f"{name}: {h.offset_deg:.1f}° ± {h.variance_deg2 ** 0.5:.1f}°")
+
+# The compass says that the offset is 12°, with an error of 10°.
+compass = sky.HeadingMeasurement(12, 10**2)
+heading = sky.heading_update(sky.HeadingEstimate(), compass)
+show("compass", heading)
+
+# The user taps the sun on the screen. The error is only 0.5°.
+view = sky.View(device_to_enu=sky.Quaternion(0.5, 0.5, -0.5, -0.5))
+point, sun_azimuth = sky.ScreenPoint(500, 400), 97
+tap = sky.heading_from_direction(view, point, sun_azimuth, 0.5)
+heading = sky.heading_update(heading, tap)
+show("sun", heading)
+
+# The gyroscope drifts, so the error grows again in 10 minutes.
+show("later", sky.heading_predict(heading, 600))</code></pre>
+              <div class="result">
+                <p>Output</p>
+                <pre class="output"><code>compass: 12.0° ± 10.0°
+sun: 7.0° ± 0.5°
+later: 7.0° ± 3.2°</code></pre>
+              </div>
+            </div>
+          </article>
+        </section>
+
+        <section aria-labelledby="more">
+          <h2 id="more">More</h2>
+          <div class="cards">
+            <a class="app" href="api/"
+              ><h3>API reference</h3>
+              <p>All functions and types, with the names for each language.</p></a
+            >
+            <a class="app" href="../methods/"
+              ><h3>How precise is it?</h3>
+              <p>The methods, the sources, and the measured errors.</p></a
+            >
+            <a class="app" href="https://github.com/andiwand/almucantar/tree/main/core"
+              ><h3>Source</h3>
+              <p>The core and its bindings on GitHub, with the changelog and the tests.</p></a
+            >
+            <a class="app" href="https://github.com/andiwand/almucantar/blob/main/core/LICENSE"
+              ><h3>License</h3>
+              <p>
+                MPL-2.0. You can use the core in a closed app. Publish your changes to its files.
+              </p></a
+            >
+          </div>
+        </section>
+      </main>
+    </div>
+    <!-- frame:footer -->
+  </body>
+</html>

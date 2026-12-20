@@ -1,0 +1,763 @@
+/* The page "Developers" and the API reference. The common parts are in docs.css. */
+
+:root {
+  --sun: #ffc83d;
+}
+
+.docs [hidden] {
+  display: none !important;
+}
+
+.docs .small {
+  color: var(--muted);
+  font-size: 15px;
+}
+
+/* --- The languages ---------------------------------------------------------------------------- */
+
+/* data-show is the chosen language. Without the script it is not set, and all languages show. */
+[data-show="C++"] [data-lang]:not([data-lang~="C++"]),
+[data-show="Python"] [data-lang]:not([data-lang~="Python"]),
+[data-show="JavaScript"] [data-lang]:not([data-lang~="JavaScript"]),
+[data-show="Kotlin"] [data-lang]:not([data-lang~="Kotlin"]),
+[data-show="Swift"] [data-lang]:not([data-lang~="Swift"]),
+[data-show] .start > h3 {
+  display: none;
+}
+
+/* Without the script, each variant has a label with its languages. */
+html:not([data-show]) span[data-lang]::after,
+html:not([data-show]) pre[data-lang]::before,
+html:not([data-show]) p[data-lang]::before {
+  content: "(" attr(data-lang) ") ";
+  color: var(--muted);
+  font: 12px system-ui;
+}
+
+.languages {
+  display: flex;
+  gap: 6px;
+}
+
+.languages button {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 10px 4px;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  background: #0e1730;
+  color: var(--text);
+  font: inherit;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.languages button:hover {
+  border-color: var(--accent);
+}
+
+.languages button[aria-pressed="true"] {
+  border-color: var(--sun);
+  background: #33301f;
+  color: var(--sun);
+  font-weight: 600;
+}
+
+@media (scripting: none) {
+  .languages button {
+    pointer-events: none;
+  }
+
+  .fig .controls {
+    display: none;
+  }
+}
+
+/* The core and its five bindings: the drawing is also the switch. */
+.tree {
+  margin: 24px 0 28px;
+}
+
+.tree .core {
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto;
+  padding: 14px 26px;
+  border: 1px solid var(--accent);
+  border-radius: 16px;
+  background: rgba(127, 216, 255, 0.08);
+  text-align: center;
+}
+
+.tree .core b {
+  display: block;
+  font-size: 19px;
+}
+
+.tree .core span {
+  color: var(--muted);
+  font-size: 15px;
+}
+
+.tree svg {
+  display: block;
+  width: 100%;
+  height: 36px;
+}
+
+.tree path {
+  fill: none;
+  stroke: var(--accent);
+  stroke-opacity: 0.5;
+  stroke-width: 1.5px;
+  vector-effect: non-scaling-stroke;
+}
+
+/* --- Code ------------------------------------------------------------------------------------- */
+
+.docs pre .c {
+  color: #8c9bb5;
+}
+
+.docs pre .k,
+.api .k {
+  color: #b7a6ff;
+}
+
+.docs pre .s,
+.docs pre .n,
+.api .n {
+  color: #a5e3b4;
+}
+
+.docs pre.example {
+  color: var(--text);
+}
+
+.docs pre.example code {
+  color: inherit;
+}
+
+/* An example and its output, side by side. */
+.pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 290px);
+  gap: 20px;
+  align-items: start;
+}
+
+.pair > pre {
+  margin: 0;
+}
+
+.docs .pair pre {
+  font-size: 13px;
+}
+
+.result > p:first-child {
+  margin: 0 0 6px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.docs pre.output {
+  margin: 0;
+  border-color: rgba(255, 200, 61, 0.35);
+  background: rgba(255, 200, 61, 0.05);
+}
+
+.docs pre.output code {
+  color: #ffe3a0;
+}
+
+.result .fig {
+  margin: 16px 0 0;
+}
+
+.recipe {
+  margin: 36px 0 0;
+}
+
+.recipe h3 {
+  margin: 0;
+}
+
+.recipe p {
+  margin: 6px 0 14px;
+}
+
+/* --- The figures ------------------------------------------------------------------------------ */
+
+.figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+  gap: 20px;
+}
+
+.docs .fig {
+  overflow: hidden;
+  border: 1px solid var(--edge);
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.figures .fig {
+  margin: 0;
+}
+
+.fig .stage {
+  background: linear-gradient(#060b1b, #14224a 75%, #243263);
+}
+
+.fig text {
+  fill: var(--text);
+  font-size: 16px;
+}
+
+.fig text.soft {
+  fill: var(--muted);
+}
+
+.fig .mid {
+  text-anchor: middle;
+}
+
+.fig .end {
+  text-anchor: end;
+}
+
+.fig text.c-sun,
+.fig circle.c-sun {
+  fill: var(--sun);
+}
+
+.fig text.c-sky,
+.fig circle.c-sky {
+  fill: var(--accent);
+}
+
+.fig b.c-sun {
+  color: var(--sun);
+}
+
+.fig b.c-sky {
+  color: var(--accent);
+}
+
+.fig .line {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 2px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.fig .line.sun {
+  stroke: var(--sun);
+  stroke-width: 3px;
+}
+
+.fig .line.sky {
+  stroke: var(--accent);
+  stroke-width: 3px;
+}
+
+.fig .line.thin {
+  stroke: rgba(255, 255, 255, 0.28);
+  stroke-width: 1.2px;
+}
+
+.fig .line.dash {
+  stroke-dasharray: 5 7;
+}
+
+.fig .dome {
+  fill: rgba(127, 216, 255, 0.06);
+  stroke: rgba(255, 255, 255, 0.2);
+}
+
+.fig .ground {
+  fill: #0a1122;
+  stroke: rgba(255, 255, 255, 0.35);
+}
+
+.fig .ridge {
+  fill: #0a1122;
+  stroke: rgba(255, 255, 255, 0.45);
+}
+
+.fig .hidden {
+  opacity: 0.4;
+}
+
+.fig .arrow-sky {
+  fill: var(--accent);
+}
+
+.fig .arrow-sun {
+  fill: var(--sun);
+}
+
+.fig .disc {
+  fill: var(--sun);
+}
+
+.fig .disc.dim {
+  opacity: 0.45;
+}
+
+.fig .eye {
+  fill: var(--text);
+}
+
+.fig .cone {
+  fill: var(--text);
+  opacity: 0.09;
+}
+
+.fig .phone {
+  fill: #101a36;
+  stroke: rgba(255, 255, 255, 0.6);
+  stroke-width: 1.5px;
+}
+
+.fig .panel {
+  padding: 14px 20px 18px;
+}
+
+.fig .controls {
+  display: flex;
+  gap: 24px;
+}
+
+.fig label {
+  flex: 1 1 0;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 15px;
+}
+
+.fig input[type="range"] {
+  display: block;
+  width: 100%;
+  height: 32px;
+  margin: 0;
+  accent-color: var(--sun);
+}
+
+.docs input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+.fig .values {
+  margin: 8px 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.fig .values b {
+  white-space: nowrap;
+}
+
+.fig .values span {
+  color: var(--muted);
+}
+
+.docs .fig figcaption {
+  margin: 0;
+  line-height: 1.5;
+}
+
+.rules {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+  padding: 20px 24px;
+  border: 1px solid var(--edge);
+  border-radius: 22px;
+}
+
+.rules div {
+  display: grid;
+  grid-template-columns: 84px 1fr;
+  gap: 12px;
+}
+
+.rules dt {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.rules dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+  gap: 16px;
+}
+
+.cards .app h3 {
+  margin: 0 0 4px;
+  color: var(--accent);
+}
+
+/* --- The API reference ------------------------------------------------------------------------ */
+
+.bar {
+  position: sticky;
+  top: 64px;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin: 0 -12px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--edge);
+  background: #080f20;
+}
+
+.bar .languages {
+  flex: 3 1 420px;
+}
+
+.bar .filter {
+  flex: 1 1 200px;
+}
+
+.bar .filter span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.bar input {
+  width: 100%;
+  padding: 9px 14px;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.3);
+  color: var(--text);
+  font: inherit;
+  font-size: 16px;
+}
+
+.bar .count {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.bar .count:empty {
+  display: none;
+}
+
+.contents ol,
+.contents ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.contents ol {
+  padding: 0 18px 14px;
+}
+
+.contents ol > li {
+  margin-top: 10px;
+}
+
+.contents li a {
+  color: var(--text);
+  font-size: 15px;
+  text-decoration: none;
+}
+
+.contents li li a {
+  display: block;
+  border-radius: 0;
+  overflow-wrap: anywhere;
+  padding: 3px 0 3px 12px;
+  border-left: 1px solid var(--edge);
+  color: var(--muted);
+  font:
+    12.5px/1.4 ui-monospace,
+    "SF Mono",
+    Menlo,
+    Consolas,
+    monospace;
+}
+
+.contents li li a:hover {
+  background: none;
+}
+
+.contents a:hover {
+  color: var(--accent);
+}
+
+.api .header h2 {
+  margin: 48px 0 0;
+  scroll-margin-top: 150px;
+}
+
+.api .include {
+  margin: 0 0 12px;
+}
+
+.api .group > h3 {
+  margin: 28px 0 0;
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.entry {
+  margin: 14px 0 0;
+  padding: 18px 22px;
+  border: 1px solid var(--edge);
+  border-radius: 18px;
+  background: var(--card);
+  scroll-margin-top: 150px;
+}
+
+.entry:target {
+  border-color: var(--sun);
+}
+
+.entry h4 {
+  margin: 0;
+  font:
+    600 18px/1.4 ui-monospace,
+    "SF Mono",
+    Menlo,
+    Consolas,
+    monospace;
+  overflow-wrap: anywhere;
+}
+
+.entry h4 a {
+  color: var(--sun);
+  text-decoration: none;
+}
+
+.entry p {
+  margin: 6px 0 0;
+}
+
+.entry .sig {
+  margin: 12px 0 0;
+}
+
+.entry .error,
+.entry .used {
+  margin-top: 10px;
+  color: var(--muted);
+  font-size: 15px;
+}
+
+.entry .error b {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.entry .absent {
+  margin-top: 10px;
+  color: var(--sun);
+  font-size: 15px;
+}
+
+.docs .entry details {
+  margin: 12px 0 0;
+  background: none;
+}
+
+.docs .entry details > summary {
+  padding: 8px 14px;
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.docs .entry details > .inside {
+  padding: 0 14px 10px;
+}
+
+.sig .f {
+  color: var(--sun);
+}
+
+.sig .p {
+  color: var(--text);
+}
+
+.sig,
+.sig code {
+  color: #8c9bb5;
+}
+
+.api a.t {
+  color: var(--accent);
+  text-decoration-color: rgba(127, 216, 255, 0.35);
+  text-underline-offset: 3px;
+}
+
+.api .t {
+  color: #bfe4f5;
+}
+
+.entry table {
+  margin: 8px 0 0;
+}
+
+.entry th code {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.entry td.default,
+.entry td.unit {
+  white-space: nowrap;
+}
+
+.entry .inside {
+  overflow-x: auto;
+}
+
+.entry tr:last-child > * {
+  border-bottom: 0;
+}
+
+.api dt {
+  margin-top: 10px;
+}
+
+.api dd {
+  margin: 0;
+  color: var(--muted);
+}
+
+/* The contents are the menu of this page. On a narrow screen they are closed. */
+nav.contents > details {
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+  background: var(--card);
+}
+
+nav.contents summary {
+  padding: 10px 18px;
+  color: var(--accent);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+@media (min-width: 961px) {
+  nav.contents {
+    max-height: calc(100vh - 110px);
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+
+  nav.contents > details {
+    border: 0;
+    background: none;
+  }
+
+  nav.contents summary {
+    display: none;
+  }
+
+  .contents ol {
+    padding: 0;
+  }
+}
+
+@media (max-width: 760px) {
+  .pair {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+}
+
+@media (max-width: 600px) {
+  .bar {
+    top: 56px;
+  }
+
+  .languages {
+    gap: 4px;
+  }
+
+  .languages button {
+    padding: 9px 0;
+    font-size: 13px;
+  }
+
+  .docs pre {
+    padding: 12px 14px;
+    font-size: 13px;
+  }
+
+  .fig .panel {
+    padding: 12px 16px 16px;
+  }
+
+  .entry {
+    padding: 16px;
+    scroll-margin-top: 190px;
+  }
+
+  .api .header h2 {
+    scroll-margin-top: 190px;
+  }
+
+  /* A field is a small block: the name and the type, the default and the unit, the meaning. */
+  .entry table.struct thead {
+    display: none;
+  }
+
+  .entry table.struct tr {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 12px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--edge);
+  }
+
+  .entry table.struct tr:last-child {
+    border-bottom: 0;
+  }
+
+  .entry table.struct th,
+  .entry table.struct td {
+    padding: 0;
+    border: 0;
+  }
+
+  .entry table.struct td.default::before {
+    content: "default ";
+    color: var(--muted);
+  }
+
+  .entry table.struct td.default {
+    order: 1;
+  }
+
+  .entry table.struct td.doc {
+    flex: 1 0 100%;
+    order: 2;
+  }
+
+  .entry table.struct td:empty {
+    display: none;
+  }
+}
