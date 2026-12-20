@@ -920,6 +920,7 @@ the core and of sunradar:
 | Data | Source | License | Size |
 |---|---|---|---|
 | Stars to magnitude 6.0 (about 5000) | Yale Bright Star Catalogue, 5th edition (VizieR V/50): position J2000, proper motion, V magnitude, B−V color | free use with the acknowledgement of the ADC and of Hoffleit & Warren (1991); **check** the ReadMe of V/50 before the first release | about 100 KB with gzip |
+| Distances of the stars | the Hipparcos satellite (ESA), the new reduction of van Leeuwen 2007 (VizieR I/311) | the apps name the source; **check** the terms of VizieR and ESA | about 8 KB with gzip |
 | Names of the bright stars | the IAU Catalog of Star Names (WGSN) | **check** | small |
 | Lines of the 88 constellations | the stick figures of d3-celestial (BSD-3, Olaf Frohn), matched to the HR numbers of the catalogue | BSD-3 with attribution; **check** the sources that it names | small |
 | Names of the constellations | IAU | public | small |
