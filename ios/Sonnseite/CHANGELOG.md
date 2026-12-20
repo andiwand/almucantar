@@ -5,6 +5,22 @@ The changes in the iOS app Sonnseite that a user notices. Each release has the t
 
 ## Unreleased
 
+- A new frame for the sky: the place is at the top left, the compass at the top right, and the time at the
+  bottom. The menus and the two rows of buttons are gone.
+- The day is a strip with the height of the sun. Drag it to choose a time, or tap "Now". Pull the panel up
+  for the strip of the year.
+- The time when the sun is above your mark is in a bubble next to the mark. A tap on it shows the answer
+  for the whole year: a chart with the two dates, and a button for each that shows it in the sky. If the sun is behind
+  the mountains at that time, the bubble says so.
+- The compass tells you when it is rough: it turns yellow, says the error in minutes, and the path of the
+  sun becomes a soft band. One tap starts the new alignment: put the sun, the moon, a planet, the ridge, or a
+  landmark in the ring, hold still, done. "Undo" takes it back. The alignment with a tap is in the settings.
+- The first start asks one question: where you are. The app asks for your location only after the tap.
+- The place and the settings are on one sheet, in the colors of the app. The paths of the longest and the shortest day
+  have a switch, and the terrain that you keep offline has its own page.
+- In landscape, the panel is in a corner on the side away from the sun. All panels follow the text size, and
+  VoiceOver and a keyboard can move the strips.
+
 ## 0.3.0 - 2026-12-19
 
 - The box around the sun in the camera image is calm. It stays on the sun, it moves smoothly, and it

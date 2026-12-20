@@ -81,7 +81,7 @@ targets:
         CODE_SIGN_STYLE: Automatic
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
     scheme:
-      testTargets: [AlmucantarSharedTests]
+      testTargets: [AlmucantarSharedTests, SonnseiteTests]
     info:
       path: Sonnseite/Info.plist
       properties:
@@ -106,6 +106,19 @@ targets:
         NSCameraUsageDescription: Sonnseite shows the path of the sun on the camera image.
         NSLocationWhenInUseUsageDescription: Sonnseite needs your place to calculate the position of the sun.
         NSMotionUsageDescription: Sonnseite uses the motion sensors to know where the phone points.
+  # The tests of the texts and the year of sonnseite. They run in the app, because the app owns the code.
+  SonnseiteTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [SonnseiteTests]
+    dependencies:
+      - target: SonnseiteApp
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: true
+        SWIFT_VERSION: "5.0"
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Sonnseite.app/Sonnseite"
+        BUNDLE_LOADER: "$(TEST_HOST)"
   SternstundeApp:
     type: application
     platform: iOS

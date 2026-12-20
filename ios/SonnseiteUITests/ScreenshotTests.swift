@@ -21,19 +21,19 @@ final class ScreenshotTests: XCTestCase {
         app.launchEnvironment["TZ"] = "Europe/Vienna"
         let arguments = app.launchArguments
         for screen in Self.screens {
-            app.launchArguments = arguments + ["-SonnseiteScreenshot", screen]
+            // The alignment is its own demo: the sun in the ring and a hold that stops halfway.
+            let lineUp = screen == "03-align"
+            app.launchArguments = arguments + (lineUp ? ["-LineUpDemo", "hold"] : ["-SonnseiteScreenshot", screen])
             app.launch()
+            let ready = lineUp ? "lineup-message" : "sonnseite-screenshot-ready"
             XCTAssertTrue(
-                app.descendants(matching: .any)["sonnseite-screenshot-ready"].waitForExistence(timeout: 120),
-                "\(screen) did not get ready")
-            if screen == "03-align" {
-                // A SwiftUI menu does not open from code, so the test opens it.
-                app.buttons["Align"].tap()
-                // The menu items are buttons on the iPhone and menu items on the iPad. The label can
-                // also contain the subtitle of the item.
-                let item = app.descendants(matching: .any)
-                    .matching(NSPredicate(format: "label BEGINSWITH %@", "With the sun")).firstMatch
-                XCTAssertTrue(item.waitForExistence(timeout: 10), "The align menu did not open")
+                app.descendants(matching: .any)[ready].waitForExistence(timeout: 120), "\(screen) did not get ready")
+            if lineUp {
+                let hold = app.descendants(matching: .any)["lineup-message"]
+                let holding = expectation(for: NSPredicate(format: "label BEGINSWITH 'Hold still'"), evaluatedWith: hold)
+                wait(for: [holding], timeout: 30)
+                // The ring fills to its stop in less than a second.
+                Thread.sleep(forTimeInterval: 1.5)
             }
             Snapshots.take(screen)
             app.terminate()

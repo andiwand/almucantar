@@ -29,7 +29,8 @@ struct ScreenshotScene {
         "02-date": ScreenshotScene(
             year: 2026, month: 12, day: 21, hour: 12, minute: 0, azimuthDeg: 180, pitchDeg: 30,
             headingSigmaDeg: 0.5, showTime: true),
-        // The UI test opens the align menu, because a SwiftUI menu does not open from code.
+        // A rough compass: the yellow button and the soft band. The store picture of the alignment itself
+        // is the demo of the line-up view (Shared/LineUpDemo.swift).
         "03-align": ScreenshotScene(
             year: 2026, month: 5, day: 12, hour: 10, minute: 0, azimuthDeg: 125, pitchDeg: 35,
             headingSigmaDeg: 12, showTime: false),

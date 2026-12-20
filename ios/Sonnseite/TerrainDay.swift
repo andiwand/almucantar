@@ -10,6 +10,8 @@ struct TerrainDay {
     let hidden: [[Horizontal]]
     /// The visible sunrise and sunset, for the status panel.
     let summary: String
+    /// The times of the visible sunrise and sunset.
+    let crossings: [Double]
 
     init(day: SkyDay, observer: Observer, profile: HorizonProfile) {
         var visible: [[Horizontal]] = []
@@ -37,6 +39,7 @@ struct TerrainDay {
         self.hidden = hidden
         let events = try? terrainEvents(observer: observer, profile: profile, startUtc: day.start, endUtc: day.end)
         let time = { (t: Double) in PlaceTime.time(t, day.timeZone) }
+        crossings = events?.crossings.map(\.unixUtc) ?? []
         switch events?.kind {
         case nil: summary = ""
         case .polarDay: summary = "Above the terrain all day"
