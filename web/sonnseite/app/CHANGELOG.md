@@ -6,6 +6,8 @@ same as in `core/CHANGELOG.md`.
 
 ## Unreleased
 
+## 0.5.0 - 2026-12-20
+
 - A new design. The sky fills the screen, with a small set of buttons: the place, the compass, and
   the camera. The answer is at the mark in the middle of the screen: the time when the sun gets
   there. The time is the shape of the day at the bottom, and the user drags it. A pull up on this
