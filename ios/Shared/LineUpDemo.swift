@@ -2,7 +2,8 @@ import Almucantar
 import SwiftUI
 
 /// A fixed scene of the alignment for a debug build on the simulator, which has no sensors and no camera:
-/// the launch argument `-LineUpDemo <scene>` (`aim`, `hold`, `sun`, `cloud`, `star`, `tap`, `landmark`, or `ridge`). The
+/// the launch argument `-LineUpDemo <scene>` (`aim`, `hold`, `sun`, `cloud`, `star`, `tap`, `landmark`, `ridge`, or
+/// `live`). `live` is `sun` with 60 orientations per second, as on a phone, and the UI test needs its lock. The
 /// heading is 11° off, and a drawn sky replaces the camera image. `tap` (a star) and `landmark` wait for the tap "It's
 /// in the ring". A release build always gives nil.
 struct LineUpDemo {
@@ -16,7 +17,7 @@ struct LineUpDemo {
         #if DEBUG
             switch UserDefaults.standard.string(forKey: "LineUpDemo") {
             case let name? where ["star", "tap"].contains(name): return LineUpDemo(name: name, unixUtc: 1_797_625_800)
-            case let name? where ["aim", "hold", "sun", "cloud", "landmark", "ridge"].contains(name):
+            case let name? where ["aim", "hold", "sun", "cloud", "landmark", "ridge", "live"].contains(name):
                 return LineUpDemo(name: name, unixUtc: 1_789_909_200)
             default: return nil
             }
@@ -55,7 +56,7 @@ struct LineUpDemo {
         motion.startDemo(
             deviceToFrame: SkyOrientation.upright(
                 azimuthDeg: at.azimuthDeg - Self.offsetDeg + beside, pitchDeg: name == "ridge" ? 8 : at.altitudeDeg),
-            headingSigmaDeg: 12)
+            headingSigmaDeg: 12, live: name == "live")
     }
 
     /// Where the camera finds the sun, or nil.

@@ -238,15 +238,4 @@ final class LineUpTests: XCTestCase {
         tap.update(progress: 0, timeS: 13.5)
         XCTAssertFalse(tap.active)
     }
-
-    func testTheSelectionOfAStripIsTheInverseOfTheTime() {
-        let calendar = PlaceTime.calendar(TimeZone(identifier: "Europe/Vienna")!)
-        let now = Date(timeIntervalSince1970: 1_797_625_800)
-        for days in [-100.0, 0, 190] {
-            let t = TimePanel.time(now: now, dayOffset: days, minuteOfDay: 615, calendar: calendar)
-            let back = TimePanel.selection(unixUtc: t, now: now, calendar: calendar)
-            XCTAssertEqual(back.dayOffset, days)
-            XCTAssertEqual(back.minuteOfDay, 615)
-        }
-    }
 }

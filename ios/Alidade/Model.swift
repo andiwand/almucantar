@@ -46,6 +46,8 @@ final class Model {
     var wherever = false { didSet { save() } }
     /// The spot is the location of the device, so the sentence says "where I am".
     var spotIsHere = false { didSet { save() } }
+    /// The app can look where the phone is. If not, "where I am" is only an old place, so the sentence has its name.
+    private(set) var followsPhone = false
     /// The days of a plan over the horizon: from a time (nil for now), and how many.
     var startUtc: Double?
     var days = 14
@@ -61,8 +63,10 @@ final class Model {
     private(set) var favoriteShots: [Shot] = []
     /// False until `load` has read the favorites, so a change cannot overwrite them.
     private var favoritesLoaded = false
+    private var loaded = false
     /// The bands of the horizons that are ready, by the key of the place.
     private var progress: [String: Int] = [:]
+    @ObservationIgnored private let device = DeviceLocation()
     @ObservationIgnored private var horizons: [String: Task<Horizon, Never>] = [:]
 
     /// The demo mode of the store screenshots has a fixed time, and does not read or write the choices.
@@ -109,6 +113,7 @@ final class Model {
             overHorizon = choices.overHorizon ?? (what != .subject)
             wherever = choices.wherever ?? false
             spotIsHere = choices.spotIsHere ?? false
+            followsPhone = device.allowed
         }
     }
 
@@ -141,6 +146,26 @@ final class Model {
         // The heights that were not available the last time (offline).
         await loadGround(\.landmark)
         await loadGround(\.spot)
+        loaded = true
+        await followDevice()
+    }
+
+    /// "Where I am" follows the phone: after a start at another place, the spot is there. It never asks.
+    func followDevice() async {
+        guard scene == nil, loaded else { return }
+        await followDevice(allowed: device.allowed) { await self.device.findIfAllowed() }
+    }
+
+    func followDevice(allowed: Bool, find: () async -> Here?) async {
+        followsPhone = allowed
+        guard allowed, spotIsHere, let last = spot?.observer else { return }
+        let found = await find()
+        // The user can choose another place during the search.
+        guard spotIsHere, spot?.observer == last else { return }
+        followsPhone = found != nil
+        guard let phone = found, !phone.isAt(last) else { return }
+        spot = Point(phone.observer, name: nameNear(phone.observer))
+        Task { await loadGround(\.spot) }
     }
 
     // MARK: - The plan
@@ -178,6 +203,7 @@ final class Model {
     func setSpot(_ at: Observer, name: String? = nil, here: Bool = false) {
         spot = Point(at, name: name ?? nameNear(at))
         spotIsHere = here
+        if here { followsPhone = true }
         wherever = false
         Task { await loadGround(\.spot) }
     }
@@ -296,13 +322,11 @@ final class DeviceLocation: NSObject, CLLocationManagerDelegate {
         }
     }
 
+    /// The user allowed the location before.
+    var allowed: Bool { [.authorizedWhenInUse, .authorizedAlways].contains(manager.authorizationStatus) }
+
     /// The location without a question: nil if the user did not allow it before.
-    func findIfAllowed() async -> Here? {
-        switch manager.authorizationStatus {
-        case .authorizedWhenInUse, .authorizedAlways: await find()
-        default: nil
-        }
-    }
+    func findIfAllowed() async -> Here? { allowed ? await find() : nil }
 
     private func request() {
         switch manager.authorizationStatus {

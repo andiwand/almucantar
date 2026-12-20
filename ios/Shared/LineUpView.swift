@@ -41,8 +41,9 @@ struct LineUpView: SwiftUI.View {
     @State private var result: LineUpText.Result?
     @State private var locks = 0
 
-    /// The frames of the hold: 30 per second are enough for the mean, also if the sensors are faster.
-    private let frames = Timer.publish(every: 1 / 30.0, on: .main, in: .common).autoconnect()
+    /// The frames of the hold: 30 per second are enough for the mean, also if the sensors are faster. It is a state,
+    /// because the screen below makes this view again for each motion of the phone, and a new timer would never fire.
+    @State private var frames = Timer.publish(every: 1 / 30.0, on: .main, in: .common).autoconnect()
     private static let yellow = SkyColors.yellow
     private static let blue = Color(red: 0.498, green: 0.847, blue: 1)
 
@@ -84,6 +85,7 @@ struct LineUpView: SwiftUI.View {
                 picking = false
                 if let picked { pick(picked) }
             }
+            .nestedRedLight()
         }
     }
 
@@ -115,11 +117,9 @@ struct LineUpView: SwiftUI.View {
             }
             if !compact { card }
             if !cameraAllowed && !locked {
-                Link("Allow the camera in Settings", destination: URL(string: UIApplication.openSettingsURLString)!)
-                    .font(.callout.weight(.semibold))
-                    .padding(.horizontal, 16).frame(minHeight: 44)
-                    .skyGlass()
+                OpenSettings(title: "Allow the camera in Settings")
             }
+            if !hasPlace && location.denied { OpenSettings(title: "Allow the location in Settings") }
             Spacer(minLength: 0)
             buttons
         }

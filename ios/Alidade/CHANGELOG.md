@@ -23,6 +23,11 @@ The changes in the iOS app Alidade that a user notices. Each release has the tag
 - The favorites are now the kept shots and places, behind the bookmark.
 - The first start asks one question: where you are. The app asks for your location only after the tap.
 - The app has the colors of the evening.
+- If the camera or your location is not allowed, the app has a link to the settings, and the drawn sky stays.
+- A new alignment corrects a wrong one fully, and the heading stays there.
+- "Where I am" follows your phone: the app looks again when you come back to it. If it cannot look, the sentence has the
+  name of the place.
+- The map of the spot says when your location is not found.
 
 ## 0.1.0 - 2026-12-03
 

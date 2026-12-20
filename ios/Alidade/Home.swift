@@ -133,7 +133,7 @@ struct Sentence: SwiftUI.View {
 
     private var text: AttributedString {
         let place = model.wherever && model.what == .subject
-            ? "wherever it works" : model.spotIsHere ? "where I am" : model.spot.map { $0.name.isEmpty ? "my spot" : $0.name } ?? "a place"
+            ? "wherever it works" : model.spotIsHere && model.followsPhone ? "where I am" : model.spot.map { $0.name.isEmpty ? "my spot" : $0.name } ?? "a place"
         let from = plain(" from ") + word(place, .place)
         if model.what == .eclipse { return plain("The next ") + word("eclipses", .what) + from + plain(".") }
         var text = AttributedString()

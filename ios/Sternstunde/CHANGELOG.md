@@ -21,6 +21,10 @@ the tag `sternstunde-ios-vX.Y.Z`. The rules are the same as in `core/CHANGELOG.m
 - The first start asks one question: where you are. The app asks for your location only after the tap.
 - The place and the settings are on one sheet, in the colors of the app. At night, the red light is the first switch, and the app offers it
   one time when it is fully dark. The red light also covers the sheets.
+- If the camera or your location is not allowed, the app has a link to the settings, and the drawn sky stays.
+- The red light also covers the maps.
+- A new alignment corrects a wrong one fully, and the heading stays there.
+- A day that you choose stays the same day when midnight passes.
 
 ## 0.2.0 - 2026-12-06
 

@@ -163,6 +163,53 @@ final class AimHoldTests: XCTestCase {
     }
 
     @MainActor
+    func testAHoldCorrectsAWrongLockFully() {
+        let motion = MotionTracker()
+        motion.lock(HeadingMeasurement(offsetDeg: 30, varianceDeg2: 0.25))
+        XCTAssertEqual(motion.sigmaDeg, 0.5, accuracy: 0.05)
+        let wrong = motion.estimate
+        motion.lock(HeadingMeasurement(offsetDeg: 0, varianceDeg2: 0.25))
+        XCTAssertEqual(AimHold.wrap180(motion.estimate.offsetDeg), 0, accuracy: 0.5)
+        XCTAssertEqual(motion.sigmaDeg, 0.5, accuracy: 0.05)
+        motion.undoLock()
+        XCTAssertEqual(motion.estimate.offsetDeg, wrong.offsetDeg, accuracy: 1e-9)
+        XCTAssertEqual(motion.sigmaDeg, wrong.varianceDeg2.squareRoot(), accuracy: 1e-9)
+    }
+
+    /// A wrong lock also teaches the filter a wrong bias. After the correction, the bias must not pull the heading back.
+    @MainActor
+    func testTheHeadingStaysAfterTheCorrectionOfAWrongLock() throws {
+        let motion = MotionTracker()
+        let utc = 1_797_625_800.0
+        // The phone is still, the frame has north at 0°, and the field is the true one: 21 µT to magnetic north, 44 µT down.
+        let q = SkyOrientation.upright(azimuthDeg: 189, pitchDeg: 30)
+        let declination = try magneticDeclinationDeg(observer: motion.observer, unixUtc: utc) * .pi / 180
+        let f = MotionTracker.rotate(
+            Almucantar.Quaternion(w: q.w, x: -q.x, y: -q.y, z: -q.z), (21 * sin(declination), 21 * cos(declination), -44))
+        func hold(stillFor seconds: Int) -> Double {
+            var worst = 0.0
+            for _ in 0..<seconds {
+                motion.addField(Vector3(x: f.x, y: f.y, z: f.z), deviceToFrame: q, unixUtc: utc, dtS: 1)
+                worst = max(worst, abs(AimHold.wrap180(motion.estimate.offsetDeg)))
+            }
+            return worst
+        }
+        motion.lock(HeadingMeasurement(offsetDeg: 30, varianceDeg2: 0.25))
+        XCTAssertGreaterThan(hold(stillFor: 60), 20, "the lock is wrong, and the filter believes it")
+        motion.lock(HeadingMeasurement(offsetDeg: 0, varianceDeg2: 0.25))
+        XCTAssertEqual(AimHold.wrap180(motion.estimate.offsetDeg), 0, accuracy: 0.5)
+        XCTAssertLessThan(hold(stillFor: 600), 1)
+    }
+
+    @MainActor
+    func testTwoHoldsThatAgreeGiveTheirMean() {
+        let motion = MotionTracker()
+        motion.lock(HeadingMeasurement(offsetDeg: 1, varianceDeg2: 0.25))
+        motion.lock(HeadingMeasurement(offsetDeg: 0, varianceDeg2: 0.25))
+        XCTAssertEqual(motion.estimate.offsetDeg, 0.5, accuracy: 0.05)
+    }
+
+    @MainActor
     func testUndoPutsTheHeadingBack() {
         let motion = MotionTracker()
         motion.startDemo(

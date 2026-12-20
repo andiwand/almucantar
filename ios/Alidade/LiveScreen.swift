@@ -25,6 +25,7 @@ struct LiveScreen: SwiftUI.View {
     @State private var horizon: Horizon?
     @State private var terrain: [[Horizontal]] = []
     @State private var cameraOn = false
+    @State private var cameraDenied = false
     @State private var camera: Almucantar.Camera?
     @State private var device = DeviceLocation()
     @State private var here: Here?
@@ -56,7 +57,7 @@ struct LiveScreen: SwiftUI.View {
     /// True if the clock is in the path of the shot.
     static func follows(_ now: Double, _ shot: Shot) -> Bool { (shot.pathStartUtc...shot.pathEndUtc).contains(now) }
 
-    private let timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
+    @State private var timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
     var body: some SwiftUI.View {
         let t = chosen ?? now
@@ -201,6 +202,7 @@ struct LiveScreen: SwiftUI.View {
                     }
                 }
             }
+            CameraDenied(shown: $cameraDenied)
             Spacer(minLength: 0)
             dock(t)
                 .frame(maxWidth: heightClass == .compact ? 360 : 520)
@@ -228,7 +230,7 @@ struct LiveScreen: SwiftUI.View {
                         .background(Capsule().fill(Shade.apricot))
                         .buttonStyle(.plain)
                 }
-                RoundButton(symbol: "camera", label: "Camera", selected: cameraOn, selectedColor: Shade.apricot) { cameraOn.toggle() }
+                CameraButton(on: $cameraOn, denied: $cameraDenied, selectedColor: Shade.apricot)
             }
             ShotStrip(
                 shot: shot, timeZone: zone,

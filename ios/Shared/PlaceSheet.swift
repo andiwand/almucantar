@@ -74,7 +74,7 @@ struct PlaceSheet<First: SwiftUI.View, Switches: SwiftUI.View, More: SwiftUI.Vie
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
         .preferredColorScheme(.dark)
-        .fullScreenCover(item: $map) { PlacePanel(location: location, kept: kept, startsWithSearch: $0 == .search) }
+        .fullScreenCover(item: $map) { PlacePanel(location: location, kept: kept, startsWithSearch: $0 == .search).nestedRedLight() }
     }
 
     private func row(_ title: String, _ symbol: String, action: @escaping () -> Void) -> some SwiftUI.View {

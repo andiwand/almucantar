@@ -9,23 +9,24 @@ final class YearAtMarkTests: XCTestCase {
     /// 20 December 2026, 12:00 in Vienna.
     private let now = 1_797_764_400.0
 
-    private func year(_ azimuth: Double, _ altitude: Double, dates: [Double] = []) -> YearAtMark {
+    private func year(_ azimuth: Double, _ altitude: Double) -> YearAtMark {
         YearAtMark.compute(
-            observer: vienna, mark: Horizontal(azimuthDeg: azimuth, altitudeDeg: altitude), dates: dates, now: now, timeZone: zone)
+            observer: vienna, mark: Horizontal(azimuthDeg: azimuth, altitudeDeg: altitude), now: now, timeZone: zone)
     }
 
     private func utc(_ year: Int, _ month: Int, _ day: Int) -> Double {
         PlaceTime.calendar(zone).date(from: DateComponents(year: year, month: month, day: day, hour: 13))!.timeIntervalSince1970
     }
 
-    func testTheSummerIsBetweenTheTwoDates() {
-        let y = year(180, 41.8, dates: [utc(2027, 9, 23), utc(2027, 3, 21)])
+    func testTheSummerIsBetweenTheTwoDates() throws {
+        let y = year(180, 41.8)
+        // The dates are the ones of this mark: about the two equinoxes, the next one first.
+        XCTAssertEqual(y.dates.count, 2)
+        XCTAssertEqual(try XCTUnwrap(y.dates.first), utc(2027, 3, 21), accuracy: 2 * 86400)
+        XCTAssertEqual(try XCTUnwrap(y.dates.last), utc(2027, 9, 23), accuracy: 2 * 86400)
         XCTAssertEqual(y.altitudes.count, 122)
         XCTAssertEqual(y.altitudes.compactMap { $0 }.max()!, 65.2, accuracy: 0.3)
         XCTAssertTrue(y.answer.hasPrefix("The sun is above your mark from "), y.answer)
-        XCTAssertLessThan(
-            y.answer.range(of: "21")!.lowerBound, y.answer.range(of: "23")!.lowerBound, "the spring comes first: " + y.answer)
-        XCTAssertEqual(y.dates.map(y.buttonTitle), [utc(2027, 3, 21), utc(2027, 9, 23)].map { y.buttonTitle($0) })
         XCTAssertTrue(y.buttonTitle(utc(2027, 3, 21)).hasPrefix("Show "), y.buttonTitle(utc(2027, 3, 21)))
     }
 
@@ -59,6 +60,9 @@ final class YearAtMarkTests: XCTestCase {
         }
         XCTAssertEqual(text(sun, 15, 41), "about 11:50|41 min either way")
         XCTAssertEqual(text(sun, 15, 200), "about 11:50|the compass is too rough")
+        // Behind the mountains, the error of the time says nothing.
+        let hidden = MarkText(sun, mark: Horizontal(azimuthDeg: 180, altitudeDeg: 15), timeZone: zone, roughMinutes: 41, terrainDeg: 25)
+        XCTAssertEqual(hidden.title + "|" + hidden.detail, "about 11:50|sun behind the mountains")
         XCTAssertEqual(text(nil, 15), "No sun here|on this day")
         XCTAssertEqual(text(nil, nil), "Aim lower|at a place that the sun can reach")
     }

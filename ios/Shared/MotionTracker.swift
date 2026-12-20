@@ -1,3 +1,4 @@
+import Combine
 import CoreMotion
 import Foundation
 import Almucantar
@@ -56,15 +57,19 @@ final class MotionTracker: ObservableObject {
     func stop() { manager.stopDeviceMotionUpdates() }
 
     /// The demo mode of the store screenshots: a fixed orientation and a fixed heading, without
-    /// sensors.
-    func startDemo(deviceToFrame q: Almucantar.Quaternion, headingSigmaDeg: Double) {
+    /// sensors. With `live`, it publishes the orientation 60 times per second, as the sensors do.
+    func startDemo(deviceToFrame q: Almucantar.Quaternion, headingSigmaDeg: Double, live: Bool = false) {
         available = true
         deviceToFrame = q
         estimate = HeadingEstimate(offsetDeg: 0, varianceDeg2: headingSigmaDeg * headingSigmaDeg)
         glide.jump(estimate.offsetDeg)
         shownOffsetDeg = glide.offsetDeg
         updateTrust()
+        guard live else { return }
+        demoTimer = Timer.publish(every: 1 / 60.0, on: .main, in: .common).autoconnect().sink { [weak self] _ in self?.deviceToFrame = q }
     }
+
+    private var demoTimer: AnyCancellable?
 
     /// The error that is left in a field that the OS calibrated, in µT.
     private static let calibratedBiasSigmaUt = 5.0
@@ -99,14 +104,36 @@ final class MotionTracker: ObservableObject {
         if rough != trust.rough { rough = trust.rough }
     }
 
+    /// A heading that differs from the measurement of the user by more than this many combined errors is wrong.
+    private static let wrongAfterSigmas = 3.0
+
+    /// Combines a measurement of the user with the heading. After a wrong heading, the filter starts again: it also
+    /// learned a wrong bias of the magnetometer, which would pull the heading back in the next minutes.
     func apply(_ measurement: HeadingMeasurement) {
-        guard let start = startedFilter(), let updated = try? headingFilterUpdate(predicted(start), measurement)
-        else { return }
+        guard let start = startedFilter() else { return }
+        var f = predicted(start)
+        let combined = (f.varianceDeg2 + measurement.varianceDeg2).squareRoot()
+        if abs(AimHold.wrap180(measurement.offsetDeg - f.offsetDeg)) > Self.wrongAfterSigmas * combined, let fresh = Self.freshFilter() {
+            f = fresh
+        }
+        guard let updated = try? headingFilterUpdate(f, measurement) else { return }
         set(updated)
     }
 
-    private func startedFilter() -> HeadingFilter? {
-        filter ?? (try? headingFilterStart(biasUt: Vector3(x: 0, y: 0, z: 0), biasSigmaUt: Self.calibratedBiasSigmaUt))
+    private func startedFilter() -> HeadingFilter? { filter ?? Self.freshFilter() }
+
+    private static func freshFilter() -> HeadingFilter? {
+        try? headingFilterStart(biasUt: Vector3(x: 0, y: 0, z: 0), biasSigmaUt: calibratedBiasSigmaUt)
+    }
+
+    /// A sample of the magnetometer `dtS` seconds after the last step of the filter.
+    func addField(_ fieldUt: Vector3, deviceToFrame q: Almucantar.Quaternion, unixUtc: Double, dtS: Double = 0) {
+        pendingDtS += dtS
+        guard let start = startedFilter(),
+            let updated = try? headingFilterUpdateMagnetometer(
+                predicted(start), deviceToFrame: q, fieldUt: fieldUt, observer: observer, unixUtc: unixUtc)
+        else { return }
+        set(updated)
     }
 
     private func predicted(_ f: HeadingFilter) -> HeadingFilter {
@@ -145,17 +172,11 @@ final class MotionTracker: ObservableObject {
 
         // The disturbance model of the filter assumes about one sample per second.
         let field = motion.magneticField
-        if field.accuracy != .uncalibrated, motion.timestamp - lastMagnetometerUpdate >= 1,
-            let start = startedFilter()
-        {
+        if field.accuracy != .uncalibrated, motion.timestamp - lastMagnetometerUpdate >= 1 {
             lastMagnetometerUpdate = motion.timestamp
-            let f = Vector3(x: field.field.x, y: field.field.y, z: field.field.z)
-            if let updated = try? headingFilterUpdateMagnetometer(
-                predicted(start), deviceToFrame: q, fieldUt: f, observer: observer,
+            addField(
+                Vector3(x: field.field.x, y: field.field.y, z: field.field.z), deviceToFrame: q,
                 unixUtc: Date().timeIntervalSince1970)
-            {
-                set(updated)
-            }
         }
 
         // Until the filter has a first offset, the view shows the offset 0 of the frame.

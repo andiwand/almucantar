@@ -143,12 +143,12 @@ struct LandmarkScreen: SwiftUI.View {
 struct SpotScreen: SwiftUI.View {
     @Environment(Model.self) private var model
     @State private var position = MapCameraPosition.automatic
-    @State private var hint = "Tap the map, or use your location."
+    @State private var failed = false
     @State private var device = DeviceLocation()
 
     var body: some SwiftUI.View {
         let s = model.spot
-        MapPage(position: $position, onTap: { at, _ in model.setSpot(at) }) {
+        MapPage(position: $position, onTap: { at, _ in choose(at) }) {
             if model.what == .subject, let l = model.landmark { LandmarkMark(at: l.observer) }
             if let s { SpotMark(at: s.observer) }
         } card: {
@@ -161,7 +161,7 @@ struct SpotScreen: SwiftUI.View {
                 ChipRow {
                     ForEach(model.favoritePlaces, id: \.key) { p in
                         Chip(text: p.name.isEmpty ? "A place" : p.name, active: p.key == s?.key) {
-                            model.setSpot(p.observer, name: p.name)
+                            choose(p.observer, name: p.name)
                             position = .at(p.observer, widthM: 10_000)
                         }
                     }
@@ -169,7 +169,8 @@ struct SpotScreen: SwiftUI.View {
             }
             Muted(
                 s.map { p in (p.groundM.map { String(format: "%.0f m high. ", $0) } ?? "The height is not loaded yet. ") + place(p.observer) }
-                    ?? hint, .footnote)
+                    ?? "Tap the map, or use your location.", .footnote)
+            if failed { Text("No location. Tap the map.").font(.callout).foregroundStyle(Shade.apricot) }
             ViewThatFits(in: .horizontal) {
                 HStack { otherPlaces }
                 VStack { otherPlaces }
@@ -185,15 +186,20 @@ struct SpotScreen: SwiftUI.View {
         }
     }
 
+    private func choose(_ at: Observer, name: String? = nil) {
+        failed = false
+        model.setSpot(at, name: name)
+    }
+
     @ViewBuilder
     private var otherPlaces: some SwiftUI.View {
         Button("Where I am", systemImage: "location") {
             Task {
-                if let here = await device.find() {
+                let found = await device.find()
+                failed = found == nil
+                if let here = found {
                     position = .at(here.observer, widthM: 10_000)
                     model.setSpot(here.observer, here: true)
-                } else {
-                    hint = "No location. Tap the map."
                 }
             }
         }

@@ -48,7 +48,8 @@ struct MapPicker: SwiftUI.View {
                     Text("Tap a landmark that you can see from where you are, for example a tower.")
                 }
                 HStack {
-                    Button("Cancel") { onDone(nil) }.buttonStyle(.bordered)
+                    // Not blue: blue is black under the red light.
+                    Button("Cancel") { onDone(nil) }.buttonStyle(.bordered).tint(.primary)
                     Button("Aim at it") { onDone(picked) }
                         .buttonStyle(.borderedProminent)
                         .disabled(picked.map { Geo.distanceM(from: observer, to: $0) < 50 } ?? true)

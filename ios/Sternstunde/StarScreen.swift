@@ -29,14 +29,14 @@ struct StarScreen: SwiftUI.View {
     @AppStorage(StarSettings.redOffered) private var redOffered = false
     // The demo mode of the store screenshots sets the time, the selected object, and the red light.
     @State private var now = ScreenshotMode.scene?.date ?? Date()
-    @State private var dayOffset = 0.0
-    @State private var minuteOfDay: Double?
+    @State private var chosen = ChosenTime()
     @State private var cardOpen = ScreenshotMode.scene?.selected != nil
     @State private var showPlace = false
     @State private var showMap = false
     @State private var showFind = false
     @State private var liningUp = false
     @State private var cameraOn = false
+    @State private var cameraDenied = false
     @State private var camera: Almucantar.Camera?
     /// The old alignment with a tap, from the settings.
     @State private var aligning = false
@@ -59,6 +59,8 @@ struct StarScreen: SwiftUI.View {
     @State private var dragStart: (azimuth: Double, pitch: Double)?
     @State private var lastTap: (time: Date, at: CGPoint)?
     @State private var skyCache = SkyCache()
+    /// The alignment shows the sky of now, and this screen the one of the chosen time. A cache has only one sky.
+    @State private var lineUpCache = SkyCache()
     @State private var hits = HitList()
     @State private var nights = NightCache()
     @Environment(\.verticalSizeClass) private var heightClass
@@ -81,14 +83,13 @@ struct StarScreen: SwiftUI.View {
 
     /// The calendar in the time zone of the place. All days and times of the screen use it.
     private var calendar: Calendar { PlaceTime.calendar(location.timeZone) }
-    private let timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
+    @State private var timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
     /// The ring looks at the objects of the last frame 10 times per second.
-    private let ringTimer = Timer.publish(every: 0.1, on: .main, in: .common).autoconnect()
+    @State private var ringTimer = Timer.publish(every: 0.1, on: .main, in: .common).autoconnect()
 
     /// The object that the dock shows.
     private var focus: Target? { pinned ?? ring.target }
     private var hasSensors: Bool { motion.available && motion.deviceToFrame != nil }
-    private var isNow: Bool { dayOffset == 0 && minuteOfDay == nil }
     private var compact: Bool { heightClass == .compact }
     private var firstStart: Bool { !location.hasPlace && !Self.demo }
     private var redOn: Bool { ScreenshotMode.scene?.red ?? red }
@@ -100,7 +101,7 @@ struct StarScreen: SwiftUI.View {
             let size = CGSize(
                 width: geometry.size.width + insets.leading + insets.trailing,
                 height: geometry.size.height + insets.top + insets.bottom)
-            let time = TimePanel.time(now: now, dayOffset: dayOffset, minuteOfDay: minuteOfDay, calendar: calendar)
+            let time = chosen.time(now: now, calendar: calendar)
             // The sky changes slowly: the stars move 0.004° in a second, so it is calculated once per
             // second (a few milliseconds), and each frame only projects it.
             let sky = skyCache.sky(data: stars, milkyWay: Self.milkyWay, unixUtc: time, observer: location.observer)
@@ -731,7 +732,7 @@ struct StarScreen: SwiftUI.View {
 
     /// The bright stars and the constellation lines over the camera image of the alignment.
     private func drawLineUpSky(_ context: inout GraphicsContext, _ view: Almucantar.View, _ unixUtc: Double) {
-        guard let sky = skyCache.sky(data: stars, milkyWay: Self.milkyWay, unixUtc: unixUtc, observer: location.observer),
+        guard let sky = lineUpCache.sky(data: stars, milkyWay: Self.milkyWay, unixUtc: unixUtc, observer: location.observer),
             sky.sun.altitudeDeg < LineUpTargets.starMaxSunAltitudeDeg, let points = try? projectPoints(view, sky.stars)
         else { return }
         var lines = Path()
@@ -764,6 +765,7 @@ struct StarScreen: SwiftUI.View {
                 }
             }
             if let message { note(message) }
+            CameraDenied(shown: $cameraDenied)
             Spacer(minLength: 0)
             Group {
                 if !Self.demo && !red && !redOffered && sky.sun.altitudeDeg < Self.darkSunDeg { redOffer }
@@ -824,14 +826,14 @@ struct StarScreen: SwiftUI.View {
                 .accessibilityIdentifier("focus")
                 Spacer(minLength: 0)
                 RoundButton(symbol: "magnifyingglass", label: "Find") { showFind = true }
-                RoundButton(symbol: "camera", label: "Camera", selected: cameraOn) { cameraOn.toggle() }
+                CameraButton(on: $cameraOn, denied: $cameraDenied)
             }
-            if !isNow {
+            if !chosen.isNow {
                 HStack {
                     Text(PlaceTime.dayAndTime(sky.unixUtc, location.timeZone)).font(.subheadline.weight(.semibold)).monospacedDigit()
                     Spacer()
                     Button("Now") {
-                        withAnimation { (dayOffset, minuteOfDay) = (0, nil) }
+                        withAnimation { chosen = ChosenTime() }
                     }
                     .font(.subheadline.weight(.bold))
                     .foregroundStyle(SkyColors.glass)
@@ -940,16 +942,11 @@ struct StarScreen: SwiftUI.View {
 
     /// Another day at the same time of the day.
     private func selectDay(_ unixUtc: Double) {
-        let chosen = TimePanel.selection(unixUtc: unixUtc + 43200, now: now, calendar: calendar)
-        let limit = Double(YearCurve.halfDays)
-        dayOffset = min(limit, max(-limit, chosen.dayOffset))
+        chosen.selectDay(unixUtc, now: now, calendar: calendar, limitDays: YearCurve.halfDays)
     }
 
     /// Shows a time of the sky.
-    private func select(_ unixUtc: Double) {
-        let chosen = TimePanel.selection(unixUtc: unixUtc, now: now, calendar: calendar)
-        (dayOffset, minuteOfDay) = (chosen.dayOffset, chosen.minuteOfDay)
-    }
+    private func select(_ unixUtc: Double) { chosen = ChosenTime(unixUtc, calendar: calendar) }
 
     // MARK: - The place sheet
 
@@ -980,20 +977,11 @@ struct StarScreen: SwiftUI.View {
                 showPlace = false
                 message = nil
                 // The alignment needs the sky of now, because the user points at the real sky.
-                (dayOffset, minuteOfDay) = (0, nil)
-                cameraOn = true
-                aligning = true
-            }
-        }
-    }
-}
-
-extension SwiftUI.View {
-    /// The red light: everything turns red, so the eyes stay adapted to the dark.
-    func redLight(_ on: Bool) -> some SwiftUI.View {
-        overlay {
-            if on {
-                Color(red: 1, green: 0.125, blue: 0.063).blendMode(.multiply).ignoresSafeArea().allowsHitTesting(false)
+                chosen = ChosenTime()
+                Task {
+                    await CameraButton.turnOn($cameraOn, denied: $cameraDenied)
+                    aligning = cameraOn
+                }
             }
         }
     }

@@ -55,6 +55,9 @@ final class LocationProvider: NSObject, ObservableObject, CLLocationManagerDeleg
     /// True from the tap on "Use my location" to its answer, also if the answer is the same one again.
     @Published private(set) var asking = false
 
+    /// The user said no to the location, so only the settings can change it.
+    var denied: Bool { [.denied, .restricted].contains(manager.authorizationStatus) }
+
     private let manager = CLLocationManager()
     private let defaults: UserDefaults
     /// False in a demo mode, and in an app that keeps its own places.

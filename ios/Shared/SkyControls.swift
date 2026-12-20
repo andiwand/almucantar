@@ -441,13 +441,39 @@ struct FirstStart: SwiftUI.View {
     }
 }
 
-/// The time of the sky views as the strips change it: now, or a time on the wall clock of the place.
-extension TimePanel {
-    /// The day offset and the minute of the day for `unixUtc`, the inverse of `time()`.
-    static func selection(unixUtc: Double, now: Date, calendar: Calendar) -> (dayOffset: Double, minuteOfDay: Double) {
-        let date = Date(timeIntervalSince1970: unixUtc)
-        let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: now), to: calendar.startOfDay(for: date)).day ?? 0
-        let clock = calendar.dateComponents([.hour, .minute], from: date)
-        return (Double(days), Double(clock.hour! * 60 + clock.minute!))
+/// A link to the settings of the app, after the user said no to a permission.
+struct OpenSettings: SwiftUI.View {
+    let title: String
+
+    var body: some SwiftUI.View {
+        Link(title, destination: URL(string: UIApplication.openSettingsURLString)!)
+            .font(.callout.weight(.semibold))
+            .padding(.horizontal, 16).frame(minHeight: 44)
+            .skyGlass()
     }
+}
+
+extension EnvironmentValues {
+    /// The red light is on. A screen that a red one opens needs its own cover.
+    @Entry var redLight = false
+}
+
+private struct NestedRedLight: ViewModifier {
+    @Environment(\.redLight) private var on
+    func body(content: Content) -> some SwiftUI.View { content.redLight(on) }
+}
+
+extension SwiftUI.View {
+    /// The red light: everything turns red, so the eyes stay adapted to the dark.
+    func redLight(_ on: Bool) -> some SwiftUI.View {
+        overlay {
+            if on {
+                Color(red: 1, green: 0.125, blue: 0.063).blendMode(.multiply).ignoresSafeArea().allowsHitTesting(false)
+            }
+        }
+        .environment(\.redLight, on)
+    }
+
+    /// The red light of the screen that opened this one.
+    func nestedRedLight() -> some SwiftUI.View { modifier(NestedRedLight()) }
 }

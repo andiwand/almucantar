@@ -20,6 +20,9 @@ The changes in the iOS app Sonnseite that a user notices. Each release has the t
   have a switch, and the terrain that you keep offline has its own page.
 - In landscape, the panel is in a corner on the side away from the sun. All panels follow the text size, and
   VoiceOver and a keyboard can move the strips.
+- If the camera or your location is not allowed, the app has a link to the settings, and the drawn sky stays.
+- A new alignment corrects a wrong one fully, and the heading stays there.
+- A day that you choose stays the same day when midnight passes.
 
 ## 0.3.0 - 2026-12-19
 

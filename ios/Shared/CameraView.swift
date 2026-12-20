@@ -166,3 +166,33 @@ struct ViewBlob: Equatable {
     var center: CGPoint
     var radius: CGFloat
 }
+
+/// The button of the camera. It asks for the permission. Without it, the drawn sky stays, and `denied` is true.
+struct CameraButton: SwiftUI.View {
+    @Binding var on: Bool
+    @Binding var denied: Bool
+    var selectedColor = Color.white
+
+    var body: some SwiftUI.View {
+        RoundButton(symbol: "camera", label: "Camera", selected: on, selectedColor: selectedColor) {
+            if on { on = false } else { Task { await Self.turnOn($on, denied: $denied) } }
+        }
+    }
+
+    static func turnOn(_ on: Binding<Bool>, denied: Binding<Bool>) async {
+        let allowed = await AVCaptureDevice.requestAccess(for: .video)
+        (on.wrappedValue, denied.wrappedValue) = (allowed, !allowed)
+    }
+}
+
+/// Says that the camera has no permission, with the way to the settings. It goes away after some seconds.
+struct CameraDenied: SwiftUI.View {
+    @Binding var shown: Bool
+
+    var body: some SwiftUI.View {
+        if shown {
+            OpenSettings(title: "Allow the camera in Settings")
+                .task { if (try? await Task.sleep(for: .seconds(10))) != nil { shown = false } }
+        }
+    }
+}

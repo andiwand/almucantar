@@ -193,6 +193,30 @@ final class PlanTests: XCTestCase {
     }
 
     @MainActor
+    func testWhereIAmFollowsThePhone() async throws {
+        let name = "AlidadeFollowTests"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        defaults.removePersistentDomain(forName: name)
+        let model = Model(defaults: defaults)
+        let home = ScreenshotScene.ridge.observer
+        func at(_ distanceM: Double) -> Here { Here(observer: destination(home, azimuthDeg: 90, distanceM: distanceM), accuracyM: 20) }
+        model.setSpot(home, here: true)
+        await model.followDevice(allowed: true) { at(100) }
+        XCTAssertEqual(model.spot?.observer, home, "the phone is still there")
+        await model.followDevice(allowed: true) { at(5000) }
+        XCTAssertEqual(model.spot?.observer, at(5000).observer)
+        XCTAssertTrue(model.spotIsHere)
+        await model.followDevice(allowed: true) { nil }
+        XCTAssertFalse(model.followsPhone)
+        await model.followDevice(allowed: false) { XCTFail("it must not look"); return nil }
+        XCTAssertFalse(model.followsPhone)
+        // A place that the user chose stays.
+        model.setSpot(home)
+        await model.followDevice(allowed: true) { at(5000) }
+        XCTAssertEqual(model.spot?.observer, home)
+    }
+
+    @MainActor
     func testTheLastWordOfTheUserWins() throws {
         let name = "AlidadeWordTests"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: name))

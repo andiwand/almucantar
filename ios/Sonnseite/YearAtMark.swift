@@ -18,7 +18,7 @@ struct YearAtMark: Sendable {
         "south-southwest", "southwest", "west-southwest", "west", "west-northwest", "northwest", "north-northwest",
     ]
 
-    static func compute(observer: Observer, mark: Horizontal, dates: [Double], now: Double, timeZone: TimeZone) -> YearAtMark {
+    static func compute(observer: Observer, mark: Horizontal, now: Double, timeZone: TimeZone) -> YearAtMark {
         let calendar = PlaceTime.calendar(timeZone)
         let year = calendar.component(.year, from: Date(timeIntervalSince1970: now))
         let first = calendar.date(from: DateComponents(year: year, month: 1, day: 1))!
@@ -27,7 +27,12 @@ struct YearAtMark: Sendable {
             return (try? findAzimuthTimes(observer: observer, azimuthDeg: mark.azimuthDeg, startUtc: start, endUtc: end))?
                 .map(\.sun.altitudeDeg).max()
         }
-        return YearAtMark(altitudes: altitudes, mark: mark, dates: dates.sorted(), timeZone: timeZone)
+        // The dates are the ones of this mark, so the search is here and not in the screen.
+        let today = calendar.startOfDay(for: Date(timeIntervalSince1970: now)).timeIntervalSince1970
+        let dates =
+            mark.altitudeDeg < 0
+            ? [] : (try? findDates(observer: observer, direction: mark, startUtc: today, endUtc: today + 365 * 86400)) ?? []
+        return YearAtMark(altitudes: altitudes, mark: mark, dates: dates.map(\.unixUtc).sorted(), timeZone: timeZone)
     }
 
     /// "Looking west-southwest, 20° up".
@@ -71,7 +76,6 @@ struct YearAtMark: Sendable {
 struct YearSheet: SwiftUI.View {
     let observer: Observer
     let mark: Horizontal
-    let dates: [Double]
     let now: Double
     let timeZone: TimeZone
     let onShow: (Double) -> Void
@@ -114,9 +118,9 @@ struct YearSheet: SwiftUI.View {
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
         .task {
-            let (observer, mark, dates, now, timeZone) = (observer, mark, dates, now, timeZone)
+            let (observer, mark, now, timeZone) = (observer, mark, now, timeZone)
             year = await Task.detached {
-                YearAtMark.compute(observer: observer, mark: mark, dates: dates, now: now, timeZone: timeZone)
+                YearAtMark.compute(observer: observer, mark: mark, now: now, timeZone: timeZone)
             }.value
         }
     }

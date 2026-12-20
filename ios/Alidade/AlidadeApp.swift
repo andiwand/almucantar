@@ -3,6 +3,7 @@ import SwiftUI
 @main
 struct AlidadeApp: App {
     @State private var model = Model(scene: ScreenshotMode.scene)
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
         WindowGroup {
@@ -18,6 +19,7 @@ struct AlidadeApp: App {
             .environment(\.glassColor, Shade.night)
             .preferredColorScheme(.dark)
             .task { await model.load() }
+            .onChange(of: scenePhase) { if scenePhase == .active { Task { await model.followDevice() } } }
         }
     }
 

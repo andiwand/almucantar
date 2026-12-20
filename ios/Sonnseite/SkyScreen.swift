@@ -165,10 +165,10 @@ struct SkyScreen: SwiftUI.View {
     @State private var terrainDayCache = TerrainDayCache()
     // The demo mode of the store screenshots sets the time, the dock, and the drawn sky.
     @State private var now = ScreenshotMode.scene?.date ?? Date()
-    @State private var dayOffset = 0.0
-    @State private var minuteOfDay: Double?
+    @State private var chosen = ChosenTime()
     @State private var yearOpen = ScreenshotMode.scene?.showTime ?? false
     @State private var cameraOn = ScreenshotMode.scene != nil
+    @State private var cameraDenied = false
     @State private var camera: Almucantar.Camera?
     @State private var liningUp = false
     @State private var showPlace = false
@@ -183,9 +183,6 @@ struct SkyScreen: SwiftUI.View {
     @State private var dragAzimuth = 180.0
     @State private var dragPitch = 20.0
     @State private var dragStart: (azimuth: Double, pitch: Double)?
-    @State private var dates: [TimeMatch] = []
-    /// The search for the dates of the mark finished at least once. The demo mode is ready then.
-    @State private var datesSearched = false
     /// In landscape, the dock is on the side away from the sun.
     @State private var dockOnRight = false
     @Environment(\.verticalSizeClass) private var heightClass
@@ -200,7 +197,7 @@ struct SkyScreen: SwiftUI.View {
     private static let demo = ScreenshotMode.scene != nil || LineUpDemo.current != nil
     /// The calendar in the time zone of the place. All days and times of the screen use it.
     private var calendar: Calendar { PlaceTime.calendar(location.timeZone) }
-    private let timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
+    @State private var timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
     private static let maxMarkAltitude = 75.0
     /// The angular error of a tap on the sun or the moon (both have a diameter of 0.5°).
     private static let bodyTapSigmaDeg = 0.5
@@ -211,7 +208,6 @@ struct SkyScreen: SwiftUI.View {
 
     private var hasSensors: Bool { motion.available && motion.deviceToFrame != nil }
     private var rough: Bool { hasSensors && motion.rough }
-    private var isNow: Bool { dayOffset == 0 && minuteOfDay == nil }
     private var compact: Bool { heightClass == .compact }
 
     /// What one frame shows.
@@ -230,9 +226,8 @@ struct SkyScreen: SwiftUI.View {
 
     private func frame(_ size: CGSize) -> Frame {
         let observer = location.observer
-        let selected = calendar.date(byAdding: .day, value: Int(dayOffset), to: now)!
-        let day = dayCache.day(observer: observer, date: selected, calendar: calendar)
-        let time = TimePanel.time(now: now, dayOffset: dayOffset, minuteOfDay: minuteOfDay, calendar: calendar)
+        let day = dayCache.day(observer: observer, date: chosen.date(now: now, calendar: calendar), calendar: calendar)
+        let time = chosen.time(now: now, calendar: calendar)
         let view = makeView(size: size)
         let center = try? unproject(view, ScreenPoint(x: view.camera.cx, y: view.camera.cy))
         let mark = center.flatMap { abs($0.altitudeDeg) <= Self.maxMarkAltitude ? $0 : nil }
@@ -269,7 +264,6 @@ struct SkyScreen: SwiftUI.View {
                 readyMark
             }
             .onReceive(timer) { _ in placeDock(frame) }
-            .task(id: frame.mark.map { markKey($0) } ?? "") { await searchDates(center: frame.mark) }
             .fullScreenCover(isPresented: $liningUp) {
                 LineUpView(
                     motion: motion, location: location, terrain: terrain,
@@ -300,17 +294,13 @@ struct SkyScreen: SwiftUI.View {
         }
         .sheet(item: $yearMark) { mark in
             YearSheet(
-                observer: location.observer, mark: mark.direction, dates: dates.map(\.unixUtc), now: now.timeIntervalSince1970,
-                timeZone: location.timeZone, onShow: select)
+                observer: location.observer, mark: mark.direction, now: now.timeIntervalSince1970, timeZone: location.timeZone,
+                onShow: select)
         }
         .fullScreenCover(isPresented: $showMap) { PlacePanel(location: location, kept: kept) }
     }
 
     private var firstStart: Bool { !location.hasPlace && !Self.demo }
-
-    private func markKey(_ d: Horizontal) -> String {
-        "\(Int(d.azimuthDeg * 2)):\(Int(d.altitudeDeg * 2)):\(location.observer):\(location.timeZone.identifier)"
-    }
 
     private func start() {
         if let scene = ScreenshotMode.scene {
@@ -343,10 +333,7 @@ struct SkyScreen: SwiftUI.View {
     }
 
     /// Shows a time of the sky.
-    private func select(_ unixUtc: Double) {
-        let chosen = TimePanel.selection(unixUtc: unixUtc, now: now, calendar: calendar)
-        (dayOffset, minuteOfDay) = (chosen.dayOffset, chosen.minuteOfDay)
-    }
+    private func select(_ unixUtc: Double) { chosen = ChosenTime(unixUtc, calendar: calendar) }
 
     // MARK: - The frame
 
@@ -395,6 +382,7 @@ struct SkyScreen: SwiftUI.View {
                 }
             }
             if let message { note(message) }
+            CameraDenied(shown: $cameraDenied)
             Spacer(minLength: 0)
             dock(frame)
                 .frame(maxWidth: compact ? 360 : 520)
@@ -477,9 +465,9 @@ struct SkyScreen: SwiftUI.View {
                     VStack(alignment: .leading, spacing: 0) { clock(frame, date) }
                 }
                 Spacer(minLength: 0)
-                if !isNow {
+                if !chosen.isNow {
                     Button("Now") {
-                        withAnimation { (dayOffset, minuteOfDay) = (0, nil) }
+                        withAnimation { chosen = ChosenTime() }
                     }
                     .font(.subheadline.weight(.bold))
                     .foregroundStyle(SkyColors.onYellow)
@@ -488,7 +476,7 @@ struct SkyScreen: SwiftUI.View {
                     .background(Capsule().fill(SkyColors.yellow))
                     .buttonStyle(.plain)
                 }
-                RoundButton(symbol: "camera", label: "Camera", selected: cameraOn) { cameraOn.toggle() }
+                CameraButton(on: $cameraOn, denied: $cameraDenied)
             }
             TimeStrip(
                 start: frame.day.start, end: frame.day.end - 60, time: frame.time, curve: frame.day.curve, look: .hill(SkyColors.yellow),
@@ -511,7 +499,7 @@ struct SkyScreen: SwiftUI.View {
     @ViewBuilder
     private func clock(_ frame: Frame, _ date: String) -> some SwiftUI.View {
         Text(PlaceTime.time(frame.time, location.timeZone)).font(.title.weight(.bold)).monospacedDigit().lineLimit(1)
-        Text(isNow ? "Now · \(date)" : date).font(.subheadline).foregroundStyle(.white.opacity(0.8)).lineLimit(1).minimumScaleFactor(0.7)
+        Text(chosen.isNow ? "Now · \(date)" : date).font(.subheadline).foregroundStyle(.white.opacity(0.8)).lineLimit(1).minimumScaleFactor(0.7)
     }
 
     /// The sunrise and the sunset: over the mountains if the terrain is there.
@@ -523,8 +511,7 @@ struct SkyScreen: SwiftUI.View {
 
     /// Another day at the same time of the day.
     private func selectDay(_ unixUtc: Double) {
-        let chosen = TimePanel.selection(unixUtc: unixUtc + 43200, now: now, calendar: calendar)
-        dayOffset = min(183, max(-183, chosen.dayOffset))
+        chosen.selectDay(unixUtc, now: now, calendar: calendar, limitDays: YearBand.halfDays)
     }
 
     private func placeSheet(_ frame: Frame) -> some SwiftUI.View {
@@ -539,9 +526,11 @@ struct SkyScreen: SwiftUI.View {
             SettingsView(tapTargets: hasSensors ? tapTargets : []) { target in
                 showPlace = false
                 message = nil
-                (dayOffset, minuteOfDay) = (0, nil)
-                cameraOn = true
-                aligning = target
+                chosen = ChosenTime()
+                Task {
+                    await CameraButton.turnOn($cameraOn, denied: $cameraDenied)
+                    if cameraOn { aligning = target }
+                }
             }
         }
     }
@@ -556,7 +545,7 @@ struct SkyScreen: SwiftUI.View {
     }
 
     @ViewBuilder private var readyMark: some SwiftUI.View {
-        if ScreenshotMode.scene != nil && datesSearched {
+        if ScreenshotMode.scene != nil && motion.deviceToFrame != nil {
             Rectangle()
                 .fill(Color.white.opacity(0.01))
                 .frame(width: 1, height: 1)
@@ -601,9 +590,9 @@ struct SkyScreen: SwiftUI.View {
     /// The old alignment with a tap looks for the sun in the camera image.
     private var detecting: Bool { cameraOn && aligning == .sun }
 
-    /// The bright regions of a camera frame move the track of the sun. The search area around the
-    /// calculated sun is the error of the heading. The track has the directions of the orientation
-    /// frame, so the view has no heading offset here, and the sun goes to that frame.
+    /// The bright regions of a camera frame move the track of the sun. The search does not use the heading, because it
+    /// can be wrong: it starts at the middle of the view and takes a region at the height of the sun. The track has the
+    /// directions of the orientation frame, so the view has no heading offset here.
     private func follow(_ blobs: [ViewBlob], view: Almucantar.View) {
         guard detecting, let sun = try? sunPosition(now.timeIntervalSince1970, observer: location.observer) else {
             sunTrack = nil
@@ -611,26 +600,28 @@ struct SkyScreen: SwiftUI.View {
         }
         var frameView = view
         frameView.headingOffsetDeg = 0
+        guard let center = try? unproject(frameView, ScreenPoint(x: view.camera.cx, y: view.camera.cy)) else { return }
         let candidates = blobs.compactMap { blob -> SunCandidate? in
             guard let direction = try? unproject(frameView, ScreenPoint(x: blob.center.x, y: blob.center.y)),
-                let edge = try? unproject(frameView, ScreenPoint(x: blob.center.x + blob.radius, y: blob.center.y))
+                let edge = try? unproject(frameView, ScreenPoint(x: blob.center.x + blob.radius, y: blob.center.y)),
+                abs(direction.altitudeDeg - sun.altitudeDeg) <= Self.bodyTapMaxAltitudeErrorDeg
             else { return nil }
             return SunCandidate(direction: direction, radiusDeg: Geo.angleBetweenDeg(direction, edge))
         }
-        let azimuth = (sun.azimuthDeg - view.headingOffsetDeg + 720).truncatingRemainder(dividingBy: 360)
         sunTrack = SunTrack.next(
-            sunTrack, candidates: candidates, sun: Horizontal(azimuthDeg: azimuth, altitudeDeg: sun.altitudeDeg),
-            maxSeparationDeg: max(10, 3 * sqrt(motion.estimate.varianceDeg2)), timeS: ProcessInfo.processInfo.systemUptime)
+            sunTrack, candidates: candidates, sun: center, maxSeparationDeg: 90, timeS: ProcessInfo.processInfo.systemUptime)
     }
 
     /// The tracked sun in the points of the screen, or nil.
     private func detectedSun(view: Almucantar.View) -> DetectedSun? {
         guard let track = sunTrack, track.shown, detecting else { return nil }
         let azimuth = (track.direction.azimuthDeg + view.headingOffsetDeg + 720).truncatingRemainder(dividingBy: 360)
-        guard let at = SkyDrawing.point(view, Horizontal(azimuthDeg: azimuth, altitudeDeg: track.direction.altitudeDeg))
-        else { return nil }
+        let direction = Horizontal(azimuthDeg: azimuth, altitudeDeg: track.direction.altitudeDeg)
+        guard let at = SkyDrawing.point(view, direction) else { return nil }
         let radius = view.camera.fx * tan(track.radiusDeg * .pi / 180)
-        return DetectedSun(blob: ViewBlob(center: at, radius: radius), aligned: track.aligned)
+        let sun = try? sunPosition(now.timeIntervalSince1970, observer: location.observer)
+        let aligned = sun.map { Geo.angleBetweenDeg($0, direction) <= SunTrack.alignedDeg } ?? false
+        return DetectedSun(blob: ViewBlob(center: at, radius: radius), aligned: aligned)
     }
 
     private func dragGesture(view: Almucantar.View, detected: DetectedSun?) -> some Gesture {
@@ -686,26 +677,6 @@ struct SkyScreen: SwiftUI.View {
         return String(
             format: "Aligned with the %@: turned by %.1f°, now exact to ±%.1f°.", name, abs(change),
             sqrt(motion.estimate.varianceDeg2))
-    }
-
-    /// The old dates stay until the new ones are ready, so sensor noise does not make them flicker.
-    private func searchDates(center: Horizontal?) async {
-        guard let center, center.altitudeDeg >= 0 else {
-            dates = []
-            datesSearched = true
-            return
-        }
-        try? await Task.sleep(nanoseconds: 400_000_000)
-        if Task.isCancelled { return }
-        let start = calendar.startOfDay(for: now).timeIntervalSince1970
-        let observer = location.observer
-        let found = await Task.detached {
-            (try? findDates(observer: observer, direction: center, startUtc: start, endUtc: start + 365 * 86400)) ?? []
-        }.value
-        if !Task.isCancelled {
-            dates = found
-            datesSearched = true
-        }
     }
 
     // MARK: - Drawing
@@ -876,17 +847,19 @@ struct MarkText: Equatable {
             (title, detail) = ("No sun here", "on this day")
             return
         }
-        if let roughMinutes {
-            title = "about " + PlaceTime.time((crossing.unixUtc / 300).rounded() * 300, timeZone)
-            detail = roughMinutes <= 90 ? String(format: "%.0f min either way", roughMinutes) : "the compass is too rough"
-            return
-        }
-        title = PlaceTime.time(crossing.unixUtc, timeZone)
+        title =
+            roughMinutes == nil
+            ? PlaceTime.time(crossing.unixUtc, timeZone) : "about " + PlaceTime.time((crossing.unixUtc / 300).rounded() * 300, timeZone)
         let over = crossing.sun.altitudeDeg - mark.altitudeDeg
-        detail =
-            crossing.sun.altitudeDeg < 0
-            ? "sun below the horizon"
-            : crossing.sun.altitudeDeg < terrainDeg ?? 0
-            ? "sun behind the mountains" : abs(over) <= 0.5 ? "sun at your mark" : over > 0 ? "sun above your mark" : "sun below your mark"
+        // A sun that nobody sees comes before the error of its time.
+        if crossing.sun.altitudeDeg < 0 {
+            detail = "sun below the horizon"
+        } else if crossing.sun.altitudeDeg < terrainDeg ?? 0 {
+            detail = "sun behind the mountains"
+        } else if let roughMinutes {
+            detail = roughMinutes <= 90 ? String(format: "%.0f min either way", roughMinutes) : "the compass is too rough"
+        } else {
+            detail = abs(over) <= 0.5 ? "sun at your mark" : over > 0 ? "sun above your mark" : "sun below your mark"
+        }
     }
 }

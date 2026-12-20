@@ -33,10 +33,10 @@ for the features and the behavior.
 | `Shared/SkyDrawing.swift` | The drawing helpers of the sky views (`SkyDrawing`): the point and the lines of a projection, upright labels (with a dark shadow, or a light halo with `shadow:`), the arrow at the border of the screen, the terrain fill, and the moon with its phase. `SkyOrientation` gives the screen rotation and the upright device of the drag view. |
 | `Shared/AimHold.swift` | The hold of the alignment (`AimHold`), the frames that can start a hold (`AimEntry`: the detection that counts, the tap "It's in the ring" (`AimTap`), and leaving the ring after an undo), and the state of the compass button (`CompassTrust`). Pure code: the caller gives the time and the observation. The numbers are in `design/2026-12-20-implementation.md`, and Android and the PWA have the same ones. |
 | `Shared/LineUpTargets.swift`, `Shared/LineUpView.swift` | The choice of the target (none without a known place; a landmark with an error above 5° is refused, and the ridge is not offered then), the view "aim, hold still, done" of all three apps, and its texts (`LineUpText`, the table of the contract). |
-| `Shared/LineUpDemo.swift` | The fixed scenes of the alignment for the simulator (debug builds only): `-LineUpDemo aim`, `hold`, `sun`, `cloud`, `star`, `tap`, `landmark`, or `ridge`. `tap` (a star) and `landmark` wait for the tap "It's in the ring". |
+| `Shared/LineUpDemo.swift` | The fixed scenes of the alignment for the simulator (debug builds only): `-LineUpDemo aim`, `hold`, `sun`, `cloud`, `star`, `tap`, `landmark`, `ridge`, or `live` (`sun` with 60 orientations per second, as on a phone; `SonnseiteUITests/LineUpLockTests.swift` needs its lock). `tap` (a star) and `landmark` wait for the tap "It's in the ring". |
 | `Shared/SkyControls.swift` | The controls over the sky: the dark glass (`skyGlass()`, in the color of the environment value `glassColor`, which alidade sets), the round and the wide buttons, the place chip, the compass button, the handle of a dock, the strip (`TimeStrip`: a hill, a band, or the light), the sideways drag of the strips and the dial (`sidewaysDrag`, `DragAxis`), the color of a sheet (`skyList`, `skyRows`), and the first start. |
 | `Shared/PlaceSheet.swift` | The sheet behind the place chip: the place, the page "Keep the terrain offline", the switches of the view, and the way to the settings. |
-| `Shared/TimePanel.swift` | `TimePanel.time`, the selected time on the wall clock of the place, and `selection`, its inverse. |
+| `Shared/ChosenTime.swift` | `ChosenTime`: the time that the strips choose, on the wall clock of the place. The day is a date, so it stays when midnight passes. |
 | `Shared/MapPicker.swift` | The MapKit map to pick a landmark. |
 | `Shared/BaseMap.swift` | The offline base map (`assets/basemap/basemap.json`, Natural Earth, a resource of the app): the decode, the search, the nearest place and its time zone, and Web Mercator (`MapViewport`). `BaseMapStore` decodes it once, off the main thread. |
 | `Shared/PlacePanel.swift` | The place panel: the search and the offline map, drawn with a `Canvas` (`BaseMapDrawing`), where a tap drops the place. It also has "Keep offline" and the list of the kept places. |
@@ -180,6 +180,14 @@ move with a drag. Set the location with `xcrun simctl location booted set <lat>,
   of the system.
 - A vertical pull that starts on a strip or a dial belongs to the dock (the environment value `pullDock`) or to the
   page. The dock sets `pullDock`.
+- The sensors publish 60 times per second, and each time SwiftUI makes the views again. So a timer publisher of a view is
+  a `@State`: a `let` would start again each time and never fire.
+- If a measurement of the user differs from the heading by more than three combined errors, the heading was wrong:
+  `MotionTracker.apply` starts the filter again, because a wrong lock also taught it a wrong bias of the magnetometer.
+- The search for the sun in the camera image never uses the heading. It starts at the middle of the view.
+- A screen that opens from a screen with the red light uses `nestedRedLight()`.
+- The camera switches on with `CameraButton`: without the permission, the drawn sky stays and a link to the settings
+  shows (`OpenSettings`).
 - A lock goes into the heading filter as one measurement (`MotionTracker.lock`). `undoLock` puts back the state
   from before. `keepLock` ends the time for an undo, when the view closes.
 - The app asks for the location and the camera only after a tap of the user, never at the start.
