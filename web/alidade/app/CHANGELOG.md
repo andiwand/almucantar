@@ -5,6 +5,27 @@ The changes in the PWA alidade that a user notices. Each release has the tag
 
 ## Unreleased
 
+- A new design. The plan is one sentence, for example "The moon behind Großglockner from where I am".
+  A tap on an underlined word changes it, and the dates follow below at once.
+- The shot fills the screen. A dial sets the focal length, and a strip with the light of the sky sets the
+  time. One main button follows the plan: keep the shot, navigate, then the live view.
+- The bookmark opens the kept shots and the kept places.
+- The live view shows the path of the subject in the camera, the place where it meets the landmark, and
+  the time until then. "Line up" aligns the compass with the sun, the moon, a planet, the mountains, or a
+  landmark, and "Undo" takes a wrong result back.
+- "Wherever it works" shows the line of the spots on the map. If there is no spot, the map says so.
+- "Share" gives the photo with the time and the spot.
+- The first start asks one question, "Where are you?", and no permission before the tap.
+- The dial and the strips work with the keyboard and the screen reader.
+- "Line up" asks for a tap only where the camera cannot decide: a tap holds for 3 seconds. After
+  "Undo", turn away and aim again. The texts are the same in the three apps and on the phones.
+- "Line up" with a landmark uses the real error of your location, and it refuses a landmark that is too
+  near. With a rough location, it does not offer the line of the mountains.
+- The camera stops at once when you close the alignment early.
+- "Navigate" lets you choose the map app.
+- The live view needs the location of the phone for the alignment. It does not use the spot of the shot.
+- The sheet of the kept shots has the lens of the camera, the privacy policy, and the sources.
+
 ## 0.2.0 - 2026-11-07
 
 - The map starts at the most probable place: the main city of the time zone of the browser, else
