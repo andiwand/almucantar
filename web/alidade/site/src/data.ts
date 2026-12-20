@@ -79,7 +79,7 @@ export function terrainAltitude(layer: number, azimuthDeg: number): number {
 
 /**
  * The whole horizon as a profile of the core: the skyline, and the distance of the terrain that
- * makes it. darkWindows() and terrainAltitudeDeg() read it, and the peaks of way A come from it.
+ * makes it. darkWindows() and terrainAltitudeDeg() read it, and the peaks of the first chapter come from it.
  */
 export const HORIZON: HorizonProfile = {
   azimuthStepDeg: h.wide_step_deg,

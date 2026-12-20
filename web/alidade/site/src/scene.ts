@@ -58,7 +58,7 @@ export interface ProfileState {
   ticks: { t: number; label: string }[];
 }
 
-/** A peak of the skyline with its label, for way A. */
+/** A peak of the skyline with its label, for the first chapter. */
 export interface PeakMark {
   direction: Horizontal;
   label: string;
@@ -120,7 +120,7 @@ export interface Frame {
   /** The weight of the map of the Earth, from 0 to 1, and its content. */
   world: number;
   worldState: WorldState | null;
-  /** The peaks of the skyline (way A), and their visibility from 0 to 1. */
+  /** The peaks of the skyline (the first chapter), and their visibility from 0 to 1. */
   peaks: PeakMark[] | null;
   peaksAlpha: number;
   /** An eclipse in the photo. */

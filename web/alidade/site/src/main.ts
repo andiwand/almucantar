@@ -1,8 +1,8 @@
 // The website of alidade: one print on the paper of the page that develops while you scroll.
-// The chapters follow the three ways of the start page of the app: A "From where I am" (the peaks
-// of the skyline and the shots behind them), B "I have a landmark" (the subject, the landmark, the
-// calendar, the spot, the check, and the shot), and C "The next eclipses". Each chapter sets the
-// time, the view, and the picture of the print. The core (the same WebAssembly package as the app)
+// The chapters follow the plan of the app, which is one sentence: everything from one spot (the
+// peaks of the skyline and the shots behind them), the moon behind a landmark (the subject, the
+// landmark, the calendar, the spot, the check, and the shot), and the next eclipses. Each chapter sets
+// the time, the view, and the picture of the print. The core (the same WebAssembly package as the app)
 // calculates the sky, the alignments, the line of the spots, the darkness, and the eclipses; the
 // terrain and the coastlines come from src/shot.json.
 
@@ -315,7 +315,7 @@ function allSubjects(): Subject[] {
   return subjects;
 }
 
-// --- Way A: the peaks of the skyline, and the shots behind them ------------------------------------
+// --- Everything from one spot: the peaks of the skyline, and the shots behind them ------------------------------------
 
 const COMPASS = "N NNE NE ENE E ESE SE SSE S SSW SW WSW W WNW NW NNW".split(" ");
 const compass = (azimuthDeg: number) =>
@@ -393,7 +393,7 @@ function findPeaks(windowDeg = 5, minProminenceDeg = 0.6, minDistanceM = 1500, c
 
 const PEAKS = findPeaks();
 
-/** The subjects of way A, with the separation of the app. darkEnough() checks the sky. */
+/** The subjects from the spot, with the separation of the app. darkEnough() checks the sky. */
 const HERE_SUBJECTS = [
   { key: "moon", name: "The moon", short: "Moon", body: CoreBody.moon, sep: 0.3 },
   { key: "sun", name: "The sun", short: "Sun", body: CoreBody.sun, sep: 0.3 },
@@ -410,7 +410,7 @@ const HERE_SUBJECTS = [
   { key: "mars", name: "Mars", short: "Mars", body: CoreBody.mars, sep: 0.4 },
 ];
 
-/** A shot of way A: a subject behind a peak, or alone over the skyline (peak is null). */
+/** A shot from the spot: a subject behind a peak, or alone over the skyline (peak is null). */
 interface HereShot extends Subject {
   short: string;
   peak: Peak | null;
@@ -419,7 +419,7 @@ interface HereShot extends Subject {
   window: { startUtc: number; endUtc: number } | null;
 }
 
-/** The search of way A starts on the day of the story and looks one year ahead. */
+/** The search from the spot starts on the day of the story and looks one year ahead. */
 const HERE_FROM = Date.UTC(2026, 10, 24) / 1000;
 const HERE_TO = HERE_FROM + 365 * DAY;
 
@@ -498,7 +498,7 @@ function coreOverRidge(): HereShot | null {
 
 let hereShots: HereShot[] = [];
 
-/** The searches of way A take a few tenths of a second, so they run in steps after the start. */
+/** The searches from the spot take a few tenths of a second, so they run in steps after the start. */
 async function searchHere() {
   const out: HereShot[] = [];
   for (const s of HERE_SUBJECTS) {
@@ -512,7 +512,7 @@ async function searchHere() {
   fillHereSheet();
 }
 
-/** The view of way A: the peak (or the subject) low in the print, with the skyline around it. */
+/** The view from the spot: the peak (or the subject) low in the print, with the skyline around it. */
 function hereView(direction: Horizontal): View {
   const r = printRect(innerWidth, innerHeight);
   const span = narrow() ? 40 : 56;
@@ -524,7 +524,7 @@ function hereView(direction: Horizontal): View {
   };
 }
 
-// --- Way C: the eclipses ------------------------------------------------------------------------
+// --- The eclipses ------------------------------------------------------------------------
 
 const ECLIPSE_NAMES = ["Penumbral", "Partial", "Annular", "Total"];
 
@@ -871,17 +871,17 @@ interface Target {
   trackAlpha: number;
   reveal: number;
   focal: number;
-  /** Way A: the marks of the peaks, and the peak of the shot. */
+  /** Everything from one spot: the marks of the peaks, and the peak of the shot. */
   peaks: number;
   activePeak: Peak | null;
-  /** Way C: the eclipse in the photo or on the map. */
+  /** The eclipses: the one in the photo or on the map. */
   eclipse: EclipseShot | null;
 }
 
 // --- The choices of the cards ---------------------------------------------------------------------
 
 /**
- * A card with a list (the subjects, the calendar, the shots of way A) steps through it while you
+ * A card with a list (the subjects, the calendar, the shots from the spot) steps through it while you
  * scroll. A click picks an item; the pick holds until the scroll reaches the next item.
  */
 const picks = new Map<string, { index: number; scrolled: number }>();
@@ -1165,7 +1165,7 @@ document.querySelectorAll<HTMLButtonElement>("[data-subject]").forEach((chip) =>
   pickOnClick(chip, "subject", index, () => SUBJECT_KEYS.length);
 });
 
-// --- The contact sheet of way A ---------------------------------------------------------------------
+// --- The contact sheet of the spot ---------------------------------------------------------------------
 
 const hereList = $("here-sheet");
 
