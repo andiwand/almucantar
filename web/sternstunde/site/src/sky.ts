@@ -4,6 +4,7 @@
 
 import type { Horizontal } from "@almucantar/core";
 import type { MilkyWayDust } from "@almucantar/web-shared/milkyway";
+import { roundRect } from "@almucantar/web-shared/canvas";
 import { Panorama, css, mix, skyColors } from "@almucantar/web-shared/panorama";
 import type { PanoramaOptions, Rgb } from "@almucantar/web-shared/panorama";
 import { starColor, starRadius } from "@almucantar/web-shared/stars";
@@ -357,19 +358,19 @@ export class Sky {
     ctx.fillStyle = "rgba(2, 4, 12, 0.45)";
     ctx.beginPath();
     ctx.rect(0, 0, this.width, this.height);
-    ctx.roundRect(left, top, w, h, 26);
+    roundRect(ctx, left, top, w, h, 26);
     ctx.fill("evenodd");
     ctx.strokeStyle = "rgba(200, 210, 255, 0.55)";
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.roundRect(left, top, w, h, 26);
+    roundRect(ctx, left, top, w, h, 26);
     ctx.stroke();
     ctx.fillStyle = "rgba(200, 210, 255, 0.45)";
     ctx.beginPath();
-    ctx.roundRect(sx - 22, top + 10, 44, 6, 3);
+    roundRect(ctx, sx - 22, top + 10, 44, 6, 3);
     ctx.fill();
     ctx.beginPath();
-    ctx.roundRect(left, top, w, h, 26);
+    roundRect(ctx, left, top, w, h, 26);
     ctx.clip();
     // The real constellation, and the one of the phone off by the error of the compass.
     this.constellationLines(p, f, 0, "rgba(190, 210, 255, 0.9)", 2, a.constellation);

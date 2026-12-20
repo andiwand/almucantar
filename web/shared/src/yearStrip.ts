@@ -22,9 +22,10 @@ export interface YearStrip {
 
 export function setupYearStrip(deps: YearStripDeps): YearStrip {
   const { almucantar, clock } = deps;
-  // The year starts with this month, so the next 12 months follow without a gap.
-  const min = 1 - wallTime(clock.zone, Date.now()).day;
-  const max = min + 364;
+  // The strip starts with this month. Each date of the next 12 months is on it.
+  const firstDay = () => 1 - wallTime(clock.zone, Date.now()).day;
+  let min = firstDay();
+  const max = 365;
   type Band = { key: string; points: [number, number][]; months: { at: number; text: string }[] };
   let cache: Band | null = null;
 
@@ -95,6 +96,12 @@ export function setupYearStrip(deps: YearStripDeps): YearStrip {
   return {
     render() {
       const { latitudeDeg, longitudeDeg } = deps.observer();
+      // The app can stay open over midnight.
+      const first = firstDay();
+      if (first !== min) {
+        min = first;
+        strip.configure({ min });
+      }
       strip.render(clock.dayOffset, `${latitudeDeg}:${longitudeDeg}`);
     },
   };

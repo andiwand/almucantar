@@ -90,21 +90,21 @@ const TIME_CONSTANT_S = 0.15;
 
 /**
  * The track after a frame. All directions are in the orientation frame (a heading offset of 0).
- * `body` is the calculated place of the sun or the moon. A region farther than
- * `maxSeparationDeg` from it is something else.
+ * The search starts at `middle`, the middle of the ring. A region farther than `maxSeparationDeg`
+ * from it is something else.
  */
 export function nextTrack(
   track: SunTrack | null,
   candidates: SunCandidate[],
-  body: Horizontal,
+  middle: Horizontal,
   maxSeparationDeg: number,
   timeS: number,
 ): SunTrack | null {
-  const near = (d: Horizontal) => angleBetweenDeg(d, body) <= maxSeparationDeg;
+  const near = (d: Horizontal) => angleBetweenDeg(d, middle) <= maxSeparationDeg;
   const old =
     track && timeS - track.lastSeenS <= LOST_AFTER_S && near(track.direction) ? track : null;
   const maxRadius = old ? MAX_TRACKED_RADIUS_DEG : MAX_RADIUS_DEG;
-  const aim = old ? old.direction : body;
+  const aim = old ? old.direction : middle;
   let found: SunCandidate | null = null;
   let distance = Infinity;
   for (const c of candidates) {

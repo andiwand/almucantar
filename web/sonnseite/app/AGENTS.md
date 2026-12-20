@@ -10,6 +10,7 @@ npm workspace `web/` (see [`../AGENTS.md`](../../AGENTS.md)). GitHub Pages serve
 | Path            | What                                                                                                   |
 | --------------- | ------------------------------------------------------------------------------------------------------ |
 | `src/main.ts`   | The app: the markup of the screens, state, the frame (projection and drawing), the strips, the sheets. |
+| `src/mark.ts`   | The text of the bubble at the mark.                                                                    |
 | `src/year.ts`   | The answer for the whole year: the seasons with the sun above the mark.                                |
 | `src/style.css` | The colors of the day and the answer. The frame is `@almucantar/web-shared/frame.css`.                 |
 | `public/`       | The manifest, the icon (`assets/sonnseite-logo.svg`), and the service worker.                          |

@@ -28,6 +28,12 @@ same as in `core/CHANGELOG.md`.
   near. With a rough location, it does not offer the line of the mountains.
 - The camera stops at once when you close the alignment early.
 - The sheet behind the place has the privacy policy, and "Keep the terrain offline" as a button.
+- "Line up" finds the sun or the moon in the ring also if the old direction is very wrong, and it then
+  corrects the direction fully.
+- "Line up with a tap" has a "Cancel" button, and it ends when the camera stops or the time changes.
+- A chosen day stays at its date when midnight passes.
+- The strips also work in Safari before version 16.
+- With a rough compass, the answer gives no time for a sun that is behind the mountains.
 
 ## 0.4.0 - 2026-12-19
 

@@ -20,7 +20,7 @@ import { offText } from "@almucantar/web-shared/aimText";
 import { showMessage } from "@almucantar/web-shared/message";
 import { litOutline, towardSun } from "@almucantar/web-shared/moon";
 import type { MoonAt } from "@almucantar/web-shared/moon";
-import { screenRotation, upright } from "@almucantar/web-shared/orientation";
+import { screenAngleDeg, screenRotation, upright } from "@almucantar/web-shared/orientation";
 import { css, mix, skyColors } from "@almucantar/web-shared/panorama";
 import {
   gpsPlace,
@@ -52,12 +52,14 @@ import {
   decodePng,
   localStorageIndex,
 } from "@almucantar/web-shared/terrain";
+import { TapMode } from "@almucantar/web-shared/tapMode";
 import { terrainLine } from "@almucantar/web-shared/terrainLine";
 import { townAt } from "@almucantar/web-shared/towns";
 import { setupYearStrip } from "@almucantar/web-shared/yearStrip";
 import { fromWallTime, wallTime } from "@almucantar/web-shared/zone";
 import baseMapUrl from "../../../../assets/basemap/basemap.json?url";
 import zoneTab from "../../../../assets/tzdata/zone.tab?raw";
+import { markText } from "./mark";
 import { isWholeYear, nextDates, seasonsAbove, yearCurve, yearText } from "./year";
 
 const almucantar = await load();
@@ -128,7 +130,7 @@ const camera = new CameraView($<HTMLVideoElement>("camera"), () => {
 });
 
 /** The old alignment, in the sheet of the lens: the next tap on the image is the sun. */
-let tapping = false;
+const tapMode = new TapMode();
 
 const MAX_MARK_ALTITUDE_DEG = 75;
 
@@ -289,11 +291,7 @@ function currentView(): View {
   const q = sensors.deviceToEnu;
   return {
     deviceToEnu: q ?? upright(dragAzimuth, dragPitch),
-    screenRotation: q
-      ? screenRotation(
-          screen.orientation?.angle ?? (window as { orientation?: number }).orientation ?? 0,
-        )
-      : 0,
+    screenRotation: q ? screenRotation(screenAngleDeg()) : 0,
     headingOffsetDeg: q ? heading.estimate.offsetDeg + lineUp.extraOffsetDeg : 0,
     camera: almucantar.cameraFromFov(width, height, fov),
   };
@@ -606,33 +604,23 @@ function showAnswer(
   unsure: boolean,
   perDegree: number,
 ) {
-  let title: string;
-  let text: string;
-  let small = false;
-  if (Math.abs(center.altitudeDeg) > MAX_MARK_ALTITUDE_DEG) {
-    [title, text, small] = ["Aim at the sky", "to see when the sun gets there", true];
-  } else if (!crossing || crossing.sun.altitudeDeg < 0) {
-    [title, text, small] = ["No sun here", "on this day", true];
-  } else if (unsure) {
-    const t = Math.round(crossing.unixUtc / 300) * 300;
-    title = `about ${clock.hhmm(t)}`;
-    const error = heading.sigmaDeg * perDegree;
-    text = error <= 90 ? `${Math.round(error)} min either way` : "the compass is not lined up yet";
-    small = true;
-  } else {
-    title = clock.hhmm(crossing.unixUtc);
-    const profile = terrainProfile();
-    const ground = profile ? almucantar.terrainAltitudeDeg(profile, crossing.sun.azimuthDeg) : NaN;
-    const above = crossing.sun.altitudeDeg - center.altitudeDeg;
-    text =
-      crossing.sun.altitudeDeg < ground
-        ? "sun behind the mountains"
-        : Math.abs(above) < 0.5
-          ? "sun at your mark"
-          : above > 0
-            ? "sun above your mark"
-            : "sun below your mark";
-  }
+  const profile = terrainProfile();
+  const { title, text, small } =
+    Math.abs(center.altitudeDeg) > MAX_MARK_ALTITUDE_DEG
+      ? { title: "Aim at the sky", text: "to see when the sun gets there", small: true }
+      : markText({
+          crossing: crossing && {
+            unixUtc: crossing.unixUtc,
+            altitudeDeg: crossing.sun.altitudeDeg,
+          },
+          markAltitudeDeg: center.altitudeDeg,
+          groundDeg:
+            crossing && profile
+              ? almucantar.terrainAltitudeDeg(profile, crossing.sun.azimuthDeg)
+              : NaN,
+          roughMinutes: unsure ? heading.sigmaDeg * perDegree : null,
+          time: (t) => clock.hhmm(t),
+        });
   const key = [title, text].join("|");
   if (key !== answerKey) {
     answerKey = key;
@@ -735,6 +723,7 @@ function frame() {
     fraction >= 0.02 ? { direction: almucantar.moonPosition(time, observer), fraction } : null;
   draw(view, d, sun, moon, crossing, unsure);
   lineUp.frame(view);
+  tapMode.check(camera.on && clock.isNow && !lineUp.active);
 
   if (!lineUp.active) {
     showAnswer(view, center, crossing, unsure, perDegree);
@@ -1010,7 +999,7 @@ const compass = setupCompassButton(sensors, heading, {
 
 /** The old alignment: one tap on the sun in the camera image. */
 function alignWithSun(view: View, x: number, y: number) {
-  tapping = false;
+  tapMode.stop();
   const sun = almucantar.sunPosition(Date.now() / 1000, observer);
   const tapped = almucantar.unproject(view, { x, y });
   if (Math.abs(tapped.altitudeDeg - sun.altitudeDeg) > 5) {
@@ -1037,8 +1026,7 @@ async function startTapAlignment() {
   if (!sensors.active) return showMessage("This needs the motion sensors of a phone.");
   if (!(await camera.start())) return showMessage("The camera is not available.");
   clock.setNow();
-  tapping = true;
-  showMessage("Tap the sun in the camera image. Look at the screen, not at the sun.");
+  tapMode.start("Tap the sun in the camera image. Look at the screen, not at the sun.");
 }
 
 // --- Look around --------------------------------------------------------------------------------
@@ -1049,7 +1037,7 @@ function look(azimuth: number, pitch: number) {
 }
 let dragging: { x: number; y: number } | null = null;
 canvas.addEventListener("pointerdown", (e) => {
-  if (tapping && lastView) return alignWithSun(lastView, e.clientX, e.clientY);
+  if (tapMode.active && lastView) return alignWithSun(lastView, e.clientX, e.clientY);
   dragging = { x: e.clientX, y: e.clientY };
 });
 for (const type of ["pointerup", "pointercancel"])

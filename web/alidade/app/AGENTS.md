@@ -46,6 +46,10 @@ never the spot of the shot, and asks for the location if it is not known.
 A moon below 10 % lit is not a shot, and each subject has a limit of the light of the sky (the
 Milky Way at −15°, the planets at −4° to −8°).
 
+The spot "where I am" follows the phone: the app looks at the start and when it comes back, if the
+permission is there (`followPhone()`). If it cannot look, the sentence has the name of the nearest town,
+and the page offers "Use my location". The sensors stop when the live view closes.
+
 ## Layout
 
 | Path | What |

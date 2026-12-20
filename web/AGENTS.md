@@ -60,7 +60,9 @@ compile them. `npm run build -w shared` only type-checks it.
 | `shared/src/lineUp.ts`, `landmarkMap.ts` | The view "Line up": the ring, the hold to "Locked", "Undo", and the other targets (a bright planet or star, the line of the mountains, a landmark on the map). The markup is `LINE_UP_HTML`. |
 | `shared/src/terrainLine.ts`, `towns.ts`, `html.ts` | The line of the terrain, calculated one time for each profile; the name of the nearest town; `escapeHtml`. |
 | `shared/src/compassButton.ts` | The compass button: yellow with the error while the heading is not sure, else a small compass. It opens the alignment. |
-| `shared/src/strip.ts`, `yearStrip.ts`, `clock.ts` | A strip or a dial on a canvas that is a slider for the keyboard and the screen reader (a sideways drag or a tap is for the strip, a vertical pull is for the dock); the strip of the year; the selected time in the zone of the place. |
+| `shared/src/tapMode.ts` | "Line up with a tap" of Sonnseite and Sternstunde: the mode ends with its message. |
+| `shared/src/canvas.ts` | `roundRect` with a fallback for Safari before 16. Use it, and not the method of the context. |
+| `shared/src/strip.ts`, `yearStrip.ts`, `clock.ts` | A strip or a dial on a canvas that is a slider for the keyboard and the screen reader (a sideways drag or a tap is for the strip, a vertical pull is for the dock); the strip of the year; the selected time in the zone of the place (a chosen day is a date, so it does not move at midnight). |
 | `shared/src/sheet.ts`, `message.ts`, `icons.ts` | The sheets from the bottom, the short message with one action, and the icons. |
 | `shared/src/firstStart.ts`, `placeSheet.ts` | The question "Where are you?", and the sheet behind the place with the settings and the lens of the camera. |
 | `shared/src/sensors.ts`, `angles.ts` | The motion sensors and the camera; small functions for angles and for words such as "three fists up". |

@@ -21,7 +21,7 @@ import { offText } from "@almucantar/web-shared/aimText";
 import { showMessage } from "@almucantar/web-shared/message";
 import { litOutline, towardSun } from "@almucantar/web-shared/moon";
 import type { MoonAt } from "@almucantar/web-shared/moon";
-import { screenRotation, upright } from "@almucantar/web-shared/orientation";
+import { screenAngleDeg, screenRotation, upright } from "@almucantar/web-shared/orientation";
 import {
   gpsPlace,
   loadPlace,
@@ -60,6 +60,7 @@ import {
   decodePng,
   localStorageIndex,
 } from "@almucantar/web-shared/terrain";
+import { TapMode } from "@almucantar/web-shared/tapMode";
 import { terrainLine } from "@almucantar/web-shared/terrainLine";
 import { townAt } from "@almucantar/web-shared/towns";
 import { setupYearStrip } from "@almucantar/web-shared/yearStrip";
@@ -170,7 +171,7 @@ const camera = new CameraView($<HTMLVideoElement>("camera"), () => {
 });
 
 /** The old alignment, in the sheet of the lens: the next tap on the image is a bright object. */
-let tapping = false;
+const tapMode = new TapMode();
 
 const LINES_SETTING = "sternstunde-lines-on";
 const TERRAIN_SETTING = "sternstunde-terrain-on";
@@ -619,11 +620,7 @@ function currentView(): View {
   const q = sensors.deviceToEnu;
   return {
     deviceToEnu: q ?? upright(dragAzimuth, dragPitch),
-    screenRotation: q
-      ? screenRotation(
-          screen.orientation?.angle ?? (window as { orientation?: number }).orientation ?? 0,
-        )
-      : 0,
+    screenRotation: q ? screenRotation(screenAngleDeg()) : 0,
     headingOffsetDeg: q ? heading.estimate.offsetDeg + lineUp.extraOffsetDeg : 0,
     camera: almucantar.cameraFromFov(width, height, fov),
   };
@@ -1128,6 +1125,7 @@ function frame() {
   lastSky = s;
   draw(view, s);
   lineUp.frame(view);
+  tapMode.check(camera.on && clock.isNow && !lineUp.active);
   if (!lineUp.active) {
     const center = almucantar.unproject(view, { x: view.camera.cx, y: view.camera.cy });
     if (hasPlace) updateFocus(view, s, center);
@@ -1611,9 +1609,8 @@ async function startTapAlignment() {
   if (!sensors.active) return showMessage("This needs the motion sensors of a phone.");
   if (!(await camera.start())) return showMessage("The camera is not available.");
   clock.setNow();
-  tapping = true;
   const target = lastSky ? alignSelected(lastSky)?.target : null;
-  showMessage(
+  tapMode.start(
     target
       ? `Point at ${targetName(target)} and tap it in the image.`
       : "Point at a bright star, a planet, or the moon, and tap it.",
@@ -1625,8 +1622,10 @@ async function startTapAlignment() {
  * are off by the error of the heading, so `pickAlignTarget` finds the object from the direction of
  * the tap, not from the drawn objects near it. An object that the user looks for comes first.
  */
-function alignWith(view: View, s: Sky, x: number, y: number) {
-  tapping = false;
+function alignWith(view: View, x: number, y: number) {
+  tapMode.stop();
+  // The camera shows the sky of now.
+  const s = computeSky(Date.now() / 1000);
   const pick = pickAlignTarget(
     almucantar.unproject(view, { x, y }),
     heading.sigmaDeg,
@@ -1698,7 +1697,7 @@ window.addEventListener("pointerup", (e) => {
   const tap = pointer && !pointer.moved;
   pointer = null;
   if (!tap || e.target !== canvas || !lastView || !lastSky) return;
-  if (tapping) return alignWith(lastView, lastSky, e.clientX, e.clientY);
+  if (tapMode.active) return alignWith(lastView, e.clientX, e.clientY);
   const hit = hitAt(e.clientX, e.clientY, 32);
   const { cx, cy } = lastView.camera;
   pin(hit?.target ?? null, almucantar.unproject(lastView, { x: cx, y: cy }));

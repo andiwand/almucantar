@@ -3,12 +3,36 @@
 import { fromWallTime, startOfDay, wallTime } from "./zone";
 
 export class Clock {
-  dayOffset = 0;
-  /** null: the time of day of now. */
-  minuteOfDay: number | null = null;
-  private saved: { dayOffset: number; minuteOfDay: number | null } | null = null;
+  /** The chosen date in days since 1970, or null for today. It does not move at midnight. */
+  private date0: number | null = null;
+  private minute0: number | null = null;
+  private saved: { date0: number | null; minute0: number | null } | null = null;
 
   constructor(public zone: string) {}
+
+  /** The date of today at the place, in days since 1970. */
+  private today(unixMs = Date.now()): number {
+    const w = wallTime(this.zone, unixMs);
+    return Date.UTC(w.year, w.month - 1, w.day) / 86_400_000;
+  }
+
+  /** The chosen day as an offset to today. */
+  get dayOffset(): number {
+    return this.date0 === null ? 0 : this.date0 - this.today();
+  }
+  set dayOffset(days: number) {
+    this.date0 = days === 0 && this.minute0 === null ? null : this.today() + days;
+  }
+
+  /** The chosen minute of the day. null: the time of day of now. */
+  get minuteOfDay(): number | null {
+    return this.minute0;
+  }
+  set minuteOfDay(minute: number | null) {
+    // A chosen time belongs to its date.
+    if (minute !== null) this.date0 ??= this.today();
+    this.minute0 = minute;
+  }
 
   get isNow(): boolean {
     return this.minuteOfDay === null && this.dayOffset === 0;
@@ -40,22 +64,20 @@ export class Clock {
   }
 
   setNow(): void {
-    this.dayOffset = 0;
-    this.minuteOfDay = null;
+    this.date0 = null;
+    this.minute0 = null;
   }
 
   /** Selects a time, for example the best time of a star. */
   select(unixS: number): void {
-    const now = wallTime(this.zone, Date.now());
     const then = wallTime(this.zone, unixS * 1000);
-    const days = (w: typeof now) => Date.UTC(w.year, w.month - 1, w.day) / 86_400_000;
-    this.dayOffset = days(then) - days(now);
-    this.minuteOfDay = then.hour * 60 + then.minute;
+    this.date0 = this.today(unixS * 1000);
+    this.minute0 = then.hour * 60 + then.minute;
   }
 
   /** Goes to now for the alignment, and back to the selected time afterwards. */
   pause(): void {
-    this.saved = { dayOffset: this.dayOffset, minuteOfDay: this.minuteOfDay };
+    this.saved = { date0: this.date0, minute0: this.minute0 };
     this.setNow();
   }
   resume(): void {

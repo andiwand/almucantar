@@ -28,6 +28,11 @@ The changes in the PWA of sternstunde that a user notices. Each release has the 
 - The camera stops at once when you close the alignment early.
 - The search says in words where an object is, and says if nothing has the name.
 - The sheet behind the place has the privacy policy, and "Keep the terrain offline" as a button.
+- "Line up" finds the sun or the moon in the ring also if the old direction is very wrong, and it then
+  corrects the direction fully.
+- "Line up with a tap" has a "Cancel" button, and it ends when the camera stops or the time changes.
+- A chosen day stays at its date when midnight passes.
+- The strips also work in Safari before version 16.
 
 ## 0.3.1 - 2026-11-28
 

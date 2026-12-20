@@ -91,3 +91,6 @@ export function upright(azimuthDeg: number, pitchDeg: number): Quaternion {
 export function screenRotation(angleDeg: number): number {
   return ((Math.round(angleDeg / 90) % 4) + 4) % 4;
 }
+/** The angle of the screen to the device, in degrees. Safari before 16.4 has only `window.orientation`. */
+export const screenAngleDeg = (): number =>
+  screen.orientation?.angle ?? (window as { orientation?: number }).orientation ?? 0;

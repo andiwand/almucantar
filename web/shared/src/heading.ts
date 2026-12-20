@@ -19,6 +19,8 @@ export const UNSURE_DEG = 5;
 export const SURE_DEG = 3;
 /** With this error or more, the app has no direction. */
 export const UNKNOWN_DEG = 90;
+/** A measurement that differs by more than this many combined errors shows a wrong heading. */
+const WRONG_SIGMAS = 3;
 
 /**
  * The source of the orientation. `compass`: magnetic north. `relative`: the zero direction is
@@ -62,10 +64,13 @@ export class Heading {
   move(observer: Observer, unixS: number): void {
     if (this.source !== "compass") return;
     const next = this.core.magneticDeclinationDeg(observer, unixS);
-    this.estimate = {
-      ...this.estimate,
-      offsetDeg: this.estimate.offsetDeg + next - this.declinationDeg,
-    };
+    const shifted = (e: HeadingEstimate): HeadingEstimate => ({
+      ...e,
+      offsetDeg: e.offsetDeg + next - this.declinationDeg,
+    });
+    this.estimate = shifted(this.estimate);
+    // undo() gives a heading for the new place.
+    if (this.before) this.before = { ...this.before, estimate: shifted(this.before.estimate) };
     this.declinationDeg = next;
   }
 
@@ -88,11 +93,19 @@ export class Heading {
     };
   }
 
-  /** Takes one measurement. The state from before stays for undo(). Returns the change in degrees. */
+  /**
+   * Takes one measurement. The state from before stays for undo(). Returns the change in degrees.
+   * A measurement far outside the error says that the old heading is wrong, so it corrects it fully.
+   */
   apply(measurement: HeadingMeasurement, unixS: number): number {
-    this.before = { estimate: this.estimate, atS: unixS };
-    this.estimate = this.core.headingUpdate(this.estimate, measurement);
-    return Math.abs(wrap180(this.estimate.offsetDeg - this.before.estimate.offsetDeg));
+    const old = this.estimate;
+    this.before = { estimate: old, atS: unixS };
+    const differenceDeg = Math.abs(wrap180(measurement.offsetDeg - old.offsetDeg));
+    const errorDeg = Math.sqrt(old.varianceDeg2 + measurement.varianceDeg2);
+    const prior =
+      differenceDeg > WRONG_SIGMAS * errorDeg ? { ...old, varianceDeg2: UNKNOWN_DEG ** 2 } : old;
+    this.estimate = this.core.headingUpdate(prior, measurement);
+    return Math.abs(wrap180(this.estimate.offsetDeg - old.offsetDeg));
   }
 
   /** Puts back the state from before the last measurement, with the time since then. */

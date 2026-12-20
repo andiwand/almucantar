@@ -97,6 +97,8 @@ const UNDONE_S = 4;
 /** The width of the small copy of the camera image for the detection. */
 const DETECT_WIDTH = 160;
 const DETECT_EVERY_S = 0.06;
+/** The search for the sun or the moon goes this far from the middle of the ring. */
+const SEARCH_DEG = 1.5 * RING_DEG;
 
 const DEG = Math.PI / 180;
 
@@ -111,6 +113,8 @@ export function setupLineUp(deps: LineUpDeps): LineUp {
   const hold = new AimHold();
 
   let active = false;
+  /** True until the camera starts or fails: the text explains the question of the browser. */
+  let starting = false;
   let target: TargetKind | null = null;
   let star: string | null = null;
   let landmark: Landmark | null = null;
@@ -265,7 +269,7 @@ export function setupLineUp(deps: LineUpDeps): LineUp {
 
   let shownText = "";
   function refresh() {
-    if (!active) return;
+    if (!active || starting) return;
     const { title, text, warning } = message();
     const main =
       locked !== null
@@ -335,15 +339,11 @@ export function setupLineUp(deps: LineUpDeps): LineUp {
     });
   }
 
-  function detect(view: View, body: Horizontal, timeS: number): Horizontal | null {
+  /** The search starts at the middle of the ring. It does not use the heading, which can be wrong. */
+  function detect(view: View, center: Horizontal, timeS: number): Horizontal | null {
     if (timeS - detectedS >= DETECT_EVERY_S) {
       detectedS = timeS;
-      const expected = {
-        azimuthDeg: wrap360(body.azimuthDeg - deps.heading.estimate.offsetDeg),
-        altitudeDeg: body.altitudeDeg,
-      };
-      const separation = Math.min(180, Math.max(10, 3 * deps.heading.sigmaDeg));
-      track = nextTrack(track, candidates(view), expected, separation, timeS);
+      track = nextTrack(track, candidates(view), center, SEARCH_DEG, timeS);
     }
     // A track without a new region stays for a moment for the smoothing, but it is not a sample.
     return track?.shown && timeS - track.lastSeenS < 0.25 ? track.direction : null;
@@ -363,7 +363,7 @@ export function setupLineUp(deps: LineUpDeps): LineUp {
     const direction = truth(center);
     let seen: Horizontal | null = null;
     if (locked === null && target !== "ridge" && direction) {
-      if (detects()) seen = detect(raw, direction, timeS);
+      if (detects()) seen = detect(raw, center, timeS);
       const observation = entry.frame(timeS, direction, center, seen);
       if (target === "landmark" && Math.abs(center.altitudeDeg) > MAX_LANDMARK_ALTITUDE_DEG)
         observation.plausible = false;
@@ -579,6 +579,7 @@ export function setupLineUp(deps: LineUpDeps): LineUp {
       if (active) return;
       if (!deps.hasPlace()) return deps.openPlace();
       active = true;
+      starting = true;
       opener = document.activeElement as HTMLElement | null;
       cameraBefore = deps.camera.on;
       shownText = "";
@@ -596,7 +597,9 @@ export function setupLineUp(deps: LineUpDeps): LineUp {
       panel.focus?.({ preventScroll: true });
       await deps.camera.start();
       available = null;
-      if (active && current === session) choose(targets()[0] ?? null);
+      if (!active || current !== session) return;
+      starting = false;
+      choose(targets()[0] ?? null);
     },
     close() {
       if (!active) return;

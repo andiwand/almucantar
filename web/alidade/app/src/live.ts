@@ -8,7 +8,7 @@ import { setupLineUp } from "@almucantar/web-shared/lineUp";
 import type { LineUp } from "@almucantar/web-shared/lineUp";
 import { showMessage } from "@almucantar/web-shared/message";
 import { towardSun } from "@almucantar/web-shared/moon";
-import { screenRotation, upright } from "@almucantar/web-shared/orientation";
+import { screenAngleDeg, screenRotation, upright } from "@almucantar/web-shared/orientation";
 import { css, skyColors } from "@almucantar/web-shared/panorama";
 import { placeErrorM } from "@almucantar/web-shared/place";
 import { CameraView, Sensors } from "@almucantar/web-shared/sensors";
@@ -167,7 +167,7 @@ export function setupLive(deps: LiveDeps): Live {
     const fov = camera.on ? deps.fovDeg() : width < height ? 50 : 80;
     return {
       deviceToEnu: q ?? upright(look.azimuth, look.pitch),
-      screenRotation: q ? screenRotation(screen.orientation?.angle ?? 0) : 0,
+      screenRotation: q ? screenRotation(screenAngleDeg()) : 0,
       headingOffsetDeg: q ? heading.estimate.offsetDeg + lineUp.extraOffsetDeg : 0,
       camera: core.cameraFromFov(width, height, fov),
     };
@@ -381,6 +381,8 @@ export function setupLive(deps: LiveDeps): Live {
       running = true;
     },
     hide() {
+      // Also without a shot: a tap starts the sensors before the horizon is ready.
+      sensors.stop();
       if (!current) return;
       if (lineUp.active) lineUp.close();
       camera.stop();

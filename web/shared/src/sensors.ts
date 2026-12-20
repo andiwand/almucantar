@@ -15,6 +15,10 @@ export class Sensors {
   deviceToEnu: Quaternion | null = null;
   private source: HeadingSource | null = null;
   private listening = false;
+  /** False after a stop, also while the browser still asks the user for the sensors. */
+  private wanted = false;
+  /** Removes the listener. */
+  private remove: (() => void) | null = null;
 
   /** `onSource` runs at the first event, and when the zero direction can be a new one. */
   constructor(private readonly onSource: (source: HeadingSource) => void) {
@@ -43,18 +47,30 @@ export class Sensors {
 
   /** Starts the sensors. Returns false if the user did not allow them. */
   async start(): Promise<boolean> {
+    this.wanted = true;
     if (this.listening || !Sensors.available) return true;
     const request = (DeviceOrientationEvent as unknown as Permission).requestPermission;
     if (request && (await request.call(DeviceOrientationEvent).catch(() => "denied")) !== "granted")
       return false;
-    if (this.listening) return true;
+    if (this.listening || !this.wanted) return true;
     this.listening = true;
     // Not "in window": the DOM types have the property, so TypeScript would narrow window to never.
     const absolute = "ondeviceorientationabsolute" in (window as object);
-    window.addEventListener(absolute ? "deviceorientationabsolute" : "deviceorientation", ((
-      e: CompassEvent,
-    ) => this.onEvent(e)) as EventListener);
+    const type = absolute ? "deviceorientationabsolute" : "deviceorientation";
+    const listener = ((e: CompassEvent) => this.onEvent(e)) as EventListener;
+    window.addEventListener(type, listener);
+    this.remove = () => window.removeEventListener(type, listener);
     return true;
+  }
+
+  /** Stops the sensors. The next start calls `onSource` again, so the heading is a new one. */
+  stop(): void {
+    this.wanted = false;
+    this.listening = false;
+    this.remove?.();
+    this.remove = null;
+    this.deviceToEnu = null;
+    this.source = null;
   }
 
   private onEvent(event: CompassEvent) {

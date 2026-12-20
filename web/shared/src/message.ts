@@ -4,6 +4,7 @@ import { icon } from "./icons";
 
 const SHOW_MS = 7000;
 let timer: ReturnType<typeof setTimeout> | undefined;
+let onGone: (() => void) | undefined;
 
 export function showMessage(
   text: string | null,
@@ -11,7 +12,12 @@ export function showMessage(
   showMs = SHOW_MS,
   /** A cross that closes the message. */
   close = false,
+  /** Runs when the message goes, also when another message takes its place. */
+  gone?: () => void,
 ): void {
+  const before = onGone;
+  onGone = text === null ? undefined : gone;
+  before?.();
   const box = document.getElementById("message")!;
   clearTimeout(timer);
   box.textContent = text ?? "";

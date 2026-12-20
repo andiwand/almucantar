@@ -3,6 +3,7 @@
 // screen. The core calculates all positions; this file only draws them.
 
 import type { Horizontal } from "@almucantar/core";
+import { roundRect } from "@almucantar/web-shared/canvas";
 import { Panorama, css, mix, random, skyColors } from "@almucantar/web-shared/panorama";
 import type { Rgb } from "@almucantar/web-shared/panorama";
 
@@ -405,7 +406,7 @@ export class Sky {
     ctx.fillStyle = css(plaster);
     ctx.beginPath();
     ctx.rect(0, 0, this.width, Math.min(this.height, wallFloorY));
-    ctx.roundRect(x0, y0, x1 - x0, y1 - y0, 4);
+    roundRect(ctx, x0, y0, x1 - x0, y1 - y0, 4);
     ctx.fill("evenodd");
     const glow = ctx.createRadialGradient(xc, (y0 + y1) / 2, 0, xc, (y0 + y1) / 2, (x1 - x0) * 1.6);
     glow.addColorStop(0, `rgba(255, 244, 222, ${0.35 * day})`);

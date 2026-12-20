@@ -1,5 +1,11 @@
-import { describe, expect, it } from "vitest";
-import { fromDeviceOrientation, screenRotation, upright, withCompass } from "../src/orientation";
+import { describe, expect, it, vi } from "vitest";
+import {
+  fromDeviceOrientation,
+  screenAngleDeg,
+  screenRotation,
+  upright,
+  withCompass,
+} from "../src/orientation";
 
 const close = (a: number, b: number) => expect(Math.abs(a - b)).toBeLessThan(1e-12);
 
@@ -62,4 +68,13 @@ describe("orientation", () => {
         expect(Math.abs(q[k] - sign * truth[k])).toBeLessThan(1e-9);
     }
   });
+});
+
+it("the angle of the screen comes from window.orientation in an old Safari", () => {
+  vi.stubGlobal("screen", {});
+  vi.stubGlobal("window", { orientation: 90 });
+  expect(screenAngleDeg()).toBe(90);
+  vi.stubGlobal("screen", { orientation: { angle: 270 } });
+  expect(screenAngleDeg()).toBe(270);
+  vi.unstubAllGlobals();
 });

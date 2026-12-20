@@ -202,3 +202,37 @@ test("a close while the camera starts turns it off", async () => {
   expect(camera.stop).toHaveBeenCalled();
   expect(lineUp.active).toBe(false);
 });
+
+test("the sun in the ring is found also with a confident but wrong heading", async () => {
+  heading.estimate = { offsetDeg: 0, varianceDeg2: 0.25 };
+  sun = { azimuthDeg: 130, altitudeDeg: 30 };
+  blob = { x: 200, y: 400 };
+  await lineUp.open();
+  run(3);
+  expect(text("title")).toBe("Locked");
+  expect(heading.estimate.offsetDeg).toBeCloseTo(30, 0);
+});
+
+test("a bright region far from the ring is not the sun", async () => {
+  sun = { azimuthDeg: 110, altitudeDeg: 30 };
+  blob = { x: 300, y: 400 };
+  await lineUp.open();
+  run(3);
+  expect(text("title")).toBe("Put the sun in the ring");
+});
+
+test("the text about the camera stays until the camera starts", async () => {
+  sun = { azimuthDeg: 111, altitudeDeg: 30 };
+  let allow = () => {};
+  camera.start.mockImplementation(() => new Promise<void>((done) => (allow = done)));
+  const opening = lineUp.open();
+  run(2);
+  expect(text("text")).toBe("Allow the camera to see the real sky");
+  expect(shows("main")).toBe(false);
+  expect(shows("other")).toBe(false);
+  camera.on = true;
+  allow();
+  await opening;
+  run(0.1);
+  expect(text("title")).toBe("Put the sun in the ring");
+});

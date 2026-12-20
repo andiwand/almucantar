@@ -63,3 +63,34 @@ test("the minutes of one degree follow the speed of the sun", () => {
   expect(errorText(30, 4)).toBe("±30°");
   expect(errorText(180)).toBe("");
 });
+
+test("a hold corrects a wrong lock fully, and undo goes back", () => {
+  const heading = new Heading(almucantar);
+  heading.start("compass", VIENNA, T);
+  heading.estimate = { offsetDeg: 350, varianceDeg2: 0.5 ** 2 };
+  const turned = heading.apply({ offsetDeg: 20, varianceDeg2: 0.5 ** 2 }, T);
+  expect(turned).toBeCloseTo(30, 1);
+  const offset = heading.estimate.offsetDeg;
+  expect(Math.abs(((offset - 20 + 540) % 360) - 180)).toBeLessThan(0.5);
+  expect(heading.sigmaDeg).toBeLessThan(0.6);
+  expect(heading.undo(T)).toBe(true);
+  expect(heading.estimate).toEqual({ offsetDeg: 350, varianceDeg2: 0.25 });
+});
+
+test("a hold within three errors is a normal update", () => {
+  const heading = new Heading(almucantar);
+  heading.start("compass", VIENNA, T);
+  heading.estimate = { offsetDeg: 10, varianceDeg2: 1 };
+  heading.apply({ offsetDeg: 14, varianceDeg2: 1 }, T);
+  expect(heading.estimate.offsetDeg).toBeCloseTo(12, 6);
+});
+
+test("a new place also changes the heading that undo puts back", () => {
+  const heading = new Heading(almucantar);
+  heading.start("compass", VIENNA, T);
+  heading.apply({ offsetDeg: 60, varianceDeg2: 0.1 }, T);
+  const oslo = { latitudeDeg: 59.91, longitudeDeg: 10.75 };
+  heading.move(oslo, T);
+  heading.undo(T);
+  expect(heading.estimate.offsetDeg).toBeCloseTo(almucantar.magneticDeclinationDeg(oslo, T), 6);
+});

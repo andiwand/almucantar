@@ -11,6 +11,12 @@ vi.mock("@almucantar/core", () => ({
 }));
 
 let page: ReturnType<typeof fakePage>;
+/** A plan from the location of the phone. The eclipses need no terrain. */
+const SPOT = { latitudeDeg: 47.26, longitudeDeg: 11.39, name: "where I am", groundM: 600 };
+const PLAN = JSON.stringify({ spot: SPOT, view: { lon: 11, lat: 47, zoom: 9 } });
+const permission = (state: string) =>
+  Object.assign(navigator, { permissions: { query: async () => ({ state }) } });
+const home = () => page.element("page").innerHTML;
 const asking = () => (document.body as unknown as FakeElement).classes.has("asking");
 
 beforeEach(() => {
@@ -49,4 +55,29 @@ test("the map of the first start covers the question, and a way back asks again"
   expect(page.element("map-card").innerHTML).toContain("Where do you stand?");
   window.dispatchEvent(Object.assign(new Event("popstate"), { state: 1 }));
   expect(asking()).toBe(true);
+});
+
+test("an old location is not where I am, if the app cannot look", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  page = fakePage({ "alidade-state-v2": PLAN });
+  permission("prompt");
+  await import("../src/main");
+  await Promise.resolve();
+  expect(home()).not.toContain("where I am");
+  expect(home()).toContain("your last place");
+  expect(home()).toContain("Use my location");
+  expect(page.getCurrentPosition).not.toHaveBeenCalled();
+});
+
+test("with the permission, the spot follows the phone", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  page = fakePage({ "alidade-state-v2": PLAN });
+  permission("granted");
+  page.getCurrentPosition.mockImplementation((found: (p: unknown) => void) =>
+    found({ coords: { latitude: 48.2, longitude: 16.37, accuracy: 20 } }),
+  );
+  await import("../src/main");
+  await vi.waitFor(() => expect(home()).toContain("where I am"));
+  expect(home()).not.toContain("Use my location");
+  expect(JSON.parse(page.storage.get("alidade-state-v2")!).spot.latitudeDeg).toBe(48.2);
 });

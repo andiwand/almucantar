@@ -1,6 +1,8 @@
 // The strip: a drawn control for a value, for example the time on the shape of the day. The user
 // drags it. For the keyboard and the screen reader it is a slider with steps.
 
+import { roundRect } from "./canvas";
+
 export interface StripOptions {
   label: string;
   min: number;
@@ -181,7 +183,7 @@ export function drawHandle(
 ) {
   ctx.fillStyle = color;
   ctx.beginPath();
-  ctx.roundRect(x - 1.5, top, 3, bottom - top, 1.5);
+  roundRect(ctx, x - 1.5, top, 3, bottom - top, 1.5);
   ctx.fill();
   ctx.beginPath();
   ctx.arc(x, bottom, 6.5, 0, 2 * Math.PI);

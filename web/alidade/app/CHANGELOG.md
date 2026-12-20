@@ -25,6 +25,12 @@ The changes in the PWA alidade that a user notices. Each release has the tag
 - "Navigate" lets you choose the map app.
 - The live view needs the location of the phone for the alignment. It does not use the spot of the shot.
 - The sheet of the kept shots has the lens of the camera, the privacy policy, and the sources.
+- "Line up" finds the sun or the moon in the ring also if the old direction is very wrong, and it then
+  corrects the direction fully.
+- "Where I am" follows the phone. If the app cannot look, it shows the nearest town and offers "Use my
+  location".
+- The motion sensors stop when you close the live view.
+- The strips also work in Safari before version 16.
 
 ## 0.2.0 - 2026-11-07
 

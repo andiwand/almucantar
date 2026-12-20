@@ -14,6 +14,7 @@ import {
   timeZoneAt,
 } from "@almucantar/web-shared/basemap";
 import type { BaseMap, MapView } from "@almucantar/web-shared/basemap";
+import { roundRect } from "@almucantar/web-shared/canvas";
 import { COMPASS_HTML } from "@almucantar/web-shared/compassButton";
 import {
   firstStartHtml,
@@ -160,7 +161,7 @@ const EYE_HEIGHT_M = 1.6;
 const LINE_DISTANCE_M = 30_000;
 const GRID_ZOOM = 11;
 const FOV_KEY = "alidade-fov";
-/** The name of a spot from the location of the phone. */
+/** The name of a spot that follows the phone. The page shows it only while the app can look. */
 const HERE = "where I am";
 
 /**
@@ -220,6 +221,8 @@ const kept = new Kept(localStorage, (peakUtc, shot) => {
 
 /** The location of the phone, if the user gave it since the start. */
 let here: (Observer & { accuracyM: number }) | null = null;
+/** False if the last look for the location failed, so `here` can be an old place. */
+let looked = false;
 const isNear = (at: Observer) => here !== null && isAtSpot(distanceM(here, at), here.accuracyM);
 
 let baseMap: BaseMap | null = null;
@@ -230,6 +233,15 @@ const nameNear = (at: Observer) => {
   const near = baseMap && nearestPlace(baseMap.places, at);
   return near ? `near ${near.name}` : "";
 };
+/** True if the spot follows the phone, and the phone is there now. */
+const isHere = () => looked && state.spot?.name === HERE && isNear(state.spot);
+/** The name of the spot. An old location has the name of its town, not "where I am". */
+const spotName = () =>
+  !state.spot
+    ? ""
+    : state.spot.name !== HERE || isHere()
+      ? state.spot.name
+      : nameNear(state.spot) || "your last place";
 const landmarkName = () => {
   const name = state.landmark?.name;
   return !name ? "the landmark" : name.startsWith("near ") ? `the landmark ${name}` : name;
@@ -415,7 +427,7 @@ const plan = (): Plan => ({
   behind: state.behind,
   from: state.from,
   landmark: state.landmark ? landmarkName() : "",
-  spot: state.spot?.name || "your spot",
+  spot: spotName() || "your spot",
   days: daysText(),
 });
 
@@ -430,6 +442,12 @@ function change(word: WordId, next: Partial<Pick<Saved, "subject" | "behind" | "
 }
 
 function home() {
+  // The spot follows the phone.
+  if (looked && here && state.spot?.name === HERE && !isNear(state.spot)) {
+    state.spot = { ...observerOf(here), name: HERE, groundM: null };
+    save();
+  }
+  const old = state.from === "spot" && state.spot?.name === HERE && !isHere();
   const parts = sentence(plan())
     .map((p) =>
       typeof p === "string"
@@ -440,9 +458,11 @@ function home() {
   page.innerHTML = `
     <div class="home-head">${round("kept", "Kept shots and places", "bookmark")}</div>
     <h1 class="sentence">${parts}.</h1>
+    ${old ? '<p class="note">This is your last location. <button class="small" id="look-again">Use my location</button></p>' : ""}
     <div id="status" class="note"></div>
     <div id="answer"></div>`;
   on("#kept", openKept);
+  on("#look-again", () => void useLocation());
   on("[data-word]", (el) => openWord(el.dataset.word as WordId));
   // The first start asks for the place.
   if (!state.spot && state.from === "spot") return;
@@ -507,7 +527,7 @@ function openWord(word: WordId) {
     );
   } else if (word === "from") {
     const spot = state.from === "spot" && state.spot;
-    const other = spot && spot.name !== HERE ? escape(capital(spot.name || "your spot")) : "";
+    const other = spot && !isHere() ? escape(capital(spotName() || "your spot")) : "";
     body.innerHTML = `<h2>From where?</h2>
       ${row('data-go="here"', "pin", "Where I am", !!spot && !other)}
       ${row('data-go="map"', "map", other ? `${other}<small class="soft">Change it on the map</small>` : "Choose on the map", !!other)}
@@ -565,7 +585,17 @@ async function readLocation(): Promise<boolean> {
   if (!position) return false;
   const { latitude, longitude, accuracy } = position.coords;
   here = { latitudeDeg: latitude, longitudeDeg: longitude, accuracyM: accuracy };
+  looked = true;
   return true;
+}
+
+/** Looks where the phone is now, without a question: at the start, and when the app comes back. */
+async function followPhone() {
+  const before = spotName();
+  if (!((await locationAllowed()) && (await readLocation()))) looked = false;
+  mainButton();
+  const moved = looked && state.spot?.name === HERE && !isHere();
+  if (stack.length === 1 && (moved || spotName() !== before)) render();
 }
 
 async function useLocation() {
@@ -1000,7 +1030,7 @@ function landmarkScreen() {
 }
 
 function spotScreen() {
-  let draft: Point | null = state.spot && { ...state.spot };
+  let draft: Point | null = state.spot && { ...state.spot, name: spotName() };
   showMap({
     landmark: state.behind === "landmark" && state.landmark ? observerOf(state.landmark) : null,
     spot: draft && observerOf(draft),
@@ -1440,7 +1470,7 @@ const lensDial = new Strip(
         ctx.fillRect(x(v) - 0.75, 4, 1.5, 9);
       ctx.fillStyle = "#ffcf9c";
       ctx.beginPath();
-      ctx.roundRect(middle - 1.75, 0, 3.5, 17, 2);
+      roundRect(ctx, middle - 1.75, 0, 3.5, 17, 2);
       ctx.fill();
       ctx.textAlign = "center";
       ctx.font = "700 16px system-ui";
@@ -2084,20 +2114,12 @@ try {
 stack = [{ kind: "home" }];
 history.replaceState(1, "");
 render();
-// The user can go to the spot while the app is in the background.
-document.addEventListener("visibilitychange", () => {
+// The user can go to another place while the app is in the background.
+const follows = () => {
   const { kind } = stack[stack.length - 1];
-  if (document.visibilityState !== "visible" || (kind !== "shot" && kind !== "live")) return;
-  void locationAllowed().then(async (allowed) => {
-    if (allowed && (await readLocation())) mainButton();
-  });
+  return state.spot?.name === HERE || kind === "shot" || kind === "live";
+};
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && follows()) void followPhone();
 });
-if (state.spot?.name === HERE)
-  // The user can be at another place now. The app reads it only if the user allowed it before.
-  void locationAllowed().then(async (allowed) => {
-    if (!allowed || !(await readLocation()) || !here || state.spot?.name !== HERE) return;
-    if (isNear(state.spot)) return;
-    state.spot = { ...observerOf(here), name: HERE, groundM: null };
-    save();
-    if (stack.length === 1) render();
-  });
+if (follows()) void followPhone();
