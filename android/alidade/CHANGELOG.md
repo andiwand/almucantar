@@ -5,6 +5,8 @@ The changes in the Android app Alidade that a user notices. Each release has the
 
 ## Unreleased
 
+## 0.5.0 - 2026-12-20
+
 - The start page is one sentence: "The moon behind Großglockner from where I am." A tap on an
   underlined word changes it, and the dates follow at once. The three ways and the numbered steps
   are gone. Without a landmark, the sentence says "over the horizon", and the list shows what rises
