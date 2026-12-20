@@ -5,6 +5,8 @@ The changes in the PWA of sternstunde that a user notices. Each release has the 
 
 ## Unreleased
 
+## 0.4.0 - 2026-12-20
+
 - A new design. The sky fills the screen, and the object in the ring gets its name without a tap: the
   panel at the bottom shows what it is and until when it is up. Its constellation is brighter.
 - The time is the shape of the night, from dusk to dawn, with the height of the object. The user drags
