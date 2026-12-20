@@ -53,15 +53,15 @@ In the demo mode, the app:
 - uses the field of view 65° across the shorter side of the screen;
 - shows a drawn sky in place of the camera image (see below);
 - shows the heading as aligned, ±0.5°, except where the table says otherwise;
-- shows the time of the table, as if the user had chosen it in the time panel;
+- shows the time of the table as the time of the strip;
 - gives a signal when the screen is ready: on iOS the accessibility identifier
   `sonnseite-screenshot-ready`, on Android an idle main thread after the first frame.
 
 | Screen | Local time (Europe/Vienna) | View azimuth, pitch | State |
 |---|---|---|---|
-| `01-path` | 2026-08-20 19:00 | 255°, 20° | The sun path with the hours, the crosshair with the time when the sun is in its direction, and the dates. |
-| `02-date` | 2026-12-21 12:00 | 180°, 30° | The time panel is open on this date. The dashed solstice paths show. |
-| `03-align` | 2026-05-12 10:00 | 125°, 35° | The align menu is open (sun, moon, landmark). The heading is ±12°, not aligned. |
+| `01-path` | 2026-08-20 19:00 | 255°, 20° | The sun path with the hours, the bubble with the time when the sun is above the mark, and the day as a strip. |
+| `02-date` | 2026-12-21 12:00 | 180°, 30° | The dock is open: the strip of the day and the strip of the year. The dashed solstice paths show. |
+| `03-align` | 2026-05-12 10:00 on Android | the sun, 11° off | The alignment: the sun is in the ring, and the hold is at 62 %. On iOS, it is the drawn scene of `ios/Shared/LineUpDemo.swift`, which shows the same moment. |
 | `04-moon` | 2026-11-19 21:00 | 195°, 25° | Night. The moon (73 % lit) with its phase, 20° above the sun path of the day. |
 
 The sun and the moon come from the core, so the values of the table give the same sky on both
@@ -118,7 +118,7 @@ and no network. The settings are fixed: the constellation lines on, the terrain 
 | Screen | Local time (Europe/Vienna) | View azimuth, pitch | State |
 |---|---|---|---|
 | `01-night` | 2026-12-18 21:30 | 140°, 28° | Orion, Taurus, and Sirius in the southeast. |
-| `02-tap` | 2026-12-18 21:30 | 140°, 28° | The same sky, with Betelgeuse selected and its info card. |
+| `02-tap` | 2026-12-18 21:30 | 140°, 28° | The same sky, with Betelgeuse selected and its name and its night in the dock. |
 | `03-milkyway` | 2026-08-12 22:30 | 190°, 18° | The center of the Milky Way selected, at new moon. |
 | `04-red` | 2026-10-10 21:00 | 0°, 35° | The north sky with the red light. |
 
@@ -134,7 +134,11 @@ waits 40 s before the capture.
 
 | Screen | State |
 |---|---|
-| `01-home` | The start page. |
-| `02-dates` | "I know my spot": the contact sheet of the dates of the next 12 months. |
+| `01-home` | The sentence "The moon behind Großglockner from …" with the dates of the next 12 months. |
+| `02-dates` | "Everything over the horizon" from the spot, in the next 14 days. |
 | `03-shot` | The shot of 24 November 2026, 17:08: the center of the moon on the summit. |
 | `04-eclipses` | The next eclipses, seen from the spot. |
+
+The debug builds have more scenes to look at a screen during the development, for example the first
+start, the place sheet, and the live view. The scene files have their names. The store does not show
+them.

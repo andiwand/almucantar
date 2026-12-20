@@ -239,6 +239,9 @@ the core later (about 150 lines).
 
 ### 5.4 Calibration
 
+The way that the user aligns the app (aim, hold still, done) and its limits are in
+[`design/2026-12-20-implementation.md`](design/2026-12-20-implementation.md).
+
 The heading indoors is the main error (section 2). The core supports these methods:
 
 1. **Sun or moon tap.** The user taps the real sun or moon on the camera image. Since M8b,
