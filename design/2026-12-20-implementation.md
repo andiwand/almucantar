@@ -182,7 +182,8 @@ The review of the three versions found these differences. This section decides t
 ### Sonnseite
 
 - The bubble: "sun at your mark" within 0.5°, else "sun above your mark" or "sun below your mark".
-  Behind the terrain it is "sun behind the mountains".
+  Behind the terrain it is "sun behind the mountains", and below 0° "sun below the horizon". These two
+  come before the text of a rough compass: "32 min either way", or "the compass is too rough".
 - The year page has the two dates on the curve, "The sun is above your mark from 3 April to 9
   September." and one button for each date: "Show 9 September, 17:14". The date that comes next is the
   first button, and it has the accent color.
@@ -213,6 +214,17 @@ The review of the three versions found these differences. This section decides t
 - The sentence says "moon", because the search also finds other phases.
 - The live view has the sky of its time, the violet ground, and the docks of the app. Its labels do not
   cover each other.
+- A hold corrects a wrong lock fully. If a new hold (or a new ridge or tap lock) differs from the
+  heading by more than three times the combined error, `hypot(sigma of the heading, sigma of the
+  hold)`, the old heading is wrong: the app starts a new heading filter and updates that.
+  A wrong lock also teaches the filter a wrong bias of the magnetometer, and that bias would pull the
+  heading back by up to 28° in 15 minutes (simulated with the core). On the web, there is no bias, so
+  it is sufficient to forget the variance. Else the update is the normal one. "Undo" goes back to the heading before, as always.
+- The search for the sun or the moon in the camera image never uses the heading: it starts at the
+  middle of the ring.
+- "Where I am" follows the phone: at the start and when the app comes back, if the permission is
+  there. If the app cannot look, it shows the name of the place and not "where I am".
+- The chosen day is a date. It does not move when midnight passes.
 - "Everything" is the word for all subjects, and "Everything in the sky" is its row. Each subject can
   also go "over the horizon".
 - The subjects are in this order: moon, sun, Milky Way, eclipse, Venus, Jupiter, Saturn, Mars. They
