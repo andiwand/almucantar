@@ -5,6 +5,8 @@ the tag `sternstunde-ios-vX.Y.Z`. The rules are the same as in `core/CHANGELOG.m
 
 ## Unreleased
 
+## 0.3.0 - 2026-12-20
+
 - A new frame for the sky: the place is at the top left, the compass at the top right, and one panel at the
   bottom. The row of six buttons is gone.
 - Point at a bright star, a planet, or the moon, and its name is there: the object in the ring has its name, its kind, and its set in the
