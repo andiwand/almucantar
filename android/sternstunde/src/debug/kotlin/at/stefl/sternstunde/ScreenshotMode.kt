@@ -1,6 +1,9 @@
 package at.stefl.sternstunde
 
 import android.content.Intent
+import at.stefl.almucantar.shared.AimKind
+import at.stefl.almucantar.shared.HoldPhase
+import at.stefl.almucantar.shared.LineUpDemo
 import java.time.ZoneId
 import java.time.ZonedDateTime
 
@@ -50,9 +53,33 @@ object ScreenshotMode {
             )
             .associateBy { it.name }
 
+    /** More scenes to look at a screen during the development. The store does not show them. */
+    private val MORE: Map<String, ScreenshotScene> =
+        ScreenshotScene("x", at(2026, 12, 18, 21, 30), VIENNA_ZONE, 140.0, 28.0)
+            .let { night ->
+                listOf(
+                    night.copy(name = "first", firstStart = true),
+                    night.copy(name = "more", selected = "Betelgeuse", expanded = true),
+                    night.copy(name = "find", over = Over.FIND),
+                    night.copy(name = "place", over = Over.PLACE),
+                    night.copy(name = "rough", headingSigmaDeg = 14.0),
+                    night.copy(
+                        name = "align",
+                        // Rigel is in the ring.
+                        azimuthDeg = 148.5,
+                        pitchDeg = 28.6,
+                        over = Over.LINE_UP,
+                        lineUp = LineUpDemo(AimKind.STAR, HoldPhase.HOLDING, 0.62),
+                    ),
+                )
+            }
+            .associateBy { it.name }
+
     /** The scene that [intent] asks for, or null for the normal app. */
     fun scene(intent: Intent?): ScreenshotScene? =
         intent?.getStringExtra(EXTRA)?.let {
-            requireNotNull(SCENES[it]) { "no screenshot scene $it: one of ${SCENES.keys}" }
+            requireNotNull(SCENES[it] ?: MORE[it]) {
+                "no screenshot scene $it: one of ${SCENES.keys}"
+            }
         }
 }

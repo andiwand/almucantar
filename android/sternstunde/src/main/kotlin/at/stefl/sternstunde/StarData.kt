@@ -144,14 +144,4 @@ object StarLook {
         }
         return stops.last().second
     }
-
-    /** The phase of the twilight from the altitude of the sun. */
-    fun darkness(sunAltitudeDeg: Double): String =
-        when {
-            sunAltitudeDeg >= 0 -> "Day"
-            sunAltitudeDeg >= -6 -> "Civil twilight"
-            sunAltitudeDeg >= -12 -> "Nautical twilight"
-            sunAltitudeDeg >= -18 -> "Astronomical twilight"
-            else -> "Night"
-        }
 }

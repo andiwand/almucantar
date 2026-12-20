@@ -2,6 +2,7 @@ package at.stefl.sternstunde
 
 import at.stefl.almucantar.core.HeadingEstimate
 import at.stefl.almucantar.core.Quaternion
+import at.stefl.almucantar.shared.LineUpDemo
 import at.stefl.almucantar.shared.Place
 import at.stefl.almucantar.shared.PlaceSource
 import at.stefl.almucantar.shared.VIENNA
@@ -27,8 +28,14 @@ data class ScreenshotScene(
     val selected: String? = null,
     /** The red light. */
     val red: Boolean = false,
-    /** The error of the heading that the status card shows. */
+    /** The error of the heading that the compass shows. */
     val headingSigmaDeg: Double = 0.8,
+    /** The pulled up dock. */
+    val expanded: Boolean = false,
+    /** A sheet, the search, or the alignment over the sky. */
+    val over: Over? = null,
+    val lineUp: LineUpDemo? = null,
+    val firstStart: Boolean = false,
 ) {
     val place = Place(VIENNA.observer, PlaceSource.DEVICE, name = "Vienna")
 

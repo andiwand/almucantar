@@ -5,6 +5,26 @@ The changes in the Android app Sternstunde that a user notices. Each release has
 
 ## Unreleased
 
+- A new look: the sky has the whole screen. The place is at the top left, the compass at the top
+  right, and the rest is in a panel at the bottom.
+- Point the phone at something, and the panel tells its name, what it is, and until when it is up. Its
+  constellation is brighter than the others. A tap holds a star; the cross goes back to the ring.
+- The time is a strip with the height of the star over the night, from dusk to dawn. Drag it to go to another time. Pull
+  the panel up to see where the star is, when it is best, and the year. "Go to its best time" shows
+  the sky at that moment.
+- The search opens with what is up now, the highest one first, or with the coming night by day.
+- A new alignment: tap the compass, put the star that the app names in the ring, tap "It's in the
+  ring", and hold still. The camera finds the sun and the moon without that tap. "Undo" goes back to the
+  direction before.
+- The compass is yellow when it needs an alignment.
+- The red light is the first switch in the panel of the place at night, and the app offers it once
+  when it is dark. It also covers the settings now.
+- The path of the sun, the moon, and a planet is always visible when it is in the ring.
+- The first start asks where you are, and it asks for a permission only after your tap.
+- The lens check is now under "Camera lens, privacy, sources" in the panel of the place, and also the
+  old alignment, as "Line up with a tap".
+- The strips work with a screen reader and with a keyboard.
+
 ## 0.5.1 - 2026-12-19
 
 - The sky points in the right direction after you leave the app and open it again. Before, it could be

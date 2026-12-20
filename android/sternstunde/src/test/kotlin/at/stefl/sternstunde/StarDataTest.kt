@@ -58,8 +58,6 @@ class StarDataTest {
             val above = StarLook.limitingMagnitude(limit + 1e-9)
             assertTrue(abs(below - above) < 1e-6)
         }
-        assertEquals("Night", StarLook.darkness(-20.0))
-        assertEquals("Nautical twilight", StarLook.darkness(-7.0))
     }
 
     @Test
