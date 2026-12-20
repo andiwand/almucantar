@@ -146,13 +146,3 @@ enum SkyOrientation {
         return Almucantar.Quaternion(w: qz.w * qx.w, x: qz.w * qx.x, y: qz.z * qx.x, z: qz.z * qx.w)
     }
 }
-
-extension SwiftUI.View {
-    /// The dark panel of the sky views, for a text over the sky or the camera image.
-    func skyPanel() -> some SwiftUI.View {
-        foregroundColor(.white)
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
-            .background(Color.black.opacity(0.7), in: RoundedRectangle(cornerRadius: 12))
-    }
-}

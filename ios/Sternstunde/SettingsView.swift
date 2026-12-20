@@ -6,46 +6,46 @@ enum StarSettings {
     static let lines = "constellationLines"
     /// The red light, so the eyes stay adapted to the dark. Off by default.
     static let red = "redLight"
-    /// The path of the selected sun, moon, or planet. Off by default.
-    static let paths = "bodyPaths"
+    /// The app offered the red light in a dark night. It does so only one time.
+    static let redOffered = "redLightOffered"
 }
 
-/// The settings and the credits of the data.
+/// The page behind the place sheet: the old alignment with a tap, the privacy policy, and the sources.
 struct SettingsView: SwiftUI.View {
     let starAttribution: String
-    @AppStorage(StarSettings.lines) private var lines = true
-    @AppStorage(Settings.terrainHorizon) private var terrainHorizon = true
-    @AppStorage(StarSettings.red) private var red = false
-    @AppStorage(StarSettings.paths) private var paths = false
-    @Environment(\.dismiss) private var dismiss
+    /// The phone has motion sensors, so an alignment makes sense.
+    let canTap: Bool
+    let onTapAlign: () -> Void
 
     var body: some SwiftUI.View {
-        NavigationStack {
-            Form {
-                Section {
-                    Toggle("Constellation lines", isOn: $lines)
-                    Toggle("Terrain horizon", isOn: $terrainHorizon)
-                    Toggle("Red light", isOn: $red)
-                    Toggle("Path of the sun, the moon, or a planet", isOn: $paths)
-                } footer: {
-                    Text(
-                        "The terrain horizon hides the stars behind the mountains. The app downloads the elevation data "
-                            + "around your place and keeps it for offline use. The red light keeps your eyes adapted to the dark.")
-                }
-                Section("Credits") {
-                    Text(starAttribution).font(.footnote)
-                    Text("Terrain: " + DemCache.defaultSource.attribution).font(.footnote)
-                    Text("Map: Natural Earth (public domain), naturalearthdata.com").font(.footnote)
-                }
-                Section {
-                    PrivacyLink()
-                }
+        Form {
+            Section {
+                Button("Line up with a tap on a star", action: onTapAlign).disabled(!canTap)
+            } header: {
+                Text("Camera lens")
+            } footer: {
+                Text(
+                    "iOS corrects the lens of the camera, so there is nothing to set. If the compass button gives a wrong "
+                        + "result, line up with a tap: on a bright star, a planet, or the moon.")
             }
-            .navigationTitle("Settings")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+            .skyRows()
+            Section {
+                PrivacyLink()
             }
+            .skyRows()
+            Section {
+                Text(starAttribution).font(.footnote)
+                Text("Terrain: " + DemCache.defaultSource.attribution).font(.footnote)
+                Text("Map: Natural Earth (public domain), naturalearthdata.com").font(.footnote)
+            } header: {
+                Text("Sources")
+            } footer: {
+                Text("The app downloads the elevation data around your place (a few MB) and keeps it for offline use.")
+            }
+            .skyRows()
         }
+        .skyList()
+        .navigationTitle("Camera lens, privacy, sources")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }

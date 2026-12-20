@@ -5,6 +5,23 @@ the tag `sternstunde-ios-vX.Y.Z`. The rules are the same as in `core/CHANGELOG.m
 
 ## Unreleased
 
+- A new frame for the sky: the place is at the top left, the compass at the top right, and one panel at the
+  bottom. The row of six buttons is gone.
+- Point at a bright star, a planet, or the moon, and its name is there: the object in the ring has its name, its kind, and its set in the
+  panel, and its constellation gets brighter. A tap still names any other object, and an arrow leads to it.
+- The night is a strip from dusk to dawn with the height of the object. Drag it to choose a time, or tap
+  "Now". Pull the panel up to see where the object is in words, when it is the best, until when it is up, and its
+  height over the year. A drag on the strip of the year chooses a day.
+- "Go to its best time" shows the sky when the object is the highest.
+- Find opens with what is up now, the highest first, with the height of each thing over the night.
+- The compass tells you when it is rough: it turns yellow. One tap starts the new alignment: put the moon, a
+  bright star, the ridge, or a landmark in the ring, hold still, done. "Undo" takes it back. The alignment with
+  a tap is in the settings.
+- The path of the sun, the moon, or a planet in the ring is always there.
+- The first start asks one question: where you are. The app asks for your location only after the tap.
+- The place and the settings are on one sheet, in the colors of the app. At night, the red light is the first switch, and the app offers it
+  one time when it is fully dark. The red light also covers the sheets.
+
 ## 0.2.0 - 2026-12-06
 
 - A tap selects the object under the finger. Before, the tap was off by the top border of the
