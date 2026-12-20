@@ -6,6 +6,8 @@ Each release has the tag `sonnseite-android-vX.Y.Z`. The rules are the same as i
 
 ## Unreleased
 
+## 0.7.0 - 2026-12-20
+
 - A new look: the sky has the whole screen. The place is at the top left, the compass at the top
   right, and the time is in a panel at the bottom.
 - The day is a strip with the height of the sun. Drag it to go to another time. Pull the panel up to
