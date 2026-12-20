@@ -46,6 +46,13 @@ final class KeptPlaces: ObservableObject {
         }
     }
 
+    /// "9 tiles, 44 MB", or "7/9 tiles, 30 MB" if tiles are missing.
+    func text(_ summary: DemCache.KeptSummary) -> String {
+        let total = summary.place.tiles.count
+        let tiles = summary.tiles == total ? Self.tilesText(total) : "\(summary.tiles)/\(total) tiles"
+        return "\(tiles), \(Self.sizeText(summary.bytes))"
+    }
+
     static func tilesText(_ count: Int) -> String { count == 1 ? "1 tile" : "\(count) tiles" }
 
     /// The size in MB (1024 × 1024 bytes, the same unit as the limit of the cache).

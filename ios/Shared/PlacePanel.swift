@@ -21,10 +21,13 @@ struct PlacePanel: SwiftUI.View {
     /// True after "Use my location", so the map follows the next device location.
     @State private var followDevice = false
     @FocusState private var searching: Bool
+    /// The panel opens with the keyboard, for a search.
+    private let startsWithSearch: Bool
 
-    init(location: LocationProvider, kept: KeptPlaces) {
+    init(location: LocationProvider, kept: KeptPlaces, startsWithSearch: Bool = false) {
         self.location = location
         self.kept = kept
+        self.startsWithSearch = startsWithSearch
         _viewport = State(initialValue: MapViewport(center: location.observer, zoom: 7))
     }
 
@@ -41,6 +44,7 @@ struct PlacePanel: SwiftUI.View {
         .environment(\.colorScheme, .dark)
         .preferredColorScheme(.dark)
         .statusBarHidden(false)
+        .onAppear { searching = startsWithSearch }
         .task { await kept.refresh() }
         .task {
             do {
@@ -297,7 +301,7 @@ struct PlacePanel: SwiftUI.View {
                         HStack {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(summary.place.name).foregroundColor(PanelColors.text).lineLimit(1)
-                                Text(keptText(summary)).font(.system(size: 12)).foregroundColor(PanelColors.muted)
+                                Text(kept.text(summary)).font(.system(size: 12)).foregroundColor(PanelColors.muted)
                             }
                             Spacer()
                             Button("Remove", role: .destructive) { Task { await kept.remove(summary.id) } }
@@ -310,13 +314,6 @@ struct PlacePanel: SwiftUI.View {
             .frame(maxHeight: 140)
             .fixedSize(horizontal: false, vertical: true)
         }
-    }
-
-    /// "9 tiles, 44 MB", or "7/9 tiles, 30 MB" if tiles are missing.
-    private func keptText(_ summary: DemCache.KeptSummary) -> String {
-        let total = summary.place.tiles.count
-        let tiles = summary.tiles == total ? KeptPlaces.tilesText(total) : "\(summary.tiles)/\(total) tiles"
-        return "\(tiles), \(KeptPlaces.sizeText(summary.bytes))"
     }
 
     // MARK: - The actions

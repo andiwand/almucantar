@@ -21,11 +21,18 @@ final class MotionTracker: ObservableObject {
     /// The heading offset for the view: it glides to the offset of `estimate`.
     @Published private(set) var shownOffsetDeg = 0.0
     @Published private(set) var available = true
+    /// True if the heading is too rough to trust: the compass button is yellow.
+    @Published private(set) var rough = true
+    /// The error of the heading in degrees.
+    var sigmaDeg: Double { estimate.varianceDeg2.squareRoot() }
 
     var observer = Observer(latitudeDeg: 48.2082, longitudeDeg: 16.3738)
 
     private let manager = CMMotionManager()
     private var filter: HeadingFilter?
+    private var trust = CompassTrust()
+    /// The heading from before the last lock, for `undoLock()`.
+    private var beforeLock: (filter: HeadingFilter?, estimate: HeadingEstimate, timeS: TimeInterval?)?
     private var glide = OffsetGlide()
     private var lastTimestamp: TimeInterval?
     private var pendingDtS = 0.0
@@ -56,10 +63,41 @@ final class MotionTracker: ObservableObject {
         estimate = HeadingEstimate(offsetDeg: 0, varianceDeg2: headingSigmaDeg * headingSigmaDeg)
         glide.jump(estimate.offsetDeg)
         shownOffsetDeg = glide.offsetDeg
+        updateTrust()
     }
 
     /// The error that is left in a field that the OS calibrated, in µT.
     private static let calibratedBiasSigmaUt = 5.0
+
+    /// Combines the result of a hold with the heading, and keeps the heading from before it.
+    func lock(_ measurement: HeadingMeasurement) {
+        beforeLock = (filter, estimate, lastTimestamp)
+        apply(measurement)
+    }
+
+    /// Puts back the heading from before the last lock, with the time since then as a prediction.
+    func undoLock() {
+        guard let before = beforeLock else { return }
+        beforeLock = nil
+        pendingDtS = 0
+        filter = before.filter
+        estimate = before.estimate
+        if let f = before.filter, let then = before.timeS, let now = lastTimestamp, now > then {
+            filter = (try? headingFilterPredict(f, dtS: now - then)) ?? f
+            estimate = filter?.estimate ?? before.estimate
+        }
+        glide.jump(estimate.offsetDeg)
+        shownOffsetDeg = glide.offsetDeg
+        updateTrust()
+    }
+
+    /// Ends the time in which `undoLock()` works.
+    func keepLock() { beforeLock = nil }
+
+    private func updateTrust() {
+        trust.update(sigmaDeg: sigmaDeg)
+        if rough != trust.rough { rough = trust.rough }
+    }
 
     func apply(_ measurement: HeadingMeasurement) {
         guard let start = startedFilter(), let updated = try? headingFilterUpdate(predicted(start), measurement)
@@ -86,6 +124,7 @@ final class MotionTracker: ObservableObject {
         }
         filter = f
         estimate = f.estimate
+        updateTrust()
     }
 
     private func update(_ motion: CMDeviceMotion) {

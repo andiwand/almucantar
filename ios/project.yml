@@ -42,6 +42,9 @@ targets:
       # assets/tzdata/README.md.
       - path: ../assets/tzdata/zone.tab
         buildPhase: resources
+      # The holds that are the same on each platform; scripts/aimhold.py writes them.
+      - path: ../assets/aimhold/holds.json
+        buildPhase: resources
     dependencies:
       - target: AlmucantarShared
     settings:

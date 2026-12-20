@@ -100,7 +100,7 @@ extension View {
 }
 
 /// The main action of a page, or another one, across the width.
-struct WideButtonStyle: ButtonStyle {
+struct PageButtonStyle: ButtonStyle {
     var primary = false
     @Environment(\.isEnabled) private var enabled
 
@@ -120,9 +120,9 @@ struct WideButtonStyle: ButtonStyle {
     }
 }
 
-extension ButtonStyle where Self == WideButtonStyle {
-    static var wide: WideButtonStyle { WideButtonStyle() }
-    static var widePrimary: WideButtonStyle { WideButtonStyle(primary: true) }
+extension ButtonStyle where Self == PageButtonStyle {
+    static var wide: PageButtonStyle { PageButtonStyle() }
+    static var widePrimary: PageButtonStyle { PageButtonStyle(primary: true) }
 }
 
 /// A chip of a choice: a lens, a subject in a filter, a number of days.

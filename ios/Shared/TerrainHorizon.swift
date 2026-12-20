@@ -89,6 +89,14 @@ final class TerrainHorizon: ObservableObject {
         job = Task { await load(observer) }
     }
 
+    /// A profile that the caller has: the one of an app with its own terrain, or the one of a debug scene.
+    func show(_ profile: HorizonProfile) {
+        self.profile = profile
+        lines = Self.lines(profile)
+        revision += 1
+        status = .ready
+    }
+
     /// Waits for the end of the work for the current place. The tests use it.
     func waitForLoad() async { await job?.value }
 

@@ -45,3 +45,18 @@ enum Geo {
         return acos(min(1, max(-1, c))) * 180 / .pi
     }
 }
+
+/// The altitude of the visible horizon in a direction: the terrain, or 0°. It has the linear
+/// interpolation of `terrainAltitudeDeg()` of the core, but in Swift: a frame asks for each star,
+/// and the core would convert the whole profile for each call.
+func horizonAt(_ profile: HorizonProfile?, azimuthDeg: Double) -> Double {
+    guard let profile, !profile.altitudeDeg.isEmpty, profile.azimuthStepDeg > 0, azimuthDeg.isFinite else { return 0 }
+    let a = profile.altitudeDeg
+    var wrapped = azimuthDeg.truncatingRemainder(dividingBy: 360)
+    if wrapped < 0 { wrapped += 360 }
+    let position = wrapped / profile.azimuthStepDeg
+    let i = min(Int(position), a.count - 1)
+    let t = position - Double(i)
+    let value = a[i] + t * (a[(i + 1) % a.count] - a[i])
+    return value.isNaN ? 0 : value
+}

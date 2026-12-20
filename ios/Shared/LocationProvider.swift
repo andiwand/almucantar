@@ -29,7 +29,7 @@ struct StoredPlace: Codable, Equatable {
     }
 }
 
-/// The place of the app: the device location (an accuracy of a kilometer is sufficient), a place
+/// The place of the app: the device location (an accuracy of 100 m), a place
 /// that the user dropped on the map (manual), or the last place. Without any of them, the place is
 /// the most probable place (`ProbablePlace`: the main city of the time zone or of the country of the
 /// device). A manual place stays until the user chooses the device location again. The times use
@@ -52,18 +52,25 @@ final class LocationProvider: NSObject, ObservableObject, CLLocationManagerDeleg
     @Published private(set) var accuracyM: Double?
     /// A message for the user, for example when the device location fails.
     @Published var notice: String?
+    /// True from the tap on "Use my location" to its answer, also if the answer is the same one again.
+    @Published private(set) var asking = false
 
     private let manager = CLLocationManager()
     private let defaults: UserDefaults
-    /// The demo mode does not read or write the stored place.
+    /// False in a demo mode, and in an app that keeps its own places.
     private var stores = true
+    /// The place of a demo mode stays.
+    private var fixed = false
     /// True after "Use my location": the next device location replaces also a manual place.
     private var wantsDevice = false
+    /// The device gave a location in this run of the app, so a later failure is no problem for the user.
+    private var located = false
 
     /// With `loadsStoredPlace` false (for example in a demo mode), the provider starts without the
     /// stored place.
     init(defaults: UserDefaults = .standard, loadsStoredPlace: Bool = true) {
         self.defaults = defaults
+        stores = loadsStoredPlace
         let probable = ProbablePlace.find(lines: ProbablePlace.bundledLines())
         observer = probable.observer
         text = probable.city.map { "\($0) · no location" } ?? "No location"
@@ -75,6 +82,7 @@ final class LocationProvider: NSObject, ObservableObject, CLLocationManagerDeleg
     /// for the location and without the stored place.
     func startDemo(timeZone: TimeZone) {
         stores = false
+        fixed = true
         observer = Self.demoObserver
         text = "Vienna"
         self.timeZone = timeZone
@@ -83,11 +91,41 @@ final class LocationProvider: NSObject, ObservableObject, CLLocationManagerDeleg
         accuracyM = 50
     }
 
+    /// The location of the phone that the caller knows, with its accuracy, for an app that keeps its own places. The
+    /// provider does not store it.
+    func use(_ observer: Observer, accuracyM: Double, name: String = "", timeZone: TimeZone) {
+        stores = false
+        apply(
+            StoredPlace(
+                latitudeDeg: observer.latitudeDeg, longitudeDeg: observer.longitudeDeg, name: name, timeZone: timeZone.identifier,
+                manual: false, accuracyM: accuracyM))
+    }
+
+    /// Updates the device location if the user already allowed it. It never asks for the permission.
     func start() {
-        manager.delegate = self
-        manager.desiredAccuracy = kCLLocationAccuracyKilometer
-        manager.requestWhenInUseAuthorization()
-        manager.requestLocation()
+        // The alignment with a landmark needs a place that is good to some 100 m.
+        manager.desiredAccuracy = kCLLocationAccuracyHundredMeters
+        // The system calls `locationManagerDidChangeAuthorization` for a new delegate.
+        if manager.delegate == nil { manager.delegate = self } else { requestIfAllowed() }
+    }
+
+    private func requestIfAllowed() {
+        switch manager.authorizationStatus {
+        case .authorizedWhenInUse, .authorizedAlways: manager.requestLocation()
+        case .notDetermined: if wantsDevice { manager.requestWhenInUseAuthorization() }
+        default: if wantsDevice { fail() }
+        }
+    }
+
+    /// The place for a small button: the name, without the coordinates.
+    var shortName: String {
+        Self.townName(text)
+    }
+
+    /// The name of the nearest town, without "near" and the coordinates.
+    nonisolated static func townName(_ text: String) -> String {
+        let name = text.range(of: " · ").map { String(text[..<$0.lowerBound]) } ?? text
+        return name.hasPrefix("near ") ? String(name.dropFirst(5)) : name
     }
 
     /// Sets a place that the user chose on the map or in the search.
@@ -96,6 +134,7 @@ final class LocationProvider: NSObject, ObservableObject, CLLocationManagerDeleg
             latitudeDeg: observer.latitudeDeg, longitudeDeg: observer.longitudeDeg, name: name,
             timeZone: timeZone.identifier, manual: true)
         wantsDevice = false
+        asking = false
         apply(place)
         save(place)
     }
@@ -105,6 +144,7 @@ final class LocationProvider: NSObject, ObservableObject, CLLocationManagerDeleg
     func useDeviceLocation() {
         notice = nil
         wantsDevice = true
+        asking = true
         start()
     }
 
@@ -125,8 +165,11 @@ final class LocationProvider: NSObject, ObservableObject, CLLocationManagerDeleg
         guard let location = locations.last else { return }
         Task { @MainActor in
             // A place that the user dropped stays, until the user chooses "Use my location".
-            if (self.manual && !self.wantsDevice) || !self.stores { return }
+            if (self.manual && !self.wantsDevice) || self.fixed { return }
             self.wantsDevice = false
+            self.asking = false
+            self.located = true
+            self.notice = nil
             let c = location.coordinate
             let place = StoredPlace(
                 latitudeDeg: c.latitude, longitudeDeg: c.longitude,
@@ -135,23 +178,33 @@ final class LocationProvider: NSObject, ObservableObject, CLLocationManagerDeleg
                 timeZone: TimeZone.current.identifier, manual: false, accuracyM: location.horizontalAccuracy)
             self.apply(place)
             self.save(place)
+            // The name of the nearest place is easier to read than the coordinates.
+            guard let near = try? await BaseMapStore.shared.load().nearestPlace(to: self.observer), self.text == place.name
+            else { return }
+            var named = place
+            named.name = "\(near.name) · \(place.name)"
+            self.apply(named)
+            self.save(named)
         }
+    }
+
+    private func fail() {
+        if !hasPlace {
+            notice = "There is no location. Choose a place instead."
+        } else if wantsDevice {
+            notice = "No location: the place stays (\(shortName))."
+        } else if !manual && !located {
+            notice = "No location: the app uses the last place (\(shortName))."
+        }
+        wantsDevice = false
+        asking = false
     }
 
     nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
-        Task { @MainActor in
-            if self.wantsDevice {
-                self.wantsDevice = false
-                self.notice = "No location: the place stays (\(self.text))."
-            } else if self.hasPlace && !self.manual {
-                self.notice = "No location: the app uses the last place (\(self.text))."
-            }
-        }
+        Task { @MainActor in self.fail() }
     }
 
     nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
-        if manager.authorizationStatus == .authorizedWhenInUse || manager.authorizationStatus == .authorizedAlways {
-            manager.requestLocation()
-        }
+        Task { @MainActor in self.requestIfAllowed() }
     }
 }
