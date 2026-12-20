@@ -85,15 +85,15 @@ The web apps also work offline after the first visit. The iOS apps are not in th
 ## The core packages
 
 The packages are not on PyPI, npm, or Maven Central yet. The release
-[core-v0.2.0](https://github.com/andiwand/almucantar/releases/tag/core-v0.2.0) has the wheels, the
-npm package, the Android AAR, and the xcframework, still with the old name `sunradar`. The next
-release of the core has the name `almucantar`: the Python package `almucantar`, the npm package
-`@almucantar/core`, the AAR `at.stefl.almucantar:core-android`, and the Swift package
-`Almucantar`.
+[core-v0.3.0](https://github.com/andiwand/almucantar/releases/tag/core-v0.3.0) has the wheels of the
+Python package `almucantar`, the npm package `@almucantar/core`, the Android AAR, and the xcframework.
+The Swift package `Almucantar` works with the URL of this repository and the version 0.3.0. The
+[page for developers](https://andiwand.github.io/almucantar/developers/) has the steps for each
+language.
 
 ```sh
-# Wheels for Linux x86_64 and macOS arm64, Python 3.10 to 3.14 (core-v0.2.0, old name).
-pip install sunradar --find-links https://github.com/andiwand/almucantar/releases/expanded_assets/core-v0.2.0
+# Wheels for Linux x86_64 and macOS arm64, Python 3.10 to 3.14.
+pip install almucantar --no-index --find-links https://github.com/andiwand/almucantar/releases/expanded_assets/core-v0.3.0
 ```
 
 ## Repository layout
@@ -111,7 +111,9 @@ are grouped by platform: each platform is one build with a shared part and one p
 
 ## License
 
-[MPL-2.0](LICENSE).
+The code is under the [MPL-2.0](LICENSE). The data in `assets/` has its own licenses. One of them does
+not allow commercial use: the distances of the stars in `assets/stars/stars.json` (Credit: ESA,
+CC BY-NC 3.0 IGO). [`assets/stars/README.md`](assets/stars/README.md) has the details.
 
 ## Development
 
