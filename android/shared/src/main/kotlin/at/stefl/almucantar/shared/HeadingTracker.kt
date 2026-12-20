@@ -80,11 +80,11 @@ internal data class LearnedBias(val biasUt: Vector3, val varianceUt2: Double) {
 }
 
 /**
- * The orientation and the heading filter of the core (PLAN.md, section 5.4a). The orientation comes
- * from the game rotation vector, which has no north. The filter estimates the offset from its frame
- * to true north, the hard-iron bias of the magnetometer, and a local disturbance of the field. It
- * takes one magnetometer sample per second, and calibrations such as a sun tap with [apply]. A sun
- * tap also corrects the bias, so the magnetometer does not pull the offset back.
+ * The orientation and the heading filter of the core. The orientation comes from the game rotation
+ * vector, which has no north. The filter estimates the offset from its frame to true north, the
+ * hard-iron bias of the magnetometer, and a local disturbance of the field. It takes one
+ * magnetometer sample per second, and calibrations such as a sun tap with [apply]. A sun tap also
+ * corrects the bias, so the magnetometer does not pull the offset back.
  *
  * The screens draw with [shownOffsetDeg], not with the offset of [estimate]: it glides to each new
  * offset of the filter (see [OffsetGlide]), so the sky does not jump once per second.

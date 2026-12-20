@@ -1,6 +1,6 @@
 # AGENTS.md — the PWA of alidade
 
-The web app alidade, the photo planner (PLAN.md 14.1): the moon, the Milky Way, the sun, or a
+The web app alidade, the photo planner: the moon, the Milky Way, the sun, or a
 planet behind a landmark. Vite, TypeScript, the core `@almucantar/core`, and the shared code
 `@almucantar/web-shared`. It is a package of the npm workspace `web/` (see
 [`../../AGENTS.md`](../../AGENTS.md)). GitHub Pages serves it under `/alidade/app/`.

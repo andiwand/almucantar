@@ -1,8 +1,7 @@
-# The redesign: the rules for all platforms
+# The rules for all platforms
 
-The pictures are in [`2026-12-20-redesign.html`](2026-12-20-redesign.html). This file has the
-rules that must be the same on Android, on iOS, and on the web. If the picture and this file
-disagree, this file wins. Each platform uses its own controls and its own idioms.
+These rules are the same on Android, on iOS, and on the web. Each platform uses its own controls and its
+own idioms.
 
 ## 1. The hold (`AimHold`)
 
@@ -114,23 +113,21 @@ the time in the bar is rounded to 5 minutes with "about".
   hysteresis, so the name does not flicker. The strip is its height over the night. The magnifier
   opens the list of what is up now. The settings have the red light (first), the
   constellation lines, and the terrain.
-- **Alidade.** One sentence (what, behind what, from where) replaces the three ways and the steps.
-  The dates follow it at once. The shot fills the screen, with a dial for the focal length and a
-  strip for the light. One main button follows the plan: keep, navigate, live view. "Wherever it
-  works" opens the map with the line of spots. The bookmark opens the kept shots and places. The
-  eclipses start from the word "eclipse". The searches do not change.
+- **Alidade.** One sentence (what, behind what, from where). The dates follow it at once. The shot fills
+  the screen, with a dial for the focal length and a strip for the light. One main button follows the
+  plan: keep, navigate, live view. "Wherever it works" opens the map with the line of spots. The
+  bookmark opens the kept shots and places. The eclipses start from the word "eclipse".
 - **First start.** One question, "Where are you?", with "Use my location" and "Choose a place". The
   app does not ask for a permission before that tap. A stored place skips this screen.
-- **The lens check** goes to the settings as "Camera lens". It keeps the old taps on the sun, so
-  the old alignment stays reachable until the hold has proved itself outdoors.
-- Every function of today stays reachable. The table "Every button" of the proposal says where.
+- **The lens check** is in the settings as "Camera lens", with the old alignment by a tap. That one
+  stays until the hold has proved itself outdoors (section 6).
 
 ## 5. For everyone
 
 - Each strip and dial is an adjustable control for the screen reader and the keyboard.
 - The yellow compass also changes its shape and its words. A lock gives a short vibration.
 - Large text and landscape must not cut off a control.
-- The demo modes of the store screenshots still work. They use fixed values and no sensors.
+- The demo modes of the store screenshots use fixed values and no sensors.
 
 ## 6. Still to prove outdoors
 
@@ -138,8 +135,6 @@ The limits in section 1 are first guesses. Ten locks in a row must agree within 
 before the old taps go away. An emulator or a simulator cannot prove this.
 
 ## 7. The details that are the same everywhere
-
-The review of the three versions found these differences. This section decides them.
 
 ### The alignment
 
@@ -189,20 +184,19 @@ The review of the three versions found these differences. This section decides t
 
 ### Sternstunde
 
-- The ring takes a star with a name to magnitude 4.5, a planet, the moon, the sun, or the center of the
-  Milky Way. It never takes a constellation or a star without a name; a tap can take them.
+- The ring takes a star with a name to magnitude 4.5, a planet, the moon, the sun, the center of the
+  Milky Way, or a galaxy, a nebula, or a star cluster that the sky shows. It never takes a constellation
+  or a star without a name; a tap can take them.
 - The thing in the ring: `R = min(5°, 8 % of the shorter field of view)`. The score of a thing is
   `distance / R + 0.18 × magnitude` (the magnitude from −3 to 6), and the smallest score wins. A thing
   comes into the ring at `R` and leaves it at `1.4 R`. Another thing must be better by 0.25. A thing
   below the horizon or behind the terrain is not in the ring.
 - The colors of the stars (B−V): blue below −0.02, white below 0.3, yellow below 1, orange below 1.6,
   else red. The planets say "for binoculars" from magnitude 5.3.
-- Without an object in the ring: "Night" and "The moon is up, 66% lit" or "The moon is down". By day:
-  "Day".
-- The strip goes from dusk to dawn. The time is in the dock only if it is not now.
+- The strip goes from dusk to dawn.
 - The rows of the search: "Southeast, four fists up", with ", for binoculars" or ", 67% lit" if it
   applies. Without a result: "Nothing has this name".
-- The details: Where, Best, Until, Brightness, and the strip of the year.
+- The details: Where, Best, Until, Brightness, "About", and the strip of the year.
 - The center of the Milky Way is "In Sagittarius". A thing that stays down "does not rise today".
 - The offer of the red light: "It is fully dark", with a cross to close it.
 - The paths of the sun, the moon, and the planets always show for the thing in the ring. There is no
@@ -241,11 +235,7 @@ The review of the three versions found these differences. This section decides t
 - The first start says "Alidade shows what rises over the mountains of your place, and when. Your
   location stays on this phone."
 
-## 8. After the first days with the apps
-
-The first use on a phone showed four problems: the dock changed its size all the time, the box beside
-the mark was at an odd place, the settings were hidden behind the place, and the stars had no facts.
-If this section disagrees with a section before it, this section wins.
+## 8. The calm controls, the settings, and the facts
 
 ### Nothing moves by itself
 
@@ -286,36 +276,35 @@ The second line keeps its space while the terrain is switched on, also before th
   time began. The cross lets it go, and then the ring is free again until the next change of the time.
   When the dock is closed and the time is now, the ring is free again.
 - While the user drags a strip, and 0.8 s after it, the ring takes no new thing.
-- A thing that the user tapped or found stays until the cross, as before. It comes before a followed
-  thing. A tap on the empty sky lets both go.
+- A thing that the user tapped or found stays until the cross. It comes before a followed thing. A tap
+  on the empty sky lets both go.
 - This logic is pure code with unit tests (`RingHold`): each update has the time, the result of
   `pickInRing`, "open", "other time", and "dragging".
 
 ### The bar of Sonnseite
 
-The box beside the mark is gone. A bar is directly above the dock, 8 dp away, with the width of the
-dock: the symbol of the mark (the ring with the point), the time (18 sp, bold) over the second line
-("sun at your mark" and so on), and the chevron. Its height and its place are fixed, also without a
-time ("No sun here" over "on this day"; above 75° "Aim at the sky" over "to see when the sun gets
-there"). The texts do not change. A tap opens the year of the mark. In landscape, it is above the dock
-in the same column, at the left side. The dock does not change its side with the sun. The dotted line
-and the small ring on the path stay.
+A bar is directly above the dock, 8 dp away, with the width of the dock: the symbol of the mark (the
+ring with the point), the time (18 sp, bold) over the second line ("sun at your mark" and so on), and
+the chevron. Its height and its place are fixed, also without a time ("No sun here" over "on this day";
+above 75° "Aim at the sky" over "to see when the sun gets there"). A tap opens the year of the mark. In
+landscape, it is above the dock in the same column, at the left side. The dock does not change its side
+with the sun. The dotted line and the small ring on the path stay.
 
 ### The settings
 
 - A round button with a gear is at the top right in each app, at the border; the compass is at its
   left. It is not there in the first start. Its name for the screen reader is "Settings".
-- The gear opens the sheet "Settings". In Sonnseite and Sternstunde it has: the red light (first),
-  "This view" with the switches, "Camera lens" with its rows, and "About" with the privacy and the
-  sources. This is one sheet; there is no second one behind it.
-- In Alidade, the gear is at the top right of the home screen, and the sheet has what the platform has
-  today in other places: the lens of the camera, the privacy, and the sources. They go away there.
+- The gear opens the sheet "Settings". In Sonnseite and Sternstunde it has: the red light (only in
+  Sternstunde, first), "This view" with the switches, "Camera lens" with its rows, and "About" with the
+  privacy and the sources. This is one sheet; there is no second one behind it.
+- In Alidade, the gear is at the top right of the home screen, and the sheet has the privacy, the
+  sources, and on iOS and on the web the lens of the camera.
 - The place button opens only the place. The name of the place can be shorter when the compass is wide.
 
 ### The facts
 
-`assets/stars/stars.json` has new parts: `stars.ly`, `objects`, and `facts`
-(`scripts/stars/build_stars.py` describes them). A reader ignores the parts that it does not need.
+The data is in the parts `stars.ly`, `objects`, and `facts` of `assets/stars/stars.json`
+(`scripts/stars/build_stars.py` describes them).
 
 - The details have a row "About Sirius" after "Brightness", with the distance as its short text. A tap
   folds the facts out below it, and the state stays for the next thing and for the next start. The row is

@@ -84,7 +84,7 @@ android {
 
     buildFeatures { compose = true }
 
-    // The star data (PLAN.md 14.2) is shared with the web app, so the app takes it from the root of
+    // The star data is shared with the web app, so the app takes it from the root of
     // the repository. The APK compresses it.
     sourceSets["main"].assets.directories.add("../../assets/stars")
 

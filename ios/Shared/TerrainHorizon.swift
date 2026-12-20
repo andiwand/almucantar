@@ -6,7 +6,7 @@ import Almucantar
 /// place moves more than `moveM`. Until the first profile of a place is ready, the app shows the
 /// 0° horizon, or the old profile after a move of less than `keepProfileM`.
 ///
-/// The terrain loads in two steps (PLAN.md 14.3), so a flat place downloads only about 3 MB:
+/// The terrain loads in two steps, so a flat place downloads only about 3 MB:
 ///
 /// 1. The coarse check: all tiles at the coarse level of the cache (the prefix files, about
 ///    370 m). The app shows this profile at once.

@@ -2,7 +2,7 @@
 <!-- The permissions of the shared code. The manifest merger gives them to each app. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- The sky needs the place only to about 1 km (see PLAN.md, section 2). The alignment with the
+    <!-- The sky needs the place only to about 1 km. The alignment with the
          ridge or a landmark, and "you are at the spot", need it to about 100 m. The user can allow
          only the approximate location, and then the app works without these. -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />

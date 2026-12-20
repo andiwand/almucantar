@@ -4,7 +4,7 @@ import XCTest
 
 @testable import AlmucantarShared
 
-/// The two steps of the terrain (PLAN.md 14.3): the coarse check, and the near tiles at full
+/// The two steps of the terrain: the coarse check, and the near tiles at full
 /// resolution only if the terrain is high. The tiles are small GeoTIFF files with level 1 as the
 /// coarse level.
 /// A bare-earth source for the tests: other URLs, level 1 as the coarse level, and no clearance of

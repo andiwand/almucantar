@@ -132,7 +132,7 @@ targets:
       # assets/tzdata/README.md.
       - path: ../assets/tzdata/zone.tab
         buildPhase: resources
-      # The star data (PLAN.md 14.2), the same file as in the Android app and the web app.
+      # The star data, the same file as in the Android app and the web app.
       - path: ../assets/stars/stars.json
         buildPhase: resources
     dependencies:
@@ -207,7 +207,7 @@ targets:
       # assets/tzdata/README.md.
       - path: ../assets/tzdata/zone.tab
         buildPhase: resources
-      # The star data (PLAN.md 14.2), the same file as in the Android app and the web app.
+      # The star data, the same file as in the Android app and the web app.
       - path: ../assets/stars/stars.json
         buildPhase: resources
     dependencies:

@@ -1,7 +1,7 @@
 # AGENTS.md — the core
 
 The C++20 library that calculates the sun and the projection, with its bindings.
-The design is in [`../PLAN.md`](../PLAN.md) section 5.
+The methods are on the [website](https://andiwand.github.io/almucantar/methods/).
 
 ## Directory map
 
@@ -9,8 +9,8 @@ The design is in [`../PLAN.md`](../PLAN.md) section 5.
 |---|---|
 | `src/almucantar/*.hpp`, `*.cpp` | The public API. `almucantar.hpp` includes all public headers. Only these headers are installed. |
 | `src/almucantar/terrain.*` | The terrain horizon: the profile from a DEM grid and the visible sunrise and sunset. The ray march and the grid sampling are in the anonymous namespace of `terrain.cpp`. |
-| `src/almucantar/sky.*` | The planets, the galactic system (the Milky Way), and the stars of a catalogue (`StarCatalog`, `star_positions()`), from Astronomy Engine. Sternstunde uses them (PLAN.md 14.2). All bindings have them. |
-| `src/almucantar/plan.*` | The photo planner of Alidade (PLAN.md 14.1): `body_position()` for any `Body`, `sight()` to a landmark, `find_alignments()` ("I stand here"), `alignment_line()` ("where must I stand?"), `line_of_sight()`, and `dark_windows()`. All bindings have them. |
+| `src/almucantar/sky.*` | The planets, the galactic system (the Milky Way), and the stars of a catalogue (`StarCatalog`, `star_positions()`), from Astronomy Engine. Sternstunde uses them. All bindings have them. |
+| `src/almucantar/plan.*` | The photo planner of Alidade: `body_position()` for any `Body`, `sight()` to a landmark, `find_alignments()` ("I stand here"), `alignment_line()` ("where must I stand?"), `line_of_sight()`, and `dark_windows()`. All bindings have them. |
 | `src/almucantar/eclipse.*` | The solar and the lunar eclipses from Astronomy Engine: `solar_eclipses()`, `lunar_eclipses()`, `local_solar_eclipses()` (the phases at a place), and `eclipse_central_line()` (the axis of the shadow of the moon through the ellipsoid of the Earth, with the radius of the umbra). All bindings have them. |
 | `src/almucantar/internal/dem.*` | The DEM sampling (the sort of the tiles, the height at a place) and the geodesy on the sphere (destination, bearing, distance, the tangent of a line of sight). `terrain.cpp` and `plan.cpp` use it. |
 | `src/almucantar/internal/` | Everything else: the solar models (`SolarModelImpl`, `NoaaModel`, `AstronomyEngineModel`, and the moon in `astronomy_engine.cpp`), refraction, events, paths, the WMM, the projection (`Projector`), the search, the heading filter (in `heading.cpp`), numerics (`bisect`, `golden_min`), vectors, time, validation. |
@@ -88,6 +88,27 @@ CMake options: `ALMUCANTAR_TESTS`, `ALMUCANTAR_PYTHON`, `ALMUCANTAR_JNI`, `ALMUC
 - A new `SolarModel` enumerator needs a `SolarModelImpl` and a case in
   `internal::solar_model()`. Add the enumerator only when the model exists.
 
+## Why it is like this
+
+- **The compass is the limit, not the astronomy.** 1° of error is about 4 minutes of the sun. The
+  solar model has an error of 0.015°, and a compass in a building has 10° to 30°. So the work goes
+  into the heading and the alignment.
+- **The platform gives numbers, and it draws.** The core reads no sensors, no files, and no camera.
+  It gets UTC, because the platforms convert time zones well, and the libc++ of the NDK does not.
+- **No NREL SPA.** Its license does not allow it in the repository. NOAA is exact enough, and
+  Astronomy Engine is the second model.
+- **The heading filter estimates the bias of the magnetometer.** The first filter had only the
+  offset, and a constant error of the magnetometer pulled a sun tap back within a minute. Now a tap
+  also corrects the bias. The disturbance is correlated in time, so many samples do not make the
+  compass exact.
+- **The filter does not model the soft iron.** If the error changes with the orientation after an
+  alignment, this is the next step.
+- **The WMM2025 ends with the year 2029.** `tools/wmm/README.md` has the update.
+- **A surface model has a false wall around a place in a city** (5.6° in the center of Vienna), because
+  its heights have buildings in them. So the profile ignores the terrain nearer than 2 km.
+- **The apps on the web use other height tiles** (Terrarium) than the native apps (Copernicus), because
+  the Copernicus bucket sends no CORS headers.
+
 ## Frames and conventions of the view
 
 - Directions are `Horizontal` (azimuth from true north, clockwise; altitude). Inside,
@@ -104,8 +125,8 @@ CMake options: `ALMUCANTAR_TESTS`, `ALMUCANTAR_PYTHON`, `ALMUCANTAR_JNI`, `ALMUC
   azimuth + offset.
 - Screen pixels: origin at the top left, y down. The camera parameters are in the pixels
   of the screen area, so the app converts the intrinsics of the sensor to the preview.
-- The distortion is Brown–Conrady in the OpenCV direction (ideal to distorted). Check
-  the direction of Camera2 `LENS_DISTORTION` against real images before you use it (M6).
+- The distortion is Brown–Conrady in the OpenCV direction (ideal to distorted). Camera2
+  `LENS_DISTORTION` has the same direction, and its kappa_4 and kappa_5 are p1 and p2.
 
 ## Precision
 

@@ -10,17 +10,13 @@
 
 An almucantar is a circle of equal altitude in the sky. This repository has one C++ core that
 calculates the sky (the sun, the moon, the planets, the Milky Way, the terrain horizon, and the
-projection on a camera image), and the apps that use it. See [PLAN.md](PLAN.md) for the design,
-the milestones, and the plan of the apps (section 14).
+projection on a camera image), and the apps that use it.
 
 | App | What | Status |
 |---|---|---|
 | **Sonnseite** | The path of the sun on the camera image: when is the sun at this place in the sky? | Google Play and the web; iOS in testing |
 | **Sternstunde** | The stars, the constellations, the planets, and the Milky Way in the direction of the phone, over the real horizon. | Google Play and the web; iOS in testing |
 | **Alidade** | The photo planner: from where and when is the moon, the Milky Way, or the sun behind a landmark? | Google Play and the web; iOS in testing |
-
-The apps had the names sunradar, starradar, and shotradar before November 2026
-([PLAN.md](PLAN.md) section 14.4).
 
 **Documentation:** [how it works](https://andiwand.github.io/almucantar/methods/) (the methods and
 their accuracy, with interactive figures), and

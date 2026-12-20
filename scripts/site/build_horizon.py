@@ -26,7 +26,7 @@ ATTRIBUTION = (
     "2014-2018, provided under COPERNICUS by the European Union and ESA; all rights reserved."
 )
 # The same values as the apps: a surface model has buildings and forests in its heights, so the
-# profile ignores the terrain nearer than 2 km (PLAN.md 14.3).
+# profile ignores the terrain nearer than 2 km.
 MAX_DISTANCE_M = 100_000.0
 MIN_DISTANCE_M = 2_000.0
 AZIMUTH_STEP_DEG = 0.5

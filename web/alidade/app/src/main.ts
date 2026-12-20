@@ -1,4 +1,4 @@
-// The Alidade PWA, the photo planner (PLAN.md 14.1). The plan is one sentence: the subject, what it
+// The Alidade PWA, the photo planner. The plan is one sentence: the subject, what it
 // is behind, and from where. The dates follow it at once, and every way ends in the shot: the
 // first-person photo from the spot, with the terrain, the landmark, and the subject.
 //

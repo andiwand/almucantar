@@ -1,7 +1,7 @@
 import Foundation
 import Almucantar
 
-/// The places that the user keeps offline (PLAN.md 13.3, "download this region"). "Keep offline"
+/// The places that the user keeps offline. "Keep offline"
 /// downloads the terrain data of a place, the same as `TerrainHorizon` loads, and the DemCache
 /// keeps it out of the eviction.
 /// The sky screen owns this object, so the download continues when the place panel closes.
@@ -67,8 +67,8 @@ final class KeptPlaces: ObservableObject {
         places = await cache.keptSummaries()
     }
 
-    /// Keeps the terrain tiles of a place offline: the same data as the terrain horizon uses
-    /// (PLAN.md 14.3). It downloads the prefix files of all tiles. If the coarse profile reaches
+    /// Keeps the terrain tiles of a place offline: the same data as the terrain horizon uses.
+    /// It downloads the prefix files of all tiles. If the coarse profile reaches
     /// `TerrainHorizon.fullTerrainMinDeg`, it also downloads the full files of the near tiles. A
     /// second call during a download does nothing.
     func keep(name: String, observer: Observer) {

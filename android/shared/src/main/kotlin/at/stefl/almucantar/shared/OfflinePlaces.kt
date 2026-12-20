@@ -53,9 +53,8 @@ internal fun megabytes(bytes: Long) =
     String.format(Locale.ROOT, "%.0f MB", bytes / (1024.0 * 1024.0))
 
 /**
- * The places that the user keeps offline (PLAN.md 13.3, "download this region"). The download runs
- * in a scope of the process, so it continues when the place panel closes. Only one download runs at
- * a time.
+ * The places that the user keeps offline. The download runs in a scope of the process, so it
+ * continues when the place panel closes. Only one download runs at a time.
  */
 object OfflinePlaces {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)

@@ -92,7 +92,7 @@ struct HeadingFilterOptions {
   double noise_sigma_ut = 1;
 };
 
-/// The state of the heading filter with the magnetometer (PLAN.md, section 5.4a). It estimates
+/// The state of the heading filter with the magnetometer. It estimates
 /// the offset of the frame to true north (as HeadingEstimate), the hard-iron bias of the
 /// magnetometer in the device frame, and a local disturbance of the field in East-North-Up. A
 /// direction measurement (for example a sun tap) also corrects the bias, so the magnetometer

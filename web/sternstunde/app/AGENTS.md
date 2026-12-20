@@ -1,6 +1,6 @@
 # AGENTS.md — the PWA of sternstunde
 
-The web app sternstunde (PLAN.md 14.2): the stars, the constellations, the planets, the moon, and
+The web app sternstunde: the stars, the constellations, the planets, the moon, and
 the Milky Way in the direction of the phone, over the terrain. Vite, TypeScript, the core
 `@almucantar/core`, and the shared code `@almucantar/web-shared`. It is a package of the npm
 workspace `web/` (see [`../../AGENTS.md`](../../AGENTS.md)). GitHub Pages serves it under

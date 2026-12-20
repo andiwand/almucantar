@@ -47,7 +47,7 @@ enum DemTile {
 }
 
 /// The persistent cache of the elevation tiles of an `ElevationSource` (Copernicus GLO-90 in the
-/// app): GeoTIFF files and a JSON index. A tile has two kinds of entries (PLAN.md 14.3):
+/// app): GeoTIFF files and a JSON index. A tile has two kinds of entries:
 ///
 /// - The full file (`N47_00_E011_00.tif`), for the near tiles at full resolution.
 /// - The prefix file (`N47_00_E011_00.l2.tif`): only the first part of the file, with the
@@ -61,7 +61,7 @@ enum DemTile {
 /// entry stays, so the app works offline. If the files are larger than `maxBytes`, the entries
 /// that were used least recently are deleted, but not the entries of the tiles in `keep`.
 ///
-/// The user can keep the tiles of a place offline (`KeptPlace`, PLAN.md 13.3). The eviction never
+/// The user can keep the tiles of a place offline (`KeptPlace`). The eviction never
 /// deletes an entry of a kept tile, and these entries do not count toward `maxBytes`.
 actor DemCache {
     /// The data of one entry in the index: a full file or a prefix file.

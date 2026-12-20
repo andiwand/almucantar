@@ -393,7 +393,7 @@ final class TerrainHorizonTests: XCTestCase {
     }
 }
 
-/// The prefix files of the coarse check (PLAN.md 14.3), with a fake server that supports Range.
+/// The prefix files of the coarse check, with a fake server that supports Range.
 /// The test files have no level 2, so the cache uses level 1 as the coarse level.
 final class DemCachePrefixTests: XCTestCase {
     private var directory: URL!

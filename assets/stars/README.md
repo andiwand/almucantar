@@ -1,9 +1,9 @@
 # The star data
 
-`stars.json` is the sky of Sternstunde (`PLAN.md` 14.2): 5080 stars down to magnitude 6.0 (and the
-fainter stars of the constellation lines), 492 proper names, the lines and names of the 89
-parts of the 88 constellations (Serpens has two parts), the distances of 4804 stars, 15 galaxies,
-nebulae, and star clusters, and a few facts (age, size) of well-known things.
+`stars.json` is the sky of Sternstunde: 5080 stars down to magnitude 6.0 (and the fainter stars of
+the constellation lines), 492 proper names, the lines and names of the 89 parts of the 88
+constellations (Serpens has two parts), the distances of 4804 stars, 15 galaxies, nebulae, and star
+clusters, and a few facts (age, size) of well-known things.
 
 Do not edit it by hand. `scripts/stars/build_stars.py` makes it, and its docstring describes the
 format. The facts that are written by hand are in `scripts/stars/facts.py`, with their sources.
@@ -21,6 +21,7 @@ calculate from them (`star_facts` in the script), for the tests of each platform
 - **Distances:** the parallaxes of the Hipparcos satellite (ESA), in the new reduction of F. van
   Leeuwen (2007, VizieR I/311), with the HD numbers of the Hipparcos catalogue (ESA 1997, VizieR
   I/239), from the mirror of VizieR at the CfA. A distance with an error above 20 % is not used.
+  Open: nobody has checked the terms of ESA and of VizieR for this use yet.
 - **Galaxies, nebulae, star clusters, and ages:** the values of the papers that the English Wikipedia
   cites, read on 2026-12-20. They are single numbers, written as our own texts.
 - **Constellation lines, constellation names, and star names:** d3-celestial, tag `v0.7.32`,

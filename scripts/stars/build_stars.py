@@ -9,7 +9,7 @@ the constellation names, and the star names of d3-celestial (BSD-3, Olaf Frohn, 
 D3_CELESTIAL_VERSION), and the parallaxes of Hipparcos (the new reduction of van Leeuwen 2007,
 VizieR I/311, and the HD numbers of I/239) from the mirror of VizieR at the CfA. It writes
 assets/stars/stars.json, and assets/stars/facts-cases.json for the tests of the apps. The facts that
-are written by hand are in facts.py. PLAN.md 14.2 has the sources and their licenses.
+are written by hand are in facts.py. assets/stars/README.md has the sources and their licenses.
 
 The format (version 1), for the readers in the apps:
 

@@ -18,7 +18,7 @@ internal fun maxAltitudeDeg(profile: HorizonProfile?): Double =
     profile?.altitudeDeg?.filter { !it.isNaN() }?.maxOrNull() ?: Double.NaN
 
 /**
- * Loads the terrain of one place in two steps (PLAN.md 14.3):
+ * Loads the terrain of one place in two steps:
  * 1. The coarse check: the coarse level of all [tiles] ([DemCache.loadCoarse]).
  * 2. If the coarse profile ([maxAltitudeDeg] of the coarse grids) reaches
  *    [FULL_TERRAIN_MIN_ALTITUDE_DEG], the full files of the tiles nearer than

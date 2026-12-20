@@ -3,8 +3,8 @@ import CoreMotion
 import Foundation
 import Almucantar
 
-/// The orientation from CoreMotion and the heading filter of the core (the same design as the
-/// Android app: PLAN.md, section 5.4a).
+/// The orientation from CoreMotion and the heading filter of the core (the same design as in
+/// the Android app).
 ///
 /// The reference frame xArbitraryCorrectedZVertical has z up and an arbitrary x; the heading
 /// filter estimates the offset to true north, the hard-iron bias, and a local disturbance. iOS

@@ -1,9 +1,9 @@
 # AGENTS.md — the iOS apps
 
-One XcodeGen project (`project.yml`, `Almucantar.xcodeproj`) for all iOS apps of the repository
-(PLAN.md 14). The apps are in SwiftUI. They use the Swift package `Almucantar` (`core/apple`,
-`Package.swift` at the root) and contain no C++. The Android apps (`android/`) are the reference
-for the features and the behavior.
+One XcodeGen project (`project.yml`, `Almucantar.xcodeproj`) for all iOS apps of the repository. The
+apps are in SwiftUI. They use the Swift package `Almucantar` (`core/apple`, `Package.swift` at the
+root) and contain no C++. The Android apps (`android/`) are the reference for the features and the
+behavior.
 
 - `Shared/` is the code that the apps share. Each app target compiles these files, so the shared
   code needs no `public`. The framework target `AlmucantarShared` builds `Shared/` alone. It fails
@@ -11,10 +11,10 @@ for the features and the behavior.
   `@testable import AlmucantarShared`.
 - `Sonnseite/` is the app sonnseite (target `SonnseiteApp`, bundle `at.stefl.sonnseite`). `SonnseiteTests` tests
   the year at a mark.
-- `Sternstunde/` is the app sternstunde (target `SternstundeApp`, bundle `at.stefl.sternstunde`, PLAN.md
-  14.2): the stars, the constellations, the planets, the moon, and the Milky Way over the terrain.
+- `Sternstunde/` is the app sternstunde (target `SternstundeApp`, bundle `at.stefl.sternstunde`): the stars,
+  the constellations, the planets, the moon, and the Milky Way over the terrain.
   `SternstundeTests` tests its data code with `@testable import SternstundeApp`.
-- `Alidade/` is the app alidade (target `AlidadeApp`, bundle `at.stefl.alidade`, PLAN.md 14.1): the photo
+- `Alidade/` is the app alidade (target `AlidadeApp`, bundle `at.stefl.alidade`): the photo
   planner. `AlidadeTests` tests the searches, the favorites, and the plan. The screens are in a `NavigationStack`
   (`Model.path`), which keeps the state of each screen on "back".
 - A new app is a new application target with `sources: [Shared, <App>]`. Code goes to `Shared/`
@@ -41,7 +41,7 @@ for the features and the behavior.
 | `Shared/MapPicker.swift` | The MapKit map to pick a landmark. |
 | `Shared/BaseMap.swift` | The offline base map (`assets/basemap/basemap.json`, Natural Earth, a resource of the app): the decode, the search, the nearest place and its time zone, and Web Mercator (`MapViewport`). `BaseMapStore` decodes it once, off the main thread. |
 | `Shared/PlacePanel.swift` | The place panel: the search and the offline map, drawn with a `Canvas` (`BaseMapDrawing`), where a tap drops the place. It also has "Keep offline" and the list of the kept places. |
-| `Shared/KeptPlaces.swift` | "Keep offline" (`PLAN.md` 13.3): it downloads the same data as the terrain (the prefix files of the tiles of `elevationTiles(place, 100 km)`, and the full near tiles if the threshold applies) and keeps the state and the list of the kept places. `SkyScreen` owns it, so the download continues when the panel closes. |
+| `Shared/KeptPlaces.swift` | "Keep offline": it downloads the same data as the terrain (the prefix files of the tiles of `elevationTiles(place, 100 km)`, and the full near tiles if the threshold applies) and keeps the state and the list of the kept places. `SkyScreen` owns it, so the download continues when the panel closes. |
 | `Shared/PlaceTime.swift` | The calendar, the day, and the text of the times in the time zone of the place. |
 | `Shared/SunDetector.swift` | The saturated regions of a luminance image (the same algorithm as on Android). |
 | `Shared/SunTrack.swift` | The sun in the camera image over time: it stays on one region, smooths it, and has a hysteresis, so the box does not flicker (the same rules as on Android). |
@@ -123,7 +123,7 @@ move with a drag. Set the location with `xcrun simctl location booted set <lat>,
   preview.
 - The demo mode makes `TerrainHorizon` without a cache, so it never downloads a tile and shows no
   terrain.
-- The place (`PLAN.md` 13.3) is the device location, a manual place, or the last place, in
+- The place is the device location, a manual place, or the last place, in
   `LocationProvider`. A device location does not replace a manual place; "Use my location" ends it.
   The app stores the last place and starts with it. Without it, the place is the most probable
   place (`ProbablePlace`: the main city of the time zone, else of the country of the locale, from
@@ -136,7 +136,7 @@ move with a drag. Set the location with `xcrun simctl location booted set <lat>,
   the dictionary of the tiles; the cache still reads it. The eviction never deletes a tile of a kept
   place, and these tiles do not count toward the limit of 400 MB. The revalidation after 180 days
   applies to all tiles. "Remove" only deletes the record, so its tiles become normal cache tiles.
-- The terrain loads in two steps (`PLAN.md` 14.3). The PWA and Android have the same steps:
+- The terrain loads in two steps. The PWA and Android have the same steps:
   1. The coarse check: for each tile, the cache downloads only the prefix that level 2 needs
      (`elevationGeotiffPrefixSize`): first `bytes=0-16383`, then the rest of the prefix. A size of 0
      gets a header that is 4 times longer. 404 is the sea. A 200 for a Range request is the whole

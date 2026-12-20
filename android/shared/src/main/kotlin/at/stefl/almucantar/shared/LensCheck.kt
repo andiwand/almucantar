@@ -27,12 +27,12 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
- * The lens check (PLAN.md 5.5): after an alignment, the user taps more objects in the camera image,
- * best near the edges. In sternstunde these are other bright objects; in sonnseite it is the same
- * sun or moon at other places in the image. The fit finds the heading, the scale of the focal
- * length, and the roll of the camera image that put the drawn objects on the tapped ones. The lens
- * values of the device and the tilt of the orientation sensor give an error that grows toward the
- * edges, and the fit measures it.
+ * The lens check: after an alignment, the user taps more objects in the camera image, best near the
+ * edges. In sternstunde these are other bright objects; in sonnseite it is the same sun or moon at
+ * other places in the image. The fit finds the heading, the scale of the focal length, and the roll
+ * of the camera image that put the drawn objects on the tapped ones. The lens values of the device
+ * and the tilt of the orientation sensor give an error that grows toward the edges, and the fit
+ * measures it.
  */
 
 /** The error of a tap in the camera image, in degrees. */

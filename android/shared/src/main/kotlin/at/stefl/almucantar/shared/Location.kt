@@ -176,12 +176,12 @@ class PlaceState(initial: Place) {
 }
 
 /**
- * Gives the place of the user. The core needs the place only to about 1 km (PLAN.md, section 2), so
- * the approximate location is sufficient for it; the ridge and the landmarks of the alignment need
- * the precise one. The app starts with the last place. Without it, the place is the city of the
- * time zone. A device location replaces them, but not a place that the user dropped. The name comes
- * from the offline base map ("near" its nearest place). If [persistent] is false (the demo mode),
- * the app does not read or write the last place.
+ * Gives the place of the user. The core needs the place only to about 1 km, so the approximate
+ * location is sufficient for it; the ridge and the landmarks of the alignment need the precise one.
+ * The app starts with the last place. Without it, the place is the city of the time zone. A device
+ * location replaces them, but not a place that the user dropped. The name comes from the offline
+ * base map ("near" its nearest place). If [persistent] is false (the demo mode), the app does not
+ * read or write the last place.
  */
 @Composable
 fun rememberPlace(

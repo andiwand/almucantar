@@ -31,7 +31,7 @@ android {
 
     buildFeatures { compose = true }
 
-    // The offline base map (PLAN.md 13.3) is shared with all apps, so the module takes it from the
+    // The offline base map is shared with all apps, so the module takes it from the
     // root of the repository. The APK of an app compresses it.
     sourceSets["main"].assets.directories.add("../../assets/basemap")
     // The main cities of the time zones (IANA zone.tab) give the place without a location. The web

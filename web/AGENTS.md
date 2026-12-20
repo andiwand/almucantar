@@ -1,6 +1,6 @@
 # AGENTS.md — the web
 
-One npm workspace for all web apps of the repository and their websites (PLAN.md 14). The packages:
+One npm workspace for all web apps of the repository and their websites. The packages:
 
 | Package | What |
 |---|---|
@@ -14,8 +14,8 @@ One npm workspace for all web apps of the repository and their websites (PLAN.md
 | `alidade/site/` | The website of alidade. See [`alidade/site/AGENTS.md`](alidade/site/AGENTS.md). |
 
 Each app has a folder with `app/` (the PWA) and `site/` (the website). GitHub Pages serves this
-tree (PLAN.md 14.2): `/` is `home/`, `/<app>/` is the website of the app, and `/<app>/app/` is its
-PWA. The step "Assemble the site" of `web.yml` makes the tree from the `dist/` folders.
+tree: `/` is `home/`, `/<app>/` is the website of the app, and `/<app>/app/` is its PWA. The step
+"Assemble the site" of `web.yml` makes the tree from the `dist/` folders.
 
 All packages take the core `@almucantar/core` from the WASM build output (`file:` to
 `core/build/emscripten-wasm-release/wasm/dist`), so build `core/wasm` first. The workflow `web.yml`
@@ -72,7 +72,7 @@ compile them. `npm run build -w shared` only type-checks it.
 ## Rules
 
 - The three PWAs have the same frame and the same alignment. Change them in `shared/`, and look at all
-  three apps after the change. The design is in `design/` at the root.
+  three apps after the change.
 - The rules for the alignment, the texts, and the differences between the platforms are in
   `design/2026-12-20-implementation.md`.
 - No permission request before a tap that explains it.

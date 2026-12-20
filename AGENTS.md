@@ -1,17 +1,15 @@
 # AGENTS.md
 
-Orientation for agents: what this is, the layout, the build loop, and the
-conventions. The design and the milestones are in [`PLAN.md`](PLAN.md). The
-user documentation is in [`README.md`](README.md). A module with its own
-`AGENTS.md` has the rules for that module. Read it before you change the module.
+Orientation for agents: what this is, the layout, the build loop, and the conventions. The user
+documentation is in [`README.md`](README.md). A module with its own `AGENTS.md` has the rules for
+that module. Read it before you change the module.
 
 ## What this is
 
-almucantar is one C++ core that calculates the sky, and the apps that use it (PLAN.md 14). The
-first app is Sonnseite (sunradar before): it shows the path of the sun on top of the camera
-image, so you can see when the sun is at a given place in the sky. The second app is Sternstunde
-(starradar before), the sky map. The third app is Alidade (shotradar before), the photo planner
-(web and Android, no iOS app yet). PLAN.md 14.4 has the names and the state of the rename.
+almucantar is one C++ core that calculates the sky, and the apps that use it. The first app is
+Sonnseite: it shows the path of the sun on top of the camera image, so you can see when the sun is
+at a given place in the sky. The second app is Sternstunde, the sky map. The third app is Alidade,
+the photo planner. Each app is on Android, on iOS, and on the web.
 
 The repository is a monorepo. The apps are grouped by platform: each platform is one build, with
 a shared part and one part for each app.
@@ -23,7 +21,7 @@ a shared part and one part for each app.
 | `ios/` | The iOS apps: one XcodeGen project with `Shared/` and one folder per app (`Sonnseite/`, `Sternstunde/`, `Alidade/`). It uses the Swift package of `core/apple`. | yes |
 | `web/` | One npm workspace: `shared/` (`@almucantar/web-shared`), the page of the family (`home/`), and for each app its PWA and its website (`sonnseite/app/`, `sonnseite/site/`, `sternstunde/app/`, `sternstunde/site/`, `alidade/app/`, `alidade/site/`). It uses `core/wasm`. The workflow `web.yml` deploys them to GitHub Pages: `/`, `/sonnseite/`, `/sonnseite/app/`, `/sternstunde/`, `/sternstunde/app/`, `/alidade/`, and `/alidade/app/`. | yes |
 | `assets/` | The logos (`sonnseite-logo.svg`, `sternstunde-logo.svg`, `alidade-logo.svg`), the offline base map (`assets/basemap/`), the star data (`assets/stars/`), the main cities of the time zones (`assets/tzdata/`), and the holds that test the alignment on each platform (`assets/aimhold/`, written by `scripts/aimhold.py`). | no |
-| `design/` | The redesign: the proposal as one page, and the rules that are the same on all platforms (`2026-12-20-implementation.md`). Read the rules before you change the alignment, or a text or a control that all platforms have. | no |
+| `design/` | The rules that are the same on all platforms (`2026-12-20-implementation.md`). Read them before you change the alignment, or a text or a control that all platforms have. | no |
 | `Package.swift` | The Swift package of the core. It must be at the root, because SwiftPM needs that for a package from a Git URL. | no |
 | `scripts/` | Repository tools: `format`, `release.py`, the base map, the star data, the horizon of a website chapter and the API reference (`site/`), the store screenshots, and the pinned versions of the dev tools. | no |
 | `screenshots/` | The design of the store screenshots and the description of the pipeline (`README.md`). The scripts are in `scripts/screenshots/`, the framing is the package storeframe, the lanes in `android/fastlane/` and `ios/fastlane/`. | no |
@@ -35,7 +33,7 @@ second app needs it.
 
 The model is the one of OpenDocument.core: one core with a small public API, one
 binding per language, and one package per binding. The apps use the packages and
-contain no C++. `PLAN.md` section 3 explains why.
+contain no C++. [`core/AGENTS.md`](core/AGENTS.md) explains why.
 
 ## Setup
 
@@ -71,9 +69,9 @@ phone can be connected. For Apple, install Xcode and XcodeGen (`brew install xco
 
 Each project has its own version and tag: `core-vX.Y.Z` (the core and all its packages), and one
 project for each app on each platform: `sonnseite-android-vX.Y.Z`, `sonnseite-ios-vX.Y.Z`,
-`sonnseite-pwa-vX.Y.Z`, the same three for Sternstunde, `alidade-android-vX.Y.Z`, and
-`alidade-pwa-vX.Y.Z`. The tags `X.Y.Z` without a prefix belong to the Swift package of the core:
-`publish-core.yml` makes them, and SwiftPM needs them. Do not delete them. The paths of a project in `scripts/release.py` are the paths of its app,
+`sonnseite-pwa-vX.Y.Z`, and the same three for Sternstunde and for Alidade. The tags `X.Y.Z` without
+a prefix belong to the Swift package of the core: `publish-core.yml` makes them, and SwiftPM needs
+them. Do not delete them. The paths of a project in `scripts/release.py` are the paths of its app,
 the shared part of its platform, and the assets that it uses. The flow is the one of
 OpenDocument.core.
 

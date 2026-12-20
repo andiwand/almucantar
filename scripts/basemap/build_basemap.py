@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build the offline base map of the apps from Natural Earth (public domain).
 
-The apps draw this map when they have no network, so the user can drop a place (PLAN.md 13.3).
+The apps draw this map when they have no network, so the user can drop a place.
 Natural Earth at 1:10m is good to about 1 km, which gives an error of the sun position of less
 than 0.01°.
 
