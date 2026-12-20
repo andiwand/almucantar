@@ -1,5 +1,6 @@
 package at.stefl.almucantar.shared
 
+import android.Manifest
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -471,6 +472,34 @@ fun OnPermissionRead(permission: String, onRead: (Boolean) -> Unit) {
                 android.content.pm.PackageManager.PERMISSION_GRANTED
         )
         onPauseOrDispose {}
+    }
+}
+
+/**
+ * A request for the location: the precise one, and the user can choose the approximate one. The app
+ * asks only when the user taps something that needs it. [onResult] gets true for each of the two.
+ * With only the approximate location, a new tap asks for the precise one again; Android stops to
+ * show the question after some refusals.
+ */
+@Composable
+fun rememberLocationPermission(onResult: (Boolean) -> Unit): () -> Unit {
+    val context = LocalContext.current
+    val result by rememberUpdatedState(onResult)
+    val launcher =
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+            result(hasLocationPermission(context))
+        }
+    return remember(launcher, context) {
+        {
+            if (hasPreciseLocationPermission(context)) result(true)
+            else
+                launcher.launch(
+                    arrayOf(
+                        Manifest.permission.ACCESS_FINE_LOCATION,
+                        Manifest.permission.ACCESS_COARSE_LOCATION,
+                    )
+                )
+        }
     }
 }
 

@@ -55,7 +55,11 @@ in hour angle, and at most about 0.25° per minute on the sky. So **1° of error
   astronomy.
 - The camera model is the second limit. Use the intrinsics and the lens distortion from
   Camera2, and correct for the preview crop.
-- Coarse location is sufficient, so the app needs only `ACCESS_COARSE_LOCATION`.
+- Coarse location is sufficient for the sky. The alignment with the ridge or a landmark, and "you
+  are at the spot" in Alidade, need about 100 m. So the Android apps ask for the precise location,
+  and they work without these parts if the user allows only the approximate one. The data stays on
+  the phone. From 27 January 2027, Google Play needs a declaration for `ACCESS_FINE_LOCATION`, and
+  the location button of Android 17 for a request that is only made now and then.
 - Apply the refraction correction, because the interesting events (the sun above a roof,
   the sun behind a building) are near the horizon.
 
@@ -538,7 +542,7 @@ contain the same core.
 - The overlay is a Compose `Canvas` on top of the preview.
 - Sensors: `TYPE_GAME_ROTATION_VECTOR` and `TYPE_MAGNETIC_FIELD_UNCALIBRATED` for the
   heading filter (5.4a). `TYPE_ROTATION_VECTOR` is the fallback.
-- Location: the coarse location (fused, network, or GPS provider). Without it, the last place,
+- Location: the precise or the approximate location (fused, network, or GPS provider). Without it, the last place,
   else the main city of the device time zone (IANA `zone.tab`), else the main city of the country
   of the locale, and the app says so. There is no fixed default place. The status shows
   the nearest town of the offline base map ("near", no geocoder, so the location stays on the

@@ -5,7 +5,9 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationManager
+import android.location.LocationRequest
 import android.os.Build
+import android.os.CancellationSignal
 import android.os.SystemClock
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -24,6 +26,9 @@ import at.stefl.almucantar.core.Observer
 import java.time.ZoneId
 import java.util.Locale
 import kotlin.coroutines.resume
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.lastOrNull
 import kotlinx.coroutines.suspendCancellableCoroutine
 
 /** Where the place comes from. */
@@ -172,10 +177,11 @@ class PlaceState(initial: Place) {
 
 /**
  * Gives the place of the user. The core needs the place only to about 1 km (PLAN.md, section 2), so
- * the coarse location is sufficient. The app starts with the last place. Without it, the place is
- * the city of the time zone. A device location replaces them, but not a place that the user
- * dropped. The name comes from the offline base map ("near" its nearest place). If [persistent] is
- * false (the demo mode), the app does not read or write the last place.
+ * the approximate location is sufficient for it; the ridge and the landmarks of the alignment need
+ * the precise one. The app starts with the last place. Without it, the place is the city of the
+ * time zone. A device location replaces them, but not a place that the user dropped. The name comes
+ * from the offline base map ("near" its nearest place). If [persistent] is false (the demo mode),
+ * the app does not read or write the last place.
  */
 @Composable
 fun rememberPlace(
@@ -200,7 +206,7 @@ fun rememberPlace(
         if (persistent) PlaceStore.save(context, state.place, deviceZone)
     }
     LaunchedEffect(locationGranted, state.deviceRequests) {
-        if (!locationGranted || !hasPermission(context)) {
+        if (!locationGranted || !hasLocationPermission(context)) {
             if (state.wantsDevice) {
                 state.wantsDevice = false
                 message("No access to the location. Choose a place instead.")
@@ -222,9 +228,12 @@ fun rememberPlace(
         // and a current location replaces it when it arrives.
         val last = lastKnownLocation(context)
         last?.let { use(it) }
-        val current = currentLocation(context)
-        current?.let { use(it) }
-        if (last == null && current == null && state.wantsDevice) {
+        var found = last != null
+        currentLocations(context).collect {
+            found = true
+            use(it)
+        }
+        if (!found && state.wantsDevice) {
             state.wantsDevice = false
             message("No location found. Try again, or choose a place.")
         }
@@ -240,7 +249,11 @@ fun rememberPlace(
 suspend fun deviceLocation(context: Context, maxAgeS: Double = Double.MAX_VALUE): Place? {
     val last = lastKnownLocation(context)
     val age = last?.let { (SystemClock.elapsedRealtimeNanos() - it.elapsedRealtimeNanos) / 1e9 }
-    val location = if (age != null && age <= maxAgeS) last else currentLocation(context) ?: last
+    val fresh = last?.takeIf {
+        // Any location that is there at once, or a new and good one.
+        maxAgeS == Double.MAX_VALUE || (age != null && age <= maxAgeS && isGoodEnough(context, it))
+    }
+    val location = fresh ?: currentLocations(context).lastOrNull() ?: last
     return location?.let {
         Place(
             Observer(it.latitude, it.longitude),
@@ -269,24 +282,69 @@ private fun lastKnownLocation(context: Context): Location? {
     }
 }
 
-/** One current location from the best enabled provider, or null. */
-private suspend fun currentLocation(context: Context): Location? {
-    val manager = context.getSystemService(LocationManager::class.java) ?: return null
-    val provider = providers(manager).firstOrNull() ?: return null
-    return try {
+/** An error below this is good for the ridge and for "you are at the spot". */
+private const val GOOD_ACCURACY_M = 100f
+
+/** How long the app waits for one current location. */
+private const val CURRENT_LOCATION_MS = 30_000L
+
+/** True if a better location is not possible or not useful. */
+private fun isGoodEnough(context: Context, location: Location) =
+    !hasPreciseLocationPermission(context) ||
+        (location.hasAccuracy() && location.accuracy <= GOOD_ACCURACY_M)
+
+/**
+ * The current location from the best enabled provider. If the user allows the precise location and
+ * the first one is not good, the satellites give a second one, if it is better. That can take half
+ * a minute, so the first one comes at once.
+ */
+private fun currentLocations(context: Context): Flow<Location> = flow {
+    val manager = context.getSystemService(LocationManager::class.java) ?: return@flow
+    val provider = providers(manager).firstOrNull() ?: return@flow
+    val first = currentLocation(context, manager, provider)
+    first?.let { emit(it) }
+    if (first != null && isGoodEnough(context, first)) return@flow
+    if (!hasPreciseLocationPermission(context) || provider == LocationManager.GPS_PROVIDER)
+        return@flow
+    if (!manager.isProviderEnabled(LocationManager.GPS_PROVIDER)) return@flow
+    val second = currentLocation(context, manager, LocationManager.GPS_PROVIDER) ?: return@flow
+    val better =
+        first == null ||
+            !first.hasAccuracy() ||
+            (second.hasAccuracy() && second.accuracy < first.accuracy)
+    if (better) emit(second)
+}
+
+/** One current location from [provider], or null. */
+private suspend fun currentLocation(
+    context: Context,
+    manager: LocationManager,
+    provider: String,
+): Location? =
+    try {
         suspendCancellableCoroutine { continuation ->
-            LocationManagerCompat.getCurrentLocation(
-                manager,
-                provider,
-                null as android.os.CancellationSignal?,
-                ContextCompat.getMainExecutor(context),
-                Consumer<Location?> { continuation.resume(it) },
-            )
+            val cancel = CancellationSignal()
+            continuation.invokeOnCancellation { cancel.cancel() }
+            val executor = ContextCompat.getMainExecutor(context)
+            val take = Consumer<Location?> { if (continuation.isActive) continuation.resume(it) }
+            if (
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                    hasPreciseLocationPermission(context)
+            ) {
+                // The default quality of the fused provider does not use the satellites, and far
+                // from a town it can find nothing.
+                val request =
+                    LocationRequest.Builder(0)
+                        .setQuality(LocationRequest.QUALITY_HIGH_ACCURACY)
+                        .setDurationMillis(CURRENT_LOCATION_MS)
+                        .build()
+                manager.getCurrentLocation(provider, request, cancel, executor) { take.accept(it) }
+            } else
+                LocationManagerCompat.getCurrentLocation(manager, provider, cancel, executor, take)
         }
     } catch (_: SecurityException) {
         null
     }
-}
 
 /**
  * The name of a device location: "near" the nearest place of the offline base map, or null. The app
@@ -295,6 +353,12 @@ private suspend fun currentLocation(context: Context): Location? {
 private suspend fun townName(context: Context, observer: Observer): String? =
     BaseMapStore.load(context)?.nearest(observer)?.let { "near ${it.name}" }
 
-private fun hasPermission(context: Context) =
-    ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) ==
+/** True with the approximate or the precise location. */
+internal fun hasLocationPermission(context: Context) =
+    hasPreciseLocationPermission(context) ||
+        ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) ==
+            PackageManager.PERMISSION_GRANTED
+
+internal fun hasPreciseLocationPermission(context: Context) =
+    ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) ==
         PackageManager.PERMISSION_GRANTED
