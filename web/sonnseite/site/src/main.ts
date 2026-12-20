@@ -11,7 +11,7 @@ import {
   wallTime,
 } from "@almucantar/web-shared/zone";
 import { Sky } from "./sky";
-import type { Frame, HourMark } from "./sky";
+import type { Frame, HourMark, Ring } from "./sky";
 
 const almucantar = await load();
 
@@ -91,9 +91,14 @@ interface Target {
   moon: boolean;
   /** The chapter hides the moon, because it changes the date all the time. */
   hideMoon: boolean;
-  tap: number;
+  /** The error of the compass: the drawn path is this far from the real sun, in degrees. */
+  offset: number;
+  ring: Omit<Ring, "alpha"> | null;
   dim: number;
 }
+
+/** The error of the compass in the chapter "Line up", in degrees. */
+const COMPASS_ERROR = 11;
 
 const now = () => Date.now() / 1000;
 let dragHours = 0;
@@ -209,10 +214,17 @@ const chapters: Record<string, (p: number) => Partial<Target>> = {
   },
   compass: (p) => {
     const d = dayAt(now());
-    const time = d.start + 13 * 3600 + p * 3 * 3600;
-    // Tap the sun at the middle of the chapter: the band gets narrow.
-    const aligned = ease(clamp((p - 0.45) / 0.12));
-    return { time, band: 12 - 11.5 * aligned, tap: clamp((p - 0.45) / 0.1) };
+    // The sun almost stands still during the hold: the chapter is 20 minutes long.
+    const time = d.start + 13 * 3600 + p * 1200;
+    // The ring comes to the sun, it fills, and then the path moves onto the sun.
+    const away = 1 - ease(clamp(p / 0.28));
+    const aligned = ease(clamp((p - 0.55) / 0.12));
+    return {
+      time,
+      band: 8 - 7.5 * aligned,
+      offset: COMPASS_ERROR * (1 - aligned),
+      ring: { dx: away * 130, dy: away * 90, progress: clamp((p - 0.3) / 0.24) },
+    };
   },
   play: () => ({ time: playTime(), guides: 1 }),
   rest: () => ({ time: brightNow(), dim: 0.9 }),
@@ -380,7 +392,7 @@ function setText(id: string, text: string) {
   if (element && element.textContent !== text) element.textContent = text;
 }
 
-function readouts(name: string, time: number, sun: Horizontal, band: number) {
+function readouts(name: string, time: number, sun: Horizontal, ring: Target["ring"]) {
   const day = dayAt(time);
   const height =
     sun.altitudeDeg >= 0
@@ -417,12 +429,21 @@ function readouts(name: string, time: number, sun: Horizontal, band: number) {
     setText("moon-night", `The night of ${dayMonth(night - DAY)}`);
     setText("moon-detail", `${Math.round(fraction * 100)} % of the moon is lit.`);
   } else if (name === "compass") {
-    setText("compass-heading", `±${band.toFixed(band < 2 ? 1 : 0)}°`);
+    const progress = ring?.progress ?? 0;
+    // The azimuth speed of the sun gives the error in minutes, as in the app.
+    const turn = almucantar.sunPosition(time + 60, observer).azimuthDeg - sun.azimuthDeg;
+    const minutes = Math.round(COMPASS_ERROR / Math.abs(((turn + 540) % 360) - 180));
+    setText(
+      "compass-heading",
+      progress >= 1 ? "Locked" : progress > 0 ? "Hold still" : `± ${minutes} min`,
+    );
     setText(
       "compass-detail",
-      band > 6
-        ? "The compass in a building: the path can be anywhere in the blue band."
-        : "Aligned with one tap on the sun.",
+      progress >= 1
+        ? `The path was ${COMPASS_ERROR}° off, about ${minutes} minutes.`
+        : progress > 0
+          ? "Look at the screen, not at the sun."
+          : "The compass is not sure where the path is.",
     );
   } else if (name === "play") {
     setText("play-readout", `${dayMonth(time)} · ${hhmm(time)} · the sun is ${height}`);
@@ -460,7 +481,8 @@ const DEFAULTS: Target = {
   window: 0,
   moon: false,
   hideMoon: false,
-  tap: 0,
+  offset: 0,
+  ring: null,
   dim: 0,
 };
 
@@ -472,6 +494,10 @@ const shown = {
   hours: (now() - startOfDay(now())) / 3600,
   guides: 0,
   band: 0,
+  offset: 0,
+  /** The last ring, so it can fade out after the chapter. */
+  ring: null as Target["ring"],
+  ringAlpha: 0,
   window: 0,
   dim: 0,
   center: 180,
@@ -561,6 +587,9 @@ function frame(ms: number) {
   }
   shown.guides += (target.guides - shown.guides) * k;
   shown.band += (target.band - shown.band) * k;
+  shown.offset += (target.offset - shown.offset) * k;
+  if (target.ring) shown.ring = target.ring;
+  shown.ringAlpha += ((target.ring ? 1 : 0) - shown.ringAlpha) * k;
   shown.window += (target.window - shown.window) * k;
   shown.dim += (target.dim - shown.dim) * k;
 
@@ -594,12 +623,13 @@ function frame(ms: number) {
     moonPath,
     bandDeg: shown.band,
     window: shown.window > 0.01 ? { ...WINDOW, alpha: shown.window } : null,
-    tap: target.tap,
+    pathOffsetDeg: Math.abs(shown.offset) > 0.02 ? shown.offset : 0,
+    ring: shown.ring ? { ...shown.ring, alpha: shown.ringAlpha } : null,
     dim: shown.dim,
     centerAzimuthDeg: shown.center,
   };
   sky.draw(frameData, ms);
-  readouts(name, time, sun, shown.band);
+  readouts(name, time, sun, target.ring);
   updateRail(name);
   requestAnimationFrame(frame);
 }

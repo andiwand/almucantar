@@ -471,6 +471,48 @@ footer p {
   color: var(--muted) !important;
 }
 
+/* --- The screens of the app ------------------------------------------------------------------ */
+
+.phones {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(18px, 4vw, 48px);
+  max-width: 860px;
+  margin: 32px auto 0;
+}
+.phones figure {
+  margin: 0;
+}
+.phones img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 5px solid #1f2633;
+  border-radius: 30px;
+  box-shadow: 0 24px 60px rgba(60, 50, 30, 0.22);
+}
+.phones figcaption {
+  margin-top: 14px;
+  font-size: 15px;
+  line-height: 1.45;
+  text-align: center;
+  color: var(--ink-soft);
+}
+/* On a phone, the screens are a row that one swipes. */
+@media (max-width: 699px) {
+  .phones {
+    display: flex;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    margin: 24px -20px 0;
+    padding: 0 20px 16px;
+  }
+  .phones figure {
+    flex: 0 0 68%;
+    scroll-snap-align: center;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   * {
     scroll-behavior: auto !important;

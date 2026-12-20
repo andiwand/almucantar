@@ -12,7 +12,7 @@
     <meta property="og:description" content="See when the sun is where in the sky." />
     <meta
       property="og:image"
-      content="https://andiwand.github.io/almucantar/sonnseite/images/browser.jpg"
+      content="https://andiwand.github.io/almucantar/sonnseite/images/preview.jpg"
     />
     <meta name="theme-color" content="#4f86c6" />
     <link rel="icon" href="images/logo.svg" type="image/svg+xml" />
@@ -28,9 +28,9 @@
         <h1>Sonnseite</h1>
         <p class="tagline">See when the sun is where.</p>
         <p class="lead">
-          Hold up your phone, and Sonnseite draws the path of the sun on the camera image. Point at
-          a window, a balcony, or a gap between two roofs, and it tells you when the sun will be
-          there – today, or on any day of the year.
+          Hold up your phone, and Sonnseite draws the path of the sun on the camera image. Put the
+          mark on a window, a balcony, or a gap between two roofs, and it tells you when the sun
+          gets there – today, or on any day of the year.
         </p>
         <div class="actions">
           <a class="button primary" href="app/">Try it in the browser</a>
@@ -78,8 +78,8 @@
           <p class="step"><span>03</span> The flat</p>
           <h2>Does the sun come through this window?</h2>
           <p>
-            Made for the moment you visit a flat. Point the phone at the window, and Sonnseite shows
-            when the sun is in that direction – today, and on which days of the year.
+            Made for the moment you visit a flat. Put the mark on the window, and the answer is next
+            to it. One tap shows the whole year, with the dates on which the sun reaches the mark.
           </p>
           <div class="readout">
             <div class="big" id="window-time">–</div>
@@ -94,8 +94,8 @@
           <p class="step"><span>04</span> The night</p>
           <h2>The moon, too</h2>
           <p>
-            At night, Sonnseite shows the moon and its path. You can also use the moon to align the
-            compass.
+            At night, Sonnseite shows the moon and its path. You can line up the compass with it,
+            too.
           </p>
           <div class="readout">
             <div class="big" id="moon-date">–</div>
@@ -107,12 +107,12 @@
 
       <section class="chapter" data-chapter="compass">
         <div class="card">
-          <p class="step"><span>05</span> The compass</p>
-          <h2>A compass you can trust indoors</h2>
+          <p class="step"><span>05</span> Line up</p>
+          <h2>Put the sun in the ring</h2>
           <p>
-            Steel in buildings disturbs the compass of a phone. Sonnseite knows how far it can trust
-            the heading, and it shows that. Tap the sun, the moon, or a landmark once, and the path
-            is in the correct place.
+            Steel in a building turns the compass of a phone. The compass button then gets yellow,
+            and the path is a soft band. Put the sun in the ring, hold still for one and a half
+            seconds, and the path moves to the right place.
           </p>
           <div class="readout">
             <div class="big" id="compass-heading">–</div>
@@ -144,35 +144,66 @@
       </section>
 
       <div class="rest" data-chapter="rest">
+        <section class="look">
+          <h2>The app</h2>
+          <p>The sky fills the screen, and the answer is at the mark.</p>
+          <div class="phones">
+            <figure>
+              <img
+                src="images/app-main.webp"
+                alt="Sonnseite at sunset: the path of the sun, and the answer 16:56 next to the mark"
+                width="560"
+                height="1250"
+                loading="lazy"
+              />
+              <figcaption>
+                The time when the sun gets to your mark. Drag the day at the bottom.
+              </figcaption>
+            </figure>
+            <figure>
+              <img
+                src="images/app-year.webp"
+                alt="The year in Sonnseite: the sun is above the mark from 3 April to 9 September"
+                width="560"
+                height="1250"
+                loading="lazy"
+              />
+              <figcaption>The whole year at your mark, with a button for each date.</figcaption>
+            </figure>
+            <figure>
+              <img
+                src="images/app-lineup.webp"
+                alt="Line up in Sonnseite: the sun is in the ring, and the ring fills"
+                width="560"
+                height="1250"
+                loading="lazy"
+              />
+              <figcaption>Line up: the sun in the ring, hold still, done.</figcaption>
+            </figure>
+          </div>
+        </section>
+
         <section>
           <h2>Precise where it matters</h2>
           <p>
-            The astronomy is the easy part: the position of the sun agrees with NASA's JPL Horizons
-            to better than 0.02° – a few seconds of time. The real limits are the compass of the
-            phone and the camera. So Sonnseite uses the lens calibration of the camera, the World
-            Magnetic Model for the magnetic declination, and a filter that combines the gyroscope,
-            the magnetometer, and your alignments. The app shows how accurate the heading is at any
-            moment. On Android, a lens check fits the camera model to a few taps on the sun near the
-            edges of the image.
+            The astronomy is the easy part. The limits are the compass and the camera of the phone,
+            so Sonnseite always shows how sure it is.
           </p>
           <table>
             <tr>
               <th>Sun position</th>
-              <td>≤ 0.015° (NOAA model), ≤ 0.002° (Astronomy Engine)</td>
+              <td>≤ 0.02°, about 5 seconds of time</td>
             </tr>
             <tr>
               <th>Moon position</th>
               <td>≤ 0.002°</td>
             </tr>
             <tr>
-              <th>Magnetic declination</th>
-              <td>WMM2025, exact to the official test values</td>
-            </tr>
-            <tr>
-              <th>Heading after alignment with the sun</th>
-              <td>limited by the tap on the sun (about 0.5°); field tests are in progress</td>
+              <th>Direction after a lock on the sun</th>
+              <td>the app shows its error; tests outdoors are still to come</td>
             </tr>
           </table>
+          <p><a href="../methods/">How it works, in interactive figures</a></p>
           <p class="muted small">The sky on this page comes from the same code as the app.</p>
         </section>
 
@@ -182,12 +213,10 @@
             <div class="tile">
               <h3>Android</h3>
               <p>
-                The native app with the camera overlay, the heading filter, and sun detection. It
-                comes to Google Play. Until then, get the APK of the
-                <a
-                  href="https://github.com/andiwand/almucantar/releases/tag/sonnseite-android-v0.2.0"
-                  >0.2.0 pre-release</a
-                >.
+                The native app is on
+                <a href="https://play.google.com/store/apps/details?id=at.stefl.sonnseite"
+                  >Google Play</a
+                >, free and without ads.
               </p>
             </div>
             <div class="tile">
@@ -200,19 +229,16 @@
             <div class="tile">
               <h3>iOS</h3>
               <p>
-                The native app in SwiftUI, with the same features as the Android app. It is in
-                testing and comes to the App Store.
+                The native app is in testing and comes to the App Store. Until then, the web app
+                works in Safari.
               </p>
             </div>
             <div class="tile">
               <h3>For developers</h3>
               <p>
-                The core is a small C++ library with packages for Python, npm (WebAssembly),
-                Android, and Swift. The packages of the
-                <a href="https://github.com/andiwand/almucantar/releases/tag/core-v0.2.0"
-                  >0.2.0 pre-release</a
-                >
-                are on GitHub. It is open source under the MPL-2.0.
+                The core is a small open-source library for C++, Python, JavaScript, Kotlin, and
+                Swift:
+                <a href="../developers/">examples and API</a>.
               </p>
             </div>
           </div>

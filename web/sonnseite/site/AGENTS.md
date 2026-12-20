@@ -12,7 +12,7 @@ website and puts the PWA under `/app/`.
 | `src/main.ts`    | The chapters: each chapter sets the time and the parts of the sky from the scroll progress. The input and the readouts.                                                                                       |
 | `src/sky.ts`     | The drawing of the sky: a panorama (azimuth to x, altitude to y, from `@almucantar/web-shared/panorama`), so a whole summer path fits on the screen. It draws only; the core calculates the sun and the moon. |
 | `src/style.css`  | The layout.                                                                                                                                                                                                   |
-| `public/images/` | The logo and the image for link previews.                                                                                                                                                                     |
+| `public/images/` | The logo, the screens of the app (`app-*.webp`), and the image for link previews (`preview.jpg`).                                                                                                             |
 
 ## Build
 
@@ -30,4 +30,8 @@ npm run format:check -w sonnseite/site
 - A chapter is a section that is taller than the screen, with a sticky card. The progress of a
   chapter goes from 0 to 1 while its card is on the screen. To add a chapter, add a section with
   `data-chapter` and a function in `chapters` in `src/main.ts`.
+- The chapter "Line up" (`data-chapter="compass"`) turns the drawn path 11° away from the real sun.
+  The ring comes to the sun and fills, and then the path moves onto the sun.
+- The screens of the app are captures of the demo mode (`screenshots/README.md`). Make them again after
+  a change of the design.
 - The default place is Vienna, with its time zone. "Use my location" changes both.

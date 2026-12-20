@@ -12,6 +12,16 @@ export interface HourMark {
   label: string;
 }
 
+/** The ring of "Line up", near the sun. */
+export interface Ring {
+  /** The distance of the ring from the sun, in pixels. */
+  dx: number;
+  dy: number;
+  /** The progress of the hold, from 0 to 1. */
+  progress: number;
+  alpha: number;
+}
+
 export interface Frame {
   sun: Horizontal;
   /** The path of the sun on the shown day, from midnight to midnight. */
@@ -31,8 +41,10 @@ export interface Frame {
   bandDeg: number;
   /** A window in the wall of a room, in the sky directions that it shows. */
   window: { azimuth: [number, number]; altitude: [number, number]; alpha: number } | null;
-  /** A ring on the sun that shows a tap, from 0 to 1. */
-  tap: number;
+  /** How far the drawn path is from the real one, in degrees of azimuth: a wrong compass. */
+  pathOffsetDeg: number;
+  /** The ring of "Line up", or null. */
+  ring: Ring | null;
   /** A dark layer that makes the text easier to read, from 0 to 1. */
   dim: number;
   /** The azimuth in the center of the screen. */
@@ -151,12 +163,18 @@ export class Sky {
         this.line(p, guide, `rgba(255, 224, 138, ${0.55 * frame.guideAlpha})`, 1.5, [6, 7]);
       }
     }
-    if (frame.bandDeg > 0.05) this.band(p, frame.path, frame.bandDeg);
+    // A wrong compass turns the drawn path away from the real sun.
+    const turned = (d: Horizontal) => ({ ...d, azimuthDeg: d.azimuthDeg + frame.pathOffsetDeg });
+    const path = frame.pathOffsetDeg ? frame.path.map(turned) : frame.path;
+    const hours = frame.pathOffsetDeg
+      ? frame.hours.map((h) => ({ ...h, direction: turned(h.direction) }))
+      : frame.hours;
+    if (frame.bandDeg > 0.05) this.band(p, path, frame.bandDeg);
 
     // The path of the sun, with the hours.
-    const above = frame.path.filter((d) => d.altitudeDeg > -8);
+    const above = path.filter((d) => d.altitudeDeg > -8);
     this.line(p, above, "rgba(255, 200, 61, 0.95)", 2.5);
-    this.hourMarks(p, frame.hours);
+    this.hourMarks(p, hours);
 
     // The moon and its path.
     if (frame.moonPath.length) this.line(p, frame.moonPath, "rgba(214, 226, 255, 0.7)", 2, [2, 6]);
@@ -176,15 +194,8 @@ export class Sky {
       ctx.fill();
       ctx.shadowBlur = 0;
     }
-    if (frame.tap > 0 && frame.tap < 1) {
-      ctx.strokeStyle = `rgba(255, 255, 255, ${1 - frame.tap})`;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(sx, sy, 14 + frame.tap * 46, 0, Math.PI * 2);
-      ctx.stroke();
-    }
-
     this.skyline(p, day, frame.sun);
+    if (frame.ring && frame.ring.alpha > 0.01) this.ring(sx, sy, frame.ring);
 
     if (frame.window && frame.window.alpha > 0) {
       this.room(p, frame.window, day, frame.sun);
@@ -234,6 +245,47 @@ export class Sky {
     ctx.setLineDash([]);
   }
 
+  /** The ring of "Line up", as in the app: it fills while the sun is in it, then it has a check. */
+  private ring(sx: number, sy: number, ring: Ring) {
+    const ctx = this.ctx;
+    const x = sx + ring.dx;
+    const y = sy + ring.dy;
+    const r = 30;
+    ctx.save();
+    ctx.globalAlpha = ring.alpha;
+    ctx.lineCap = "round";
+    ctx.shadowColor = "rgba(20, 40, 80, 0.5)";
+    ctx.shadowBlur = 8;
+    ctx.strokeStyle = "#fff";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+    if (ring.progress > 0) {
+      ctx.strokeStyle = "#ffc83d";
+      ctx.lineWidth = 8;
+      ctx.beginPath();
+      ctx.arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + ring.progress * Math.PI * 2);
+      ctx.stroke();
+    }
+    if (ring.progress >= 1) {
+      ctx.fillStyle = "#ffc83d";
+      ctx.beginPath();
+      ctx.arc(x + 23, y - 23, 12, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#2b1d00";
+      ctx.lineWidth = 3;
+      ctx.lineJoin = "round";
+      ctx.beginPath();
+      ctx.moveTo(x + 18, y - 23);
+      ctx.lineTo(x + 22, y - 19);
+      ctx.lineTo(x + 29, y - 28);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   /** The dots and the labels of the hours on the path. */
   private hourMarks(p: Panorama, hours: HourMark[]) {
     const ctx = this.ctx;
@@ -263,7 +315,7 @@ export class Sky {
     const ctx = this.ctx;
     const shown = path.filter((d) => d.altitudeDeg > -4);
     const dx = Math.max(1.5, deg * p.pxPerDegX);
-    ctx.fillStyle = "rgba(127, 216, 255, 0.16)";
+    ctx.fillStyle = "rgba(255, 214, 100, 0.3)";
     // One path for all pieces, with the same orientation, so the overlaps fill only once.
     ctx.beginPath();
     for (let i = 1; i < shown.length; i++) {
