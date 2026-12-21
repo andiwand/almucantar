@@ -5,6 +5,8 @@ The changes in the Android app Alidade that a user notices. Each release has the
 
 ## Unreleased
 
+## 0.6.0 - 2026-12-21
+
 - The settings have a button at the top right, the gear. They have the privacy policy, and now also the
   sources of the data.
 
