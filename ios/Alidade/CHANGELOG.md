@@ -5,6 +5,8 @@ The changes in the iOS app Alidade that a user notices. Each release has the tag
 
 ## Unreleased
 
+## 0.3.0 - 2026-12-21
+
 - The settings have a button, the gear at the top right of the start page. They have the camera lens, the privacy policy,
   and the sources.
 
