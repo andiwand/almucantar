@@ -6,6 +6,8 @@ Each release has the tag `sonnseite-android-vX.Y.Z`. The rules are the same as i
 
 ## Unreleased
 
+## 0.8.0 - 2026-12-21
+
 - The panel at the bottom keeps its size. It does not grow or shrink when you turn the phone or change
   the day or the time. In landscape, it stays at the left.
 - The time at your mark is now in a bar above the panel, and not beside the mark. Tap it to see the
