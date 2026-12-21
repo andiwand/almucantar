@@ -5,6 +5,9 @@ The changes in the iOS app Sonnseite that a user notices. Each release has the t
 
 ## Unreleased
 
+- The line of the time in the strip of the day ends at the curve of the sun, and no longer at the top
+  of the strip. So its height is the height of the sun.
+
 ## 0.5.0 - 2026-12-21
 
 - The panel at the bottom keeps its size and its place when the phone turns, or when the day or the time changes. In

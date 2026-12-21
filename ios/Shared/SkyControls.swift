@@ -350,6 +350,8 @@ struct TimeStrip: SwiftUI.View {
     var marks: [Mark] = []
     /// A moment with a small flag on the strip, for example the one of a shot.
     var flag: Double?
+    /// True if the line of the time ends at the hill, and not at the top of the strip.
+    var handleToCurve = false
     let label: String
     let value: String
     var step = 60.0
@@ -452,9 +454,17 @@ struct TimeStrip: SwiftUI.View {
             used.append(box)
             context.draw(text, at: CGPoint(x: center, y: base + 8 + min(Self.maxTextHeight, textHeight) / 2))
         }
-        // The time: a line with a knob.
+        // The time: a line with a knob. Over a hill, the line ends at the hill (the height of the sun), with a short
+        // line also below the horizon.
+        var lineTop = top - 4
+        if handleToCurve, case .hill = look, curve.count > 1 {
+            let f = min(1, max(0, (time - start) / max(1, end - start))) * Double(curve.count - 1)
+            let i = min(curve.count - 2, Int(f))
+            let v = curve[i] + (curve[i + 1] - curve[i]) * (f - Double(i))
+            lineTop = max(lineTop, min(base - 12, base - min(1, max(0, v)) * (shapeHeight - 4)))
+        }
         var line = Path()
-        line.addLines([CGPoint(x: at, y: top - 4), CGPoint(x: at, y: base + 2)])
+        line.addLines([CGPoint(x: at, y: lineTop), CGPoint(x: at, y: base + 2)])
         context.stroke(line, with: .color(.white), style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
         context.fill(Path(ellipseIn: CGRect(x: at - 6, y: base - 4, width: 12, height: 12)), with: .color(.white))
     }

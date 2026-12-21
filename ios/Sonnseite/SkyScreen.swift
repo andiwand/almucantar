@@ -481,7 +481,7 @@ struct SkyScreen: SwiftUI.View {
             }
             TimeStrip(
                 start: frame.day.start, end: frame.day.end - 60, time: frame.time, curve: frame.day.curve, look: .hill(SkyColors.yellow),
-                marks: sunMarks(frame), label: "Time of day", value: PlaceTime.time(frame.time, zone), onChange: select)
+                marks: sunMarks(frame), handleToCurve: true, label: "Time of day", value: PlaceTime.time(frame.time, zone), onChange: select)
             if yearOpen {
                 // In landscape, the year can be higher than the screen. Its height is always the same, so the choice is too.
                 ViewThatFits(in: .vertical) {
