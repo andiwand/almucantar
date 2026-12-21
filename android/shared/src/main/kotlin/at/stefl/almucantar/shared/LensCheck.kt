@@ -12,6 +12,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.sp
 import androidx.core.content.edit
 import at.stefl.almucantar.core.HeadingMeasurement
 import at.stefl.almucantar.core.Horizontal
@@ -310,6 +311,9 @@ fun LensCorrectionRow(lens: LensStore) {
             "Lens correction: focal length %+.1f %%, roll %+.2f°"
                 .format((c.scale - 1) * 100, c.rollDeg),
             Modifier.weight(1f),
+            // Without a color, the text is black: the sheet is no Surface of Material.
+            color = LocalSkin.current.soft,
+            fontSize = 14.sp,
         )
         TextButton(onClick = { lens.set(LensCorrection()) }) { Text("Reset") }
     }

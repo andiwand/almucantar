@@ -86,6 +86,8 @@ fun Strip(
     steps: List<StripStep> = emptyList(),
     /** The y of the lower end of the handle, or null without a handle. */
     handleEnd: Dp? = Dp.Unspecified,
+    /** The y of the upper end of the handle. */
+    handleTop: Dp = 1.dp,
     /** True when the user starts to drag the strip, and false at the end. */
     onDrag: (Boolean) -> Unit = {},
     draw: DrawScope.(Float) -> Unit,
@@ -167,17 +169,26 @@ fun Strip(
     ) {
         draw(value)
         if (handleEnd != null)
-            drawHandle(value, if (handleEnd.isSpecified) handleEnd.toPx() else size.height)
+            drawHandle(
+                value,
+                if (handleEnd.isSpecified) handleEnd.toPx() else size.height,
+                top = handleTop.toPx(),
+            )
     }
 }
 
 /** The handle of a strip: a line with a ball, so the finger does not cover the value. */
-fun DrawScope.drawHandle(value: Float, end: Float = size.height, color: Color = Color.White) {
+fun DrawScope.drawHandle(
+    value: Float,
+    end: Float = size.height,
+    color: Color = Color.White,
+    top: Float = 1.dp.toPx(),
+) {
     val x = (value * size.width).coerceIn(3.dp.toPx(), size.width - 3.dp.toPx())
     val ball = 7.dp.toPx()
     drawLine(
         color,
-        Offset(x, 1.dp.toPx()),
+        Offset(x, top),
         Offset(x, end - ball),
         3.dp.toPx(),
         StrokeCap.Round,

@@ -5,6 +5,8 @@ The changes in the Android app Sternstunde that a user notices. Each release has
 
 ## Unreleased
 
+- The kept lens correction in the settings is readable: its text was black on the dark sheet.
+
 ## 0.7.0 - 2026-12-21
 
 - The panel at the bottom keeps its size. It does not grow or shrink when you turn the phone, change the

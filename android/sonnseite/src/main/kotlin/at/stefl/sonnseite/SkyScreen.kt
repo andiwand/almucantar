@@ -807,6 +807,19 @@ private fun DayPanel(
         remember(day) { FloatArray(day.path.size) { day.path[it].position.altitudeDeg.toFloat() } }
     val value = ((at.hour * 60 + at.minute) / 1439f).coerceIn(0f, 1f)
     val text = with(LocalDensity.current) { 12.5.sp.toDp() }
+    // The highest sun of the year is a full strip, so a winter day looks short and low.
+    val top = (113.5f - abs(day.observer.latitudeDeg).toFloat()).coerceIn(25f, 90f)
+    // The handle ends at the hill (the height of the sun), with a short line also below the
+    // horizon.
+    val sun =
+        if (heights.size < 2) 0f
+        else {
+            val f = value * (heights.size - 1)
+            val i = f.toInt().coerceAtMost(heights.size - 2)
+            heights[i] + (heights[i + 1] - heights[i]) * (f - i)
+        }
+    val handleTop =
+        minOf(hill * (1 - (sun / top).coerceIn(0f, 1f)), hill - 10.dp).coerceAtLeast(1.dp)
     Strip(
         value,
         { onMinute((it * 1439).roundToInt()) },
@@ -822,9 +835,8 @@ private fun DayPanel(
                 StripStep("One minute earlier", -1f / 1439),
             ),
         handleEnd = hill + 10.dp,
+        handleTop = handleTop,
     ) {
-        // The highest sun of the year is a full strip, so a winter day looks short and low.
-        val top = (113.5f - abs(day.observer.latitudeDeg).toFloat()).coerceIn(25f, 90f)
         drawHill(heights, top, it, skin.accent, skin.accent.copy(alpha = 0.3f), hill.toPx(), true)
         for (event in day.events) {
             drawStripLabel(

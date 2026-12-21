@@ -6,6 +6,10 @@ Each release has the tag `sonnseite-android-vX.Y.Z`. The rules are the same as i
 
 ## Unreleased
 
+- The line of the time in the strip of the day ends at the curve of the sun, and no longer at the top
+  of the strip. So its height is the height of the sun.
+- The kept lens correction in the settings is readable: its text was black on the dark sheet.
+
 ## 0.8.0 - 2026-12-21
 
 - The panel at the bottom keeps its size. It does not grow or shrink when you turn the phone or change
