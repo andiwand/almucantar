@@ -14,6 +14,8 @@ starts a new empty `Unreleased`. The release refuses an empty `Unreleased`.
 
 ## Unreleased
 
+## 0.4.0 - 2026-12-21
+
 - The Swift package has the photo planner (`bodyPosition()`, `sight()`, `findAlignments()`,
   `alignmentLine()`, `lineOfSight()`, `darkWindows()`) and the eclipses. `Body` has all bodies, so
   `terrainEvents()` also works for a planet and for the galactic center.
