@@ -27,6 +27,7 @@ classifiers = [
 test = ["pytest"]
 
 [project.urls]
+homepage = "https://andiwand.github.io/almucantar/"
 source = "https://github.com/andiwand/almucantar"
 tracker = "https://github.com/andiwand/almucantar/issues"
 

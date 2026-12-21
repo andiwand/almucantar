@@ -18,6 +18,7 @@ starts a new empty `Unreleased`. The release refuses an empty `Unreleased`.
   `alignmentLine()`, `lineOfSight()`, `darkWindows()`) and the eclipses. `Body` has all bodies, so
   `terrainEvents()` also works for a planet and for the galactic center.
 - The Python package has wheels for Python 3.15.
+- The homepage of the packages on PyPI, npm, and Maven Central is the almucantar website.
 
 ## 0.3.0 - 2026-11-29
 

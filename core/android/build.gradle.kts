@@ -155,7 +155,7 @@ mavenPublishing {
         description =
             "The almucantar core for Android: sun and moon position, sun path, magnetic declination, " +
                 "camera projection, a heading filter, and the terrain horizon"
-        url = "https://github.com/andiwand/almucantar"
+        url = "https://andiwand.github.io/almucantar/"
         licenses {
             license {
                 name = "MPL-2.0"

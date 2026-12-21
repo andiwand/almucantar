@@ -3,6 +3,7 @@
   "version": "0.0.0",
   "description": "Sun and moon position, sun path, and camera projection (WebAssembly)",
   "keywords": ["sun", "sun path", "solar position", "moon", "wasm", "webassembly"],
+  "homepage": "https://andiwand.github.io/almucantar/",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/andiwand/almucantar.git",
