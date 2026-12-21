@@ -5,6 +5,8 @@ The changes in the PWA alidade that a user notices. Each release has the tag
 
 ## Unreleased
 
+## 0.4.0 - 2026-12-21
+
 - A new button at the top right of the start page opens the settings: the lens of the camera, the
   privacy policy, and the sources. Before, they were below the kept shots.
 - The panel of the live view does not change when "Now" comes and goes.
