@@ -5,6 +5,8 @@ The changes in the Android app Sternstunde that a user notices. Each release has
 
 ## Unreleased
 
+## 0.7.0 - 2026-12-21
+
 - The panel at the bottom keeps its size. It does not grow or shrink when you turn the phone, change the
   day or the time, or find another star. In landscape, the details open beside it.
 - The name in the panel is calm: another star must stay in the ring for a moment. While the panel is
