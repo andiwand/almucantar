@@ -222,6 +222,25 @@ export interface CurveStyle {
   future: string;
   handle?: string;
   label?: string;
+  /** The handle ends at the curve, and not at the top of the strip. */
+  handleToCurve?: boolean;
+}
+
+/** The shortest line of a handle to the curve, in CSS pixels. */
+const HANDLE_MIN = 12;
+
+/** The altitude of `points` (value and altitude, sorted by value) at `value`, linear between them. */
+export function altitudeAt(points: [number, number][], value: number): number {
+  if (!points.length) return 0;
+  if (value <= points[0][0]) return points[0][1];
+  for (let i = 1; i < points.length; i++) {
+    const [v1, a1] = points[i];
+    if (value <= v1) {
+      const [v0, a0] = points[i - 1];
+      return v1 === v0 ? a1 : a0 + ((a1 - a0) * (value - v0)) / (v1 - v0);
+    }
+  }
+  return points[points.length - 1][1];
 }
 
 /**
@@ -267,5 +286,11 @@ export function drawCurve(
     labels.map((l) => ({ x: x(l.at), text: l.text })),
     style.label,
   );
-  if (value !== null) drawHandle(ctx, x(value), top - 4, base, style.handle);
+  if (value === null) return;
+  // A handle to the curve ends at the height of the curve at the value, and has a short line also
+  // below the horizon.
+  const handleTop = style.handleToCurve
+    ? Math.max(top - 4, Math.min(base - HANDLE_MIN, y(altitudeAt(points, value))))
+    : top - 4;
+  drawHandle(ctx, x(value), handleTop, base, style.handle);
 }

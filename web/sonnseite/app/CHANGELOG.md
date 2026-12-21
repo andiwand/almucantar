@@ -6,6 +6,9 @@ same as in `core/CHANGELOG.md`.
 
 ## Unreleased
 
+- The line of the time in the strip of the day ends at the curve of the sun, and no longer at the top
+  of the strip. So its height is the height of the sun.
+
 ## 0.6.0 - 2026-12-21
 
 - The panel at the bottom keeps its size and its place while the phone turns or the time changes. The

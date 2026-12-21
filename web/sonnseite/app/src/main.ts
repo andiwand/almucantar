@@ -643,7 +643,7 @@ function showAnswer(
 
 // --- The strips ---------------------------------------------------------------------------------
 
-const DAY_STYLE = { past: "#ffc83d", future: "rgba(255, 200, 61, 0.36)" };
+const DAY_STYLE = { past: "#ffc83d", future: "rgba(255, 200, 61, 0.36)", handleToCurve: true };
 
 const dayStrip = new Strip(
   $<HTMLCanvasElement>("day-strip"),

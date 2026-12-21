@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { onDockPull } from "../src/sheet";
-import { Strip, gestureOf, keyValue } from "../src/strip";
+import { Strip, altitudeAt, gestureOf, keyValue } from "../src/strip";
 import { FakeElement, fakePage } from "./fakeDom";
 
 const limits = { min: 0, max: 100, step: 5, bigStep: 30 };
@@ -83,4 +83,17 @@ test("a dial moves under its mark, and a tap brings a value to the mark", () => 
   send("pointerdown", 69, 0);
   send("pointerup", 69, 0);
   expect(values).toEqual([60, 70]);
+});
+
+test("altitudeAt interpolates between the points and holds the ends", () => {
+  const points: [number, number][] = [
+    [0, -10],
+    [60, 10],
+    [120, 30],
+  ];
+  expect(altitudeAt(points, 30)).toBe(0);
+  expect(altitudeAt(points, 90)).toBe(20);
+  expect(altitudeAt(points, -5)).toBe(-10);
+  expect(altitudeAt(points, 500)).toBe(30);
+  expect(altitudeAt([], 10)).toBe(0);
 });
