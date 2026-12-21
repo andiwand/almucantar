@@ -6,6 +6,8 @@ same as in `core/CHANGELOG.md`.
 
 ## Unreleased
 
+## 0.6.0 - 2026-12-21
+
 - The panel at the bottom keeps its size and its place while the phone turns or the time changes. The
   open panel, too. "Now" comes and goes in its own place.
 - The answer is in a bar above the panel, and no longer in a box beside the mark. A tap on it shows the
