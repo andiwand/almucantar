@@ -5,6 +5,8 @@ The changes in the iOS app Sonnseite that a user notices. Each release has the t
 
 ## Unreleased
 
+## 0.5.0 - 2026-12-21
+
 - The panel at the bottom keeps its size and its place when the phone turns, or when the day or the time changes. In
   landscape, it stays on the left side and leaves the mark free.
 - The time when the sun is above your mark is in a bar above the panel, not in a box beside the mark. A tap on the bar
