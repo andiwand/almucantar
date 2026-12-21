@@ -4,7 +4,9 @@
 # publishes nothing.
 #
 # Credentials:
-# - npm: the secret NPM_TOKEN (an automation token of the npm organization).
+# - npm: trusted publishing (configure the publisher "publish-core.yml" in the settings of the
+#   package on npmjs.com, and allow "npm publish") and the repository variable NPM_ENABLED = true.
+#   npm drops a new publisher that publishes nothing within 2 days.
 # - PyPI: trusted publishing (configure the publisher "publish-core.yml" on pypi.org) and the
 #   repository variable PYPI_ENABLED = true.
 # - Maven Central: the secrets MAVEN_CENTRAL_USERNAME, MAVEN_CENTRAL_PASSWORD (a portal token),
@@ -70,7 +72,8 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: "22"
+          # Trusted publishing needs npm 11.5.1 or later.
+          node-version: "24"
           registry-url: https://registry.npmjs.org
 
       - name: Build
@@ -91,16 +94,13 @@ jobs:
           npm pack
 
       - name: Publish
-        if: needs.version.outputs.publish == 'true'
+        if: needs.version.outputs.publish == 'true' && vars.NPM_ENABLED == 'true'
         working-directory: core/build/emscripten-wasm-release/wasm/dist
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-        run: |
-          if [ -z "${NODE_AUTH_TOKEN}" ]; then
-            echo "::notice::NPM_TOKEN is not set; the npm package is not published"
-            exit 0
-          fi
-          npm publish ./*.tgz --provenance --access public
+        run: npm publish ./*.tgz --provenance --access public
+
+      - name: Notice
+        if: needs.version.outputs.publish == 'true' && vars.NPM_ENABLED != 'true'
+        run: echo "::notice::NPM_ENABLED is not true; the npm package is not published"
 
       - name: Attach to the release
         if: needs.version.outputs.publish == 'true'
