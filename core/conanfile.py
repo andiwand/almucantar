@@ -47,7 +47,7 @@ class AlmucantarConan(ConanFile):
         # The inflate of DEFLATE, for the GeoTIFF reader of the elevation tiles.
         self.requires("miniz/3.0.2")
         if self.options.with_python:
-            self.requires("pybind11/3.0.1")
+            self.requires("pybind11/3.1.0")
 
     def build_requirements(self):
         if self.options.with_tests:

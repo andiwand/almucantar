@@ -127,12 +127,12 @@ jobs:
           fetch-depth: 0
 
       - name: Build the wheels
-        uses: pypa/cibuildwheel@v3.1
+        uses: pypa/cibuildwheel@v4.4.0
         with:
           package-dir: core
           output-dir: dist
         env:
-          CIBW_BUILD: "cp310-* cp311-* cp312-* cp313-* cp314-*"
+          CIBW_BUILD: "cp310-* cp311-* cp312-* cp313-* cp314-* cp315-*"
           CIBW_SKIP: "*-musllinux_* *i686*"
           CIBW_ARCHS_LINUX: x86_64
           CIBW_ARCHS_MACOS: arm64
