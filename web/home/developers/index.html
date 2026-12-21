@@ -57,7 +57,7 @@
             <h3>C++</h3>
             <pre
               class="shell"
-            ><code>git clone --branch core-v0.3.0 https://github.com/andiwand/almucantar
+            ><code>git clone --branch core-v0.4.0 https://github.com/andiwand/almucantar
 cd almucantar/core
 conan create . --build=missing -s build_type=Release \
   -o "&amp;:with_tests=False"</code></pre>
@@ -100,7 +100,7 @@ set  18:58 UTC</code></pre>
               <div class="inside">
                 <p>The file <code>conanfile.txt</code>:</p>
                 <pre class="shell"><code>[requires]
-almucantar/0.3.0
+almucantar/0.4.0
 
 [options]
 almucantar/*:with_tests=False
@@ -129,7 +129,7 @@ cmake --build build</code></pre>
             <pre class="shell"><code>pip install almucantar</code></pre>
             <p class="small">
               The package is on <a href="https://pypi.org/project/almucantar/">PyPI</a>, with wheels
-              for Python 3.10 to 3.14 on macOS (Apple silicon) and Linux (x86_64).
+              for Python 3.10 to 3.15 on macOS (Apple silicon) and Linux (x86_64).
             </p>
             <div class="pair">
               <pre class="example"><code>from datetime import datetime, timezone
@@ -206,14 +206,14 @@ cmake --build --preset conan-emscripten-wasm-release</code></pre>
           </div>
           <div class="start" data-lang="Kotlin">
             <h3>Kotlin</h3>
-            <pre class="example"><code>// Put core-android-0.3.0.aar into app/libs.
+            <pre class="example"><code>// Put core-android-0.4.0.aar into app/libs.
 dependencies {
-    implementation(files("libs/core-android-0.3.0.aar"))
+    implementation(files("libs/core-android-0.4.0.aar"))
 }</code></pre>
             <p class="small">
               The package is not on Maven Central. Get the
               <a
-                href="https://github.com/andiwand/almucantar/releases/download/core-v0.3.0/core-android-0.3.0.aar"
+                href="https://github.com/andiwand/almucantar/releases/download/core-v0.4.0/core-android-0.4.0.aar"
                 >AAR of the release</a
               >. It is for Android 9 (API 28) or later, on arm64-v8a and x86_64.
             </p>
@@ -256,12 +256,9 @@ fun main() {
           <div class="start" data-lang="Swift">
             <h3>Swift</h3>
             <pre class="example"><code>dependencies: [
-    .package(url: "https://github.com/andiwand/almucantar", from: "0.3.0")
+    .package(url: "https://github.com/andiwand/almucantar", from: "0.4.0")
 ]</code></pre>
-            <p class="small">
-              For iOS 16 and macOS 13 or later. Version 0.3.0 does not have the planner and the
-              eclipses: they are on <code>main</code>, so build them from source.
-            </p>
+            <p class="small">For iOS 16 and macOS 13 or later.</p>
             <div class="pair">
               <pre class="example"><code>import Almucantar
 import Foundation
