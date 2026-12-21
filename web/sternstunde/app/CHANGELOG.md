@@ -5,6 +5,8 @@ The changes in the PWA of sternstunde that a user notices. Each release has the 
 
 ## Unreleased
 
+## 0.5.0 - 2026-12-21
+
 - The panel at the bottom keeps its size and its place while the phone turns or the time changes. The
   open panel, too: it scrolls, and it shows the details, the night, and the year.
 - The name in the panel is calm: another object must be in the ring for a quarter of a second. While the
