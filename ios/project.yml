@@ -143,7 +143,7 @@ targets:
         PRODUCT_NAME: Sternstunde
         PRODUCT_MODULE_NAME: SternstundeApp
         PRODUCT_BUNDLE_IDENTIFIER: at.stefl.sternstunde
-        MARKETING_VERSION: "0.3.0"
+        MARKETING_VERSION: "0.4.0"
         CURRENT_PROJECT_VERSION: "1"
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: "1,2"

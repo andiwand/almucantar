@@ -5,6 +5,8 @@ the tag `sternstunde-ios-vX.Y.Z`. The rules are the same as in `core/CHANGELOG.m
 
 ## Unreleased
 
+## 0.4.0 - 2026-12-21
+
 - The panel at the bottom keeps its size and its place when the phone turns, when the time changes, or when another
   thing is in the ring. The shown date and time are always there.
 - The name in the panel is calm: another thing must be in the ring for a moment before its name comes. While the panel is
