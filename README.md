@@ -84,12 +84,12 @@ The web apps also work offline after the first visit. The iOS apps are not in th
 
 ## The core packages
 
-The Python package `almucantar` is on PyPI, and the npm package `@almucantar/core` is on npm. The
-Android AAR is not on Maven Central yet. The release
-[core-v0.4.0](https://github.com/andiwand/almucantar/releases/tag/core-v0.4.0) has the AAR and the
-xcframework. The Swift package `Almucantar` works with the URL of this repository and the version
-0.4.0. The [page for developers](https://andiwand.github.io/almucantar/developers/) has the steps for
-each language.
+The Python package `almucantar` is on PyPI, the npm package `@almucantar/core` is on npm, and the
+Android AAR `at.stefl.almucantar:core-android` is on Maven Central. The Swift package `Almucantar`
+works with the URL of this repository and the version 0.4.0. The release
+[core-v0.4.0](https://github.com/andiwand/almucantar/releases/tag/core-v0.4.0) also has the files of
+all packages. The [page for developers](https://andiwand.github.io/almucantar/developers/) has the
+steps for each language.
 
 ```sh
 # Wheels for Linux x86_64 and macOS arm64, Python 3.10 to 3.15.

@@ -206,16 +206,13 @@ cmake --build --preset conan-emscripten-wasm-release</code></pre>
           </div>
           <div class="start" data-lang="Kotlin">
             <h3>Kotlin</h3>
-            <pre class="example"><code>// Put core-android-0.4.0.aar into app/libs.
-dependencies {
-    implementation(files("libs/core-android-0.4.0.aar"))
+            <pre class="example"><code>dependencies {
+    implementation("at.stefl.almucantar:core-android:0.4.0")
 }</code></pre>
             <p class="small">
-              The package is not on Maven Central. Get the
-              <a
-                href="https://github.com/andiwand/almucantar/releases/download/core-v0.4.0/core-android-0.4.0.aar"
-                >AAR of the release</a
-              >. It is for Android 9 (API 28) or later, on arm64-v8a and x86_64.
+              The package is on Maven Central: your project needs the repository
+              <code>mavenCentral()</code>. It is for Android 9 (API 28) or later, on arm64-v8a and
+              x86_64.
             </p>
             <div class="pair">
               <pre class="example"><code>import at.stefl.almucantar.core.*
